@@ -132,8 +132,9 @@ export function predictProductSize(params: {
 
   const effectiveGender: 'male' | 'female' = (() => {
     const nl = (product.name || '').toLowerCase()
+    const dl = (product.description || '').toLowerCase()
     const cl = (product.category || '').toLowerCase()
-    if (/(unisex|nam nữ|nam & nữ)/.test(nl)) return gender
+    if (/(unisex|nam nữ|nam & nữ|cả nam và nữ)/.test(`${nl} ${dl}`)) return gender
     if ((nl.includes('nữ') || cl.includes('nữ')) && !nl.includes('nam')) return 'female'
     if ((nl.includes('nam') || cl.includes('nam')) && !nl.includes('nữ')) return 'male'
     return gender
@@ -167,22 +168,43 @@ export function predictProductSize(params: {
     : []
   const groupName = !isColorOnlyGroup ? (targetGroup?.name || 'Kích thước') : 'Kích thước'
 
-  // Giày dép: không đoán số giày từ cân nặng
+  // Giày dép: ước lượng theo chiều cao + giới tính và khớp size gần nhất trong kho
   if (catLower.includes('giày') || catLower.includes('dép') || /(giày|sneaker|boots|loafer|dép|sandal)/.test(nameLower)) {
-    const fallbackOpt = availableOptions[Math.min(2, availableOptions.length - 1)] || ''
+    const estimatedShoe =
+      effectiveGender === 'female'
+        ? h < 153 ? 35 : h < 158 ? 36 : h < 164 ? 37 : h < 170 ? 38 : 39
+        : h < 166 ? 39 : h < 171 ? 40 : h < 177 ? 41 : h < 183 ? 42 : 43
+
+    const numericShoes = availableOptions
+      .map((opt) => ({ opt, num: parseFloat(opt.replace(/[^0-9.]/g, '')) }))
+      .filter((x) => !Number.isNaN(x.num))
+
+    let matchedShoe = availableOptions[0] || String(estimatedShoe)
+    let matchedDiff = 0
+    if (numericShoes.length > 0) {
+      numericShoes.sort((a, b) => Math.abs(a.num - estimatedShoe) - Math.abs(b.num - estimatedShoe))
+      matchedShoe = numericShoes[0].opt
+      matchedDiff = Math.abs(numericShoes[0].num - estimatedShoe)
+    }
+
+    const shoeNote =
+      matchedDiff >= 2
+        ? `Cỡ chân ước lượng theo ${h}cm (${effectiveGender === 'female' ? 'Nữ' : 'Nam'}) là ~size ${estimatedShoe}, mẫu này chỉ có gần nhất size ${matchedShoe}.`
+        : `Cỡ chân ước lượng theo ${h}cm (${effectiveGender === 'female' ? 'Nữ' : 'Nam'}) ~size ${matchedShoe} (bạn có thể chọn lại theo chiều dài bàn chân thực tế).`
+
     return {
       applicable: false,
-      recommendedSize: fallbackOpt,
+      recommendedSize: matchedShoe,
       alternativeSize: null,
       groupName,
       groupIndex: groupIdx,
       availableOptions,
-      inStock: fallbackOpt ? checkOptionStock(fallbackOpt, groupIdx, rows) : true,
+      inStock: matchedShoe ? checkOptionStock(matchedShoe, groupIdx, rows) : true,
       chestCm,
       waistCm,
       hipCm,
       bmi,
-      note: 'Cỡ giày phụ thuộc chiều dài bàn chân (cm), hãy chọn đúng số giày bạn thường mang.',
+      note: shoeNote,
     }
   }
 
@@ -310,7 +332,7 @@ export function predictProductSize(params: {
 
   const normalizeSizeOpt = (s: string) => s.replace(/^size\s+/i, '').trim()
 
-  // Quần có size số (29..34 / 26..30)
+  // Quần có size số (26..34 quy đổi trực tiếp từ vòng eo thực tế)
   const numericOpts = availableOptions.filter((o) => /^\d+$/.test(normalizeSizeOpt(o)))
   if (numericOpts.length > 0 || (/(quần jean|quần tây|quần âu|quần kaki)/.test(nameLower) && availableOptions.length === 0)) {
     const opts = numericOpts.length > 0
@@ -318,9 +340,35 @@ export function predictProductSize(params: {
       : effectiveGender === 'female'
         ? ['26', '27', '28', '29', '30']
         : ['29', '30', '31', '32', '34']
-    const idx = Math.min(opts.length - 1, baseIdx)
-    const rec = opts[idx]
-    const alt = nearUpper && idx + 1 < opts.length ? opts[idx + 1] : idx > 0 && !nearUpper ? opts[idx - 1] : null
+
+    const targetPantNum =
+      waistCm <= 64 ? 26
+      : waistCm <= 67.5 ? 27
+      : waistCm <= 71.5 ? 28
+      : waistCm <= 75.5 ? 29
+      : waistCm <= 79.5 ? 30
+      : waistCm <= 83.5 ? 31
+      : waistCm <= 87.5 ? 32
+      : 34
+
+    let bestIdx = 0
+    let bestDiff = Infinity
+    opts.forEach((o, i) => {
+      const diff = Math.abs(Number(normalizeSizeOpt(o)) - targetPantNum)
+      if (diff < bestDiff) {
+        bestDiff = diff
+        bestIdx = i
+      }
+    })
+
+    const rec = opts[bestIdx]
+    const alt = nearUpper && bestIdx + 1 < opts.length ? opts[bestIdx + 1] : bestIdx > 0 && !nearUpper ? opts[bestIdx - 1] : null
+    const pantNote =
+      bestDiff >= 2
+        ? `Vòng eo ~${waistCm}cm (${h}cm • ${w}kg) chuẩn size ${targetPantNum} — mẫu này chỉ có từ size ${rec} (có thể cần dùng thêm thắt lưng).`
+        : `Vòng eo ~${waistCm}cm (${h}cm • ${w}kg) mặc đẹp size ${rec}` +
+          (alt && Number(normalizeSizeOpt(alt)) > Number(normalizeSizeOpt(rec)) ? ` • Muốn thoải mái chọn ${alt}.` : '.')
+
     return {
       applicable: true,
       recommendedSize: rec,
@@ -333,9 +381,7 @@ export function predictProductSize(params: {
       waistCm,
       hipCm,
       bmi,
-      note:
-        `Vòng eo ~${waistCm}cm (${h}cm • ${w}kg) mặc đẹp size ${rec}` +
-        (alt && Number(normalizeSizeOpt(alt)) > Number(normalizeSizeOpt(rec)) ? ` • Muốn thoải mái chọn ${alt}.` : '.'),
+      note: pantNote,
     }
   }
 

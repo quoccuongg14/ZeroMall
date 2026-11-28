@@ -252,13 +252,30 @@ class GarmentFitEngine:
         cat = str((item_spec or {}).get("category") or "").lower()
         group_name, available_options = GarmentFitEngine._extract_item_options(item_spec)
 
-        # Kiểm tra giày dép (không đoán số giày từ cân nặng)
+        # Kiểm tra giày dép: ước lượng cỡ chân theo chiều cao + giới tính và chọn cỡ gần nhất
         if "giày" in cat or "dép" in cat or any(k in name for k in ["giày", "sneaker", "boots", "loafer", "dép", "sandal"]):
+            if gender == "female":
+                est_shoe = 35 if h < 153 else (36 if h < 158 else (37 if h < 164 else (38 if h < 170 else 39)))
+            else:
+                est_shoe = 39 if h < 166 else (40 if h < 171 else (41 if h < 177 else (42 if h < 183 else 43)))
+            num_shoes = [o for o in available_options if o.isdigit()]
+            if num_shoes:
+                rec_shoe = min(num_shoes, key=lambda o: abs(int(o) - est_shoe))
+                diff_shoe = abs(int(rec_shoe) - est_shoe)
+            else:
+                rec_shoe = available_options[0] if available_options else str(est_shoe)
+                diff_shoe = 0
+            g_label = "Nữ" if gender == "female" else "Nam"
+            shoe_note = (
+                f"Cỡ chân ước lượng theo {int(h)}cm ({g_label}) là ~size {est_shoe}, mẫu này gần nhất là size {rec_shoe}."
+                if diff_shoe >= 2
+                else f"Cỡ chân ước lượng theo {int(h)}cm ({g_label}) ~size {rec_shoe} (có thể chọn lại theo chiều dài bàn chân thực tế)."
+            )
             return {
                 "applicable": False,
-                "recommended_size": available_options[min(2, len(available_options) - 1)] if available_options else "Chọn theo chân",
+                "recommended_size": rec_shoe,
                 "alt_size": None,
-                "note": "Cỡ giày phụ thuộc vào chiều dài bàn chân (cm), bạn vui lòng chọn trực tiếp theo cỡ chân thường đi.",
+                "note": shoe_note,
                 "available_options": available_options,
                 "group_name": group_name,
             }
@@ -346,17 +363,32 @@ class GarmentFitEngine:
         is_outer = is_outerwear or any(k in name for k in ["áo khoác", "bomber", "blazer", "vest", "hoodie", "cardigan", "jacket"])
         is_bottom_num = any(o.isdigit() for o in available_options)
 
-        # Quần có size số (29-34 Nam / 26-30 Nữ)
+        # Quần có size số (26-34 quy đổi trực tiếp từ vòng eo thực tế)
         if is_bottom_num or (any(k in name for k in ["quần jean", "quần tây", "quần âu", "quần kaki"]) and available_options):
             num_opts = [o for o in available_options if o.isdigit()] or (["26", "27", "28", "29", "30"] if gender == "female" else ["29", "30", "31", "32", "34"])
-            idx = min(len(num_opts) - 1, base_idx)
+            target_pant_num = (
+                26 if waist <= 64 else
+                27 if waist <= 67.5 else
+                28 if waist <= 71.5 else
+                29 if waist <= 75.5 else
+                30 if waist <= 79.5 else
+                31 if waist <= 83.5 else
+                32 if waist <= 87.5 else 34
+            )
+            idx = min(range(len(num_opts)), key=lambda i: abs(int(num_opts[i]) - target_pant_num))
             rec = num_opts[idx]
+            diff_pant = abs(int(rec) - target_pant_num)
             alt = num_opts[idx + 1] if (near_upper and idx + 1 < len(num_opts)) else (num_opts[idx - 1] if idx > 0 and not near_upper else None)
+            pant_note = (
+                f"Eo ước tính ~{waist}cm ({int(h)}cm • {int(w)}kg) chuẩn size {target_pant_num} — mẫu này chỉ có từ size {rec}."
+                if diff_pant >= 2
+                else f"Eo ước tính ~{waist}cm ({int(h)}cm • {int(w)}kg) mặc vừa đẹp size {rec}" + (f" (chọn {alt} nếu thích thoải mái)" if alt and int(alt) > int(rec) else ".")
+            )
             return {
                 "applicable": True,
                 "recommended_size": rec,
                 "alt_size": alt,
-                "note": f"Eo ước tính ~{waist}cm ({int(h)}cm • {int(w)}kg) mặc vừa đẹp size {rec}" + (f" (chọn {alt} nếu thích thoải mái)" if alt and int(alt) > int(rec) else "."),
+                "note": pant_note,
                 "available_options": available_options,
                 "group_name": group_name,
             }
