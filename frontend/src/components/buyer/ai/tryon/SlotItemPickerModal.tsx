@@ -104,11 +104,17 @@ export const SlotItemPickerModal: React.FC<SlotItemPickerModalProps> = ({
     const hasFormal = equippedText.includes('sơ mi') || equippedText.includes('tây') || equippedText.includes('blazer')
 
     const hasOuterTopEquipped = Boolean(selectedOutfit?.outer_top)
+    const isHeavyNonInnerTop = (it: Product) => {
+      const n = (it?.name || '').toLowerCase()
+      return ['hoodie', 'sweater', 'nỉ bông', 'nỉ da cá', 'áo len'].some(k => n.includes(k))
+    }
     const isInnerTeeItem = (it: Product) => {
       const n = (it?.name || '').toLowerCase()
       return (
         !isOuterwearProduct(it) &&
-        ['thun', 't-shirt', 'tee', 'phông', 'polo', 'croptop', 'crop top', 'ba lỗ', 'sát nách', 'cotton'].some(k => n.includes(k)) &&
+        !isHeavyNonInnerTop(it) &&
+        !n.includes('sơ mi') &&
+        ['thun', 't-shirt', 'tee', 'phông', 'polo', 'croptop', 'crop top', 'ba lỗ', 'sát nách', 'tank top'].some(k => n.includes(k)) &&
         !n.includes('dây thun')
       )
     }
@@ -117,6 +123,7 @@ export const SlotItemPickerModal: React.FC<SlotItemPickerModalProps> = ({
       const nameLower = (item?.name || '').toLowerCase()
       const inCart = Boolean(item?.id && cartProductIds.has(item.id))
       const isTee = isInnerTeeItem(item)
+      const isHeavy = isHeavyNonInnerTop(item)
 
       // Chấm điểm AI dựa trên hành vi và sự tương hợp
       let score = 86
@@ -131,6 +138,12 @@ export const SlotItemPickerModal: React.FC<SlotItemPickerModalProps> = ({
         if (isTee) {
           score += 12
           reason = reason || '👕 AI Đề xuất: Áo thun mặc trong cực hợp với áo khoác ngoài'
+        } else if (nameLower.includes('sơ mi')) {
+          score += 6
+          reason = reason || '👔 AI Đề xuất: Áo sơ mi mặc trong áo khoác gọn gàng'
+        } else if (isHeavy) {
+          score -= 20
+          reason = '⚠️ Hoodie/áo nỉ dày không phù hợp mặc trong áo khoác'
         } else if (!isOuterwearProduct(item)) {
           score += 2
         } else {
@@ -162,8 +175,8 @@ export const SlotItemPickerModal: React.FC<SlotItemPickerModalProps> = ({
         score += 5
       }
 
-      // Giới hạn điểm từ 88 - 99
-      const finalScore = Math.min(99, Math.max(88, score))
+      // Giới hạn điểm từ 68 - 99 (giữ thứ tự chuẩn kể cả khi trừ điểm hoodie/áo khoác)
+      const finalScore = Math.min(99, Math.max(68, score))
       if (!reason) {
         reason = `💡 AI Stylist: Phom dáng hài hòa, hợp xu hướng giới trẻ`
       }
@@ -175,6 +188,7 @@ export const SlotItemPickerModal: React.FC<SlotItemPickerModalProps> = ({
         aiReason: reason,
         isOuter: isOuterwearProduct(item),
         isTee,
+        isHeavy,
       }
     }).sort((a, b) => {
       if (slot === 'outer_top') {
@@ -182,6 +196,7 @@ export const SlotItemPickerModal: React.FC<SlotItemPickerModalProps> = ({
         if (!a.isOuter && b.isOuter) return 1
       }
       if (slot === 'top' && hasOuterTopEquipped) {
+        if (a.isHeavy !== b.isHeavy) return a.isHeavy ? 1 : -1
         if (a.isTee && !b.isTee) return -1
         if (!a.isTee && b.isTee) return 1
       }

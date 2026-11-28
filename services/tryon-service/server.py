@@ -2204,9 +2204,13 @@ class AiStylistEngine:
 
         for it in items:
             name_lower = (it.get("name", "")).lower()
+            desc_lower = (it.get("description") or "").lower()
             cat_lower = (it.get("category", "")).lower()
-            text = f"{name_lower} {cat_lower}"
-            is_unisex = "nam nữ" in text or "nam & nữ" in text or "nam/nữ" in text or "unisex" in text
+            text_for_unisex = f"{name_lower} {desc_lower} {cat_lower}"
+            is_unisex = any(
+                k in text_for_unisex
+                for k in ["nam nữ", "nam & nữ", "nam/nữ", "cả nam và nữ", "unisex"]
+            )
             has_male_word = bool(re.search(r"(?:^|[^a-zà-ỹ])nam(?:[^a-zà-ỹ]|$)", name_lower)) or any(c in cat_lower for c in male_cats)
             has_female_word = bool(re.search(r"(?:^|[^a-zà-ỹ])nữ(?:[^a-zà-ỹ]|$)", name_lower)) or any(c in cat_lower for c in female_cats)
 
@@ -2252,11 +2256,16 @@ class AiStylistEngine:
         ])
 
     @staticmethod
+    def is_heavy_top_not_for_inner(p: dict) -> bool:
+        name = (p.get("name", "")).lower()
+        return any(k in name for k in ["hoodie", "sweater", "nỉ bông", "nỉ da cá", "áo nỉ", "áo len"])
+
+    @staticmethod
     def is_inner_tee(p: dict) -> bool:
         name = (p.get("name", "")).lower()
-        if AiStylistEngine.is_outerwear_item(p) or AiStylistEngine.is_full_dress(p):
+        if AiStylistEngine.is_outerwear_item(p) or AiStylistEngine.is_full_dress(p) or AiStylistEngine.is_heavy_top_not_for_inner(p):
             return False
-        if any(bad in name for bad in ["sơ mi", "so mi", "hoodie", "sweater", "dây thun", "quần thun"]):
+        if any(bad in name for bad in ["sơ mi", "so mi", "dây thun", "quần thun"]):
             return False
         return any(k in name for k in [
             "áo thun", "ao thun", "thun", "t-shirt", "tee", "áo phông", "ao phong",
@@ -2442,17 +2451,21 @@ class AiStylistEngine:
             if (bottom_item and AiStylistEngine.is_streetwear_piece(bottom_item)) or has_cap_acc:
                 style_score -= 28
 
-        # Nếu set phối Áo Khoác ngoài (Layer 2) + Áo mặc trong (Layer 1): ưu tiên Áo Thun bên trong
+        # Nếu set phối Áo Khoác ngoài (Layer 2) + Áo mặc trong (Layer 1): ưu tiên Áo Thun / Sơ mi, cấm Hoodie/Sweater dày
         if len(tops_in_set) >= 2:
             outer_candidates = [t for t in tops_in_set if AiStylistEngine.is_outerwear_item(t)]
             inner_candidates = [t for t in tops_in_set if not AiStylistEngine.is_outerwear_item(t)]
             if outer_candidates and inner_candidates:
                 inner_t = inner_candidates[0]
                 inner_n = (inner_t.get("name", "")).lower()
-                if any(k in inner_n for k in ["áo thun", "ao thun", "t-shirt", "áo phông"]):
+                if AiStylistEngine.is_heavy_top_not_for_inner(inner_t):
+                    style_score -= 25
+                elif any(k in inner_n for k in ["áo thun", "ao thun", "t-shirt", "áo phông"]):
                     style_score += 10
                 elif AiStylistEngine.is_inner_tee(inner_t):
                     style_score += 7
+                elif "sơ mi" in inner_n and not AiStylistEngine.is_feminine_frill_top(inner_t):
+                    style_score += 5
                 elif AiStylistEngine.is_feminine_frill_top(inner_t):
                     style_score -= 12
 
@@ -2581,7 +2594,7 @@ class AiStylistEngine:
             if non_heels:
                 compat_shoes = non_heels
 
-        # Khi phối Áo Khoác ngoài (Layer 2): chuẩn bị danh sách Áo mặc trong ưu tiên Áo Thun
+        # Khi phối Áo Khoác ngoài (Layer 2): chỉ lấy Áo Thun / Polo / Áo Sơ Mi gọn nhẹ (tuyệt đối không nhét Hoodie/Sweater vào trong)
         compat_inner_tees = []
         compat_inner_others = []
         if target_is_outerwear:
@@ -2589,12 +2602,11 @@ class AiStylistEngine:
                 t for t in tops
                 if not AiStylistEngine.is_outerwear_item(t)
                 and not AiStylistEngine.is_full_dress(t)
+                and not AiStylistEngine.is_heavy_top_not_for_inner(t)
                 and not AiStylistEngine.is_feminine_frill_top(t)
             ]
             compat_inner_tees = [t for t in clean_inners if AiStylistEngine.is_inner_tee(t)]
-            compat_inner_others = [t for t in clean_inners if not AiStylistEngine.is_inner_tee(t)]
-            if not compat_inner_tees and not compat_inner_others:
-                compat_inner_others = [t for t in tops if not AiStylistEngine.is_outerwear_item(t) and not AiStylistEngine.is_full_dress(t)]
+            compat_inner_others = [t for t in clean_inners if not AiStylistEngine.is_inner_tee(t) and "sơ mi" in (t.get("name", "")).lower()]
 
         # PRNG cố định theo (target_id, gender, shape_class) để Top 5 ổn định mỗi lần mở cùng sản phẩm
         seed_str = f"{target_id}:{gender}:{user_measurements.get('shape_class', 'standard')}"

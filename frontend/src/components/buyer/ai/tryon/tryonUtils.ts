@@ -190,6 +190,8 @@ export const detectItemSlot = (p: any): 'top' | 'bottom' | 'shoes' | 'accessory'
 export const detectProductGender = (p: any): 'male' | 'female' | 'unisex' => {
   if (!p) return 'unisex'
   const name = ' ' + (p.name || '').toLowerCase() + ' '
+  const desc = ' ' + (p.description || '').toLowerCase() + ' '
+  const nameAndDesc = name + desc
   const cat = ((p.category || '') + ' ' + (p.categoryRef?.slug || '')).toLowerCase()
 
   // 1. Nếu là phụ kiện chung (Nón, Mũ, Kính mát, Đồng hồ, Thắt lưng, Balo, Khăn) mà không có từ "nữ" -> coi là UNISEX
@@ -209,26 +211,33 @@ export const detectProductGender = (p: any): 'male' | 'female' | 'unisex' => {
   const isMaleCat = cat.includes('thoi-trang-nam') || cat.includes('giay-dep-nam') || cat.includes('thời trang nam')
   const isFemaleCat = cat.includes('thoi-trang-nu') || cat.includes('giay-dep-nu') || cat.includes('phu-kien-nu') || cat.includes('tui-vi-nu') || cat.includes('thời trang nữ')
 
-  // 3. Từ khóa unisex
-  if (name.includes('unisex') || name.includes('nam nữ') || name.includes('nam & nữ') || name.includes('nam/nữ')) {
-    return 'unisex'
-  }
-
-  // 4. Từ khóa đặc thù nữ
+  // 3. Từ khóa đặc thù nữ
   const strictlyFemaleWords = [
     'chân váy', 'váy xòe', 'váy chữ a', 'váy xếp ly', 'váy midi', 'váy maxi', 'váy body', 'váy yếm', 'váy hoa', 'váy',
-    'đầm', 'dam', 'croptop', 'crop top', 'hai dây', 'pastel ngọt ngào', 'công chúa', 'bèo nhún', 'ren nữ', 'babydoll', 'yếm nữ'
+    'đầm', 'dam', 'croptop', 'crop top', 'hai dây', 'pastel ngọt ngào', 'công chúa', 'bèo nhún', 'cổ bèo', 'tay phồng', 'ren nữ', 'babydoll', 'yếm nữ',
+    'cao gót', 'búp bê', 'túi xách nữ'
   ]
   if (strictlyFemaleWords.some(w => name.includes(w))) {
     return 'female'
   }
 
-  // 5. Từ khóa đặc thù nam
+  // 4. Từ khóa đặc thù nam
   const strictlyMaleWords = [
-    'sơ mi nam', 'quần tây nam', 'quần đùi nam', 'boxer', 'kaki nam', 'vest nam', 'suit nam'
+    'sơ mi nam', 'quần tây nam', 'quần đùi nam', 'boxer', 'kaki nam', 'vest nam', 'suit nam', 'giày tây nam'
   ]
   if (strictlyMaleWords.some(w => name.includes(w))) {
     return 'male'
+  }
+
+  // 5. Từ khóa unisex trong tên hoặc mô tả sản phẩm (đồ unisex thì cả nam & nữ đều mặc được)
+  if (
+    nameAndDesc.includes('unisex') ||
+    nameAndDesc.includes('nam nữ') ||
+    nameAndDesc.includes('nam & nữ') ||
+    nameAndDesc.includes('nam/nữ') ||
+    nameAndDesc.includes('cả nam và nữ')
+  ) {
+    return 'unisex'
   }
 
   // 6. Kiểm tra chữ "nam" vs "nữ" trong tên
