@@ -2307,7 +2307,7 @@ export class ProductService {
 
       if (!targetUrl && !targetBase64) return;
 
-      const clipUrl = process.env.CLIP_SERVICE_URL || 'http://host.docker.internal:5005';
+      const clipUrl = (process.env.CLIP_SERVICE_URL || 'http://host.docker.internal:5005').replace(/\/+(audit|classify|embed)\/?$/, '');
       const body = targetBase64 ? { imageBase64: targetBase64 } : { imageUrl: targetUrl };
 
       const res = await fetch(`${clipUrl}/embed`, {

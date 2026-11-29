@@ -362,10 +362,10 @@ Trả về duy nhất JSON hợp lệ:
     const visionModels = [
       {
         model: 'minicpm-v:latest',
-        prompt: `Look at this product photo carefully. Describe the product shown:
-1. What type of item/clothing is it (e.g. shirt, denim shirt, t-shirt, jacket, polo, pants, shoes, backpack, phone case, cap, etc.)?
-2. Color, patterns, details (e.g. blue denim, dots, buttons, collar, long sleeves, short sleeves).
-3. Any visible brand, logo or printed text if present.
+        prompt: `Look at this product photo carefully and focus on the PRIMARY / MAIN product highlighted in the image (e.g., if a model showcases jeans/trousers occupying the center, the primary product is jeans/trousers, NOT small shoes at the bottom edge):
+1. What is the PRIMARY product/clothing type (e.g. wide-leg jeans, baggy trousers, cargo pants, jogger pants, dress shirt, jacket, t-shirt, dress, sneakers, backpack, cap, etc.)? State it clearly in the FIRST sentence.
+2. Color, fit/cut, material, patterns (e.g. dark black denim, light wash blue, wide-leg, slim fit, long sleeves).
+3. Any visible brand, text or product code printed on the banner/label (e.g. 20WE, SR02, Nike, Adidas).
 Answer concisely in 2-3 sentences.`,
         timeout: 18000,
       },
@@ -415,71 +415,118 @@ Answer concisely in 2-3 sentences.`,
     if (!rawDescription) return null;
 
     const descLower = rawDescription.toLowerCase();
+    // Ưu tiên phân tích câu đầu tiên (chủ thể chính của ảnh) để tránh bị phụ kiện/giày ở mép ảnh trong câu 2 lấn át!
+    const firstSentence = descLower.split(/[.!?\n]/)[0] || descLower;
 
-    // 1. Phân loại sản phẩm xác định từ mô tả quang học (Tránh nhầm Áo Sơ Mi lót bên trong với Áo Blazer/Suit bên ngoài)
-    let ruleDetectedProduct = '';
-    let ruleCategory = '';
-    let ruleKeywords: string[] = [];
+    const matchCategoryRules = (targetText: string) => {
+      let product = '';
+      let cat = '';
+      let kws: string[] = [];
 
-    if (/\bsuit\b|blazer|tuxedo|\bvest\b|formal attire|bộ suit|áo vest|áo blazer/i.test(descLower)) {
-      ruleDetectedProduct = 'Áo Blazer Nam Phong Cách Hàn Quốc';
-      ruleCategory = 'Thời Trang Nam';
-      ruleKeywords = ['áo blazer', 'blazer', 'áo blazer nam', 'áo vest', 'áo vest nam', 'bộ vest', 'bộ suit'];
-    } else if (/two-piece|sport|jersey|football|soccer|cycling|athletic|bóng đá|áo đá bóng|đồ thể thao|quần áo thể thao|áo đấu|\bwika\b|\brider\b/i.test(descLower) || (/\bkit\b/i.test(descLower) && /sport|riding|wika|cam|bóng/i.test(descLower))) {
-      ruleDetectedProduct = 'Bộ Quần Áo Thể Thao Nam';
-      ruleCategory = 'Thể Thao';
-      ruleKeywords = ['quần áo thể thao', 'đồ thể thao', 'áo thể thao', 'bộ thể thao', 'áo polo thể thao', 'quần jogger thể thao', 'thể thao'];
-    } else if (/denim shirt|button-down|dress shirt|sơ mi|collared shirt|oxford/i.test(descLower)) {
-      ruleDetectedProduct = 'Áo Sơ Mi Nam Tay Dài';
-      ruleCategory = 'Thời Trang Nam';
-      ruleKeywords = ['áo sơ mi', 'sơ mi', 'áo sơ mi nam', 'áo sơ mi dài tay'];
-    } else if (/polo/i.test(descLower)) {
-      ruleDetectedProduct = 'Áo Polo Nam Thể Thao';
-      ruleCategory = 'Thời Trang Nam';
-      ruleKeywords = ['áo polo', 'polo', 'áo thun polo', 'áo polo thể thao'];
-    } else if (/t-shirt|tshirt|\btee\b|áo thun|áo phông/i.test(descLower)) {
-      ruleDetectedProduct = 'Áo Thun Nam Cổ Tròn';
-      ruleCategory = 'Thời Trang Nam';
-      ruleKeywords = ['áo thun', 'áo phông', 'áo thun nam', 'áo thun thể thao'];
-    } else if (/hoodie|sweatshirt/i.test(descLower)) {
-      ruleDetectedProduct = 'Áo Hoodie Nam Form Rộng';
-      ruleCategory = 'Thời Trang Nam';
-      ruleKeywords = ['áo hoodie', 'hoodie', 'áo nỉ'];
-    } else if (/bomber|windbreaker/i.test(descLower) || (/\bjacket\b|áo khoác/i.test(descLower) && !/\bsuit\b/i.test(descLower))) {
-      ruleDetectedProduct = 'Áo Khoác Nam';
-      ruleCategory = 'Thời Trang Nam';
-      ruleKeywords = ['áo khoác', 'áo bomber', 'áo khoác nam'];
-    } else if (/\bshirt\b/i.test(descLower)) {
-      ruleDetectedProduct = 'Áo Thun / Áo Thể Thao Nam';
-      ruleCategory = 'Thời Trang Nam';
-      ruleKeywords = ['áo thun', 'áo thể thao', 'áo nam', 'áo polo thể thao'];
-    } else if (/dress|skirt|váy|đầm/i.test(descLower)) {
-      ruleDetectedProduct = 'Váy Đầm Nữ Thời Trang';
-      ruleCategory = 'Thời Trang Nữ';
-      ruleKeywords = ['váy', 'đầm', 'váy nữ'];
-    } else if (/sneaker|running shoe|giày/i.test(descLower)) {
-      ruleDetectedProduct = 'Giày Sneaker Thể Thao';
-      ruleCategory = 'Giày Dép Nam';
-      ruleKeywords = ['giày thể thao', 'giày sneaker', 'giày nam'];
-    } else if (/backpack|balo|ba lô/i.test(descLower)) {
-      ruleDetectedProduct = 'Balo Thời Trang Nam Nữ';
-      ruleCategory = 'Balo & Túi Ví';
-      ruleKeywords = ['balo', 'ba lô', 'balo học sinh'];
-    } else if (/cap|hat|baseball cap|nón|mũ/i.test(descLower)) {
-      ruleDetectedProduct = 'Nón Lưỡi Trai Trơn';
-      ruleCategory = 'Phụ Kiện';
-      ruleKeywords = ['nón lưỡi trai', 'mũ lưỡi trai', 'nón'];
-    }
+      if (/\bsuit\b|blazer|tuxedo|\bvest\b|formal attire|bộ suit|áo vest|áo blazer/i.test(targetText)) {
+        product = 'Áo Blazer Nam Phong Cách Hàn Quốc';
+        cat = 'Thời Trang Nam';
+        kws = ['áo blazer', 'blazer', 'áo blazer nam', 'áo vest', 'bộ suit'];
+      } else if (/wide-leg|baggy|jeans?|denim pants|trousers|cargo pants|jogger|chinos|slacks|quần/i.test(targetText)) {
+        const isJean = /jeans?|denim/i.test(targetText);
+        const isJogger = /jogger/i.test(targetText);
+        const isCargo = /cargo/i.test(targetText);
+        const isWide = /wide-leg|wide leg|baggy|loose/i.test(targetText);
+        product = isJean
+          ? (isWide ? 'Quần Jean Ống Rộng Dáng Suông' : 'Quần Jean Denim Thời Trang')
+          : isJogger
+            ? 'Quần Jogger Thể Thao'
+            : isCargo
+              ? 'Quần Cargo Túi Hộp'
+              : (isWide ? 'Quần Ống Rộng Dáng Suông' : 'Quần Dài Thời Trang');
+        cat = /\bwomen\b|\bfemale\b|\bladies\b|\bnữ\b/i.test(descLower) ? 'Thời Trang Nữ' : 'Thời Trang Nam';
+        kws = [
+          isJean ? 'quần jean' : 'quần',
+          ...(isWide ? ['quần ống rộng', 'quần ống suông', 'baggy'] : []),
+          ...(isJogger ? ['quần jogger'] : []),
+          ...(isCargo ? ['quần cargo'] : []),
+          ...(isJean ? ['quần bò', 'denim'] : ['quần dài', 'quần tây']),
+        ];
+      } else if (/two-piece|sport|jersey|football|soccer|cycling|athletic|bóng đá|áo đá bóng|đồ thể thao|quần áo thể thao|áo đấu|\bwika\b|\brider\b/i.test(targetText) || (/\bkit\b/i.test(targetText) && /sport|riding|wika|cam|bóng/i.test(targetText))) {
+        product = 'Bộ Quần Áo Thể Thao Nam';
+        cat = 'Thể Thao';
+        kws = ['quần áo thể thao', 'đồ thể thao', 'áo thể thao', 'bộ thể thao'];
+      } else if (/denim shirt|button-down|dress shirt|sơ mi|collared shirt|oxford/i.test(targetText)) {
+        product = 'Áo Sơ Mi Nam Tay Dài';
+        cat = 'Thời Trang Nam';
+        kws = ['áo sơ mi', 'sơ mi', 'áo sơ mi nam', 'áo sơ mi dài tay'];
+      } else if (/polo/i.test(targetText)) {
+        product = 'Áo Polo Nam Thể Thao';
+        cat = 'Thời Trang Nam';
+        kws = ['áo polo', 'polo', 'áo thun polo', 'áo polo thể thao'];
+      } else if (/t-shirt|tshirt|\btee\b|áo thun|áo phông/i.test(targetText)) {
+        product = 'Áo Thun Nam Cổ Tròn';
+        cat = 'Thời Trang Nam';
+        kws = ['áo thun', 'áo phông', 'áo thun nam', 'áo thun thể thao'];
+      } else if (/hoodie|sweatshirt/i.test(targetText)) {
+        product = 'Áo Hoodie Nam Form Rộng';
+        cat = 'Thời Trang Nam';
+        kws = ['áo hoodie', 'hoodie', 'áo nỉ'];
+      } else if (/bomber|windbreaker/i.test(targetText) || (/\bjacket\b|áo khoác/i.test(targetText) && !/\bsuit\b/i.test(targetText))) {
+        product = 'Áo Khoác Nam';
+        cat = 'Thời Trang Nam';
+        kws = ['áo khoác', 'áo bomber', 'áo khoác nam'];
+      } else if (/\bshirt\b/i.test(targetText)) {
+        product = 'Áo Thun / Áo Thể Thao Nam';
+        cat = 'Thời Trang Nam';
+        kws = ['áo thun', 'áo thể thao', 'áo nam', 'áo polo thể thao'];
+      } else if (/dress|skirt|váy|đầm/i.test(targetText)) {
+        product = 'Váy Đầm Nữ Thời Trang';
+        cat = 'Thời Trang Nữ';
+        kws = ['váy', 'đầm', 'váy nữ'];
+      } else if (/high heels?|stiletto|pumps|cao gót/i.test(targetText)) {
+        product = 'Giày Cao Gót Nữ';
+        cat = 'Giày Dép Nữ';
+        kws = ['giày cao gót', 'giày nữ'];
+      } else if (/sneaker|running shoe|shoes|giày/i.test(targetText)) {
+        product = 'Giày Sneaker Thể Thao';
+        cat = 'Giày Dép Nam';
+        kws = ['giày thể thao', 'giày sneaker', 'giày nam'];
+      } else if (/backpack|balo|ba lô/i.test(targetText)) {
+        product = 'Balo Thời Trang Nam Nữ';
+        cat = 'Túi Ví Nữ';
+        kws = ['balo', 'ba lô', 'balo học sinh'];
+      } else if (/cap|hat|baseball cap|beanie|nón|mũ/i.test(targetText)) {
+        product = 'Nón Lưỡi Trai Trơn';
+        cat = 'Phụ Kiện Nữ';
+        kws = ['nón lưỡi trai', 'mũ lưỡi trai', 'nón', 'mũ'];
+      }
+      return { product, cat, kws };
+    };
 
-    // 2. Dùng Qwen để phân tích thêm màu sắc và chi tiết thương hiệu
+    const primaryMatch = matchCategoryRules(firstSentence);
+    const fullMatch = primaryMatch.product ? primaryMatch : matchCategoryRules(descLower);
+    const ruleDetectedProduct = fullMatch.product;
+    const ruleCategory = fullMatch.cat;
+    const ruleKeywords = fullMatch.kws;
+
+    // 2. Dùng Qwen để phân tích thêm màu sắc, kiểu dáng và chi tiết thương hiệu
     const structured = await this.parseVisualStructuredWithQwen(rawDescription);
+
+    // Chỉ giữ các từ khóa bổ sung từ Qwen nếu không xung đột loại sản phẩm (tránh lẫn "bóng đá" / "áo" khi ảnh chính là quần hoặc giày)
+    const isPantsRule = /quần/i.test(ruleDetectedProduct);
+    const isFootwearRule = /giày|dép|sandal|sneaker/i.test(ruleDetectedProduct);
+    const safeStructuredKws = (structured?.keywords || []).filter((kw: string) => {
+      const k = (kw || '').toLowerCase();
+      if (!k || /bóng đá|jersey|kit/.test(k) && ruleCategory !== 'Thể Thao') return false;
+      if (isPantsRule && (/\báo\b/.test(k) || /\bgiày\b/.test(k) || /\bdép\b/.test(k))) return false;
+      if (isFootwearRule && (/\báo\b/.test(k) || /\bquần\b/.test(k))) return false;
+      return true;
+    });
 
     let finalProduct = ruleDetectedProduct || structured?.productName || 'Sản phẩm tương tự';
     let finalCategory = ruleCategory || structured?.category || 'Thời Trang Nam';
-    let finalTerms = ruleKeywords.length > 0 ? [...ruleKeywords] : (structured?.keywords || []);
+    let finalTerms = ruleKeywords.length > 0
+      ? [...ruleKeywords, ...safeStructuredKws]
+      : (structured?.keywords || []);
 
-    // Bổ sung tên thương hiệu nếu xuất hiện trong mô tả
-    const KNOWN_BRANDS = ['wika', 'nike', 'adidas', 'puma', 'hanwha', 'hle', 't1', 'geng', 'apple', 'samsung'];
+    // Bổ sung tên thương hiệu / mã sản phẩm nếu xuất hiện trong mô tả
+    const KNOWN_BRANDS = ['20we', 'sr02', 'wika', 'nike', 'adidas', 'puma', 'hanwha', 'hle', 't1', 'geng', 'apple', 'samsung'];
     for (const b of KNOWN_BRANDS) {
       if (descLower.includes(b)) {
         finalTerms.unshift(b);
@@ -487,7 +534,7 @@ Answer concisely in 2-3 sentences.`,
     }
 
     // Khử trùng lặp từ khóa
-    finalTerms = [...new Set(finalTerms.filter(t => t && t.length >= 2))].slice(0, 10);
+    finalTerms = [...new Set(finalTerms.filter(t => t && t.length >= 2))].slice(0, 12);
 
     return {
       detectedProduct: finalProduct,

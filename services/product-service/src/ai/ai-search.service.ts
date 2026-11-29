@@ -213,7 +213,7 @@ export class AiSearchService {
     // So sánh trực tiếp đặc trưng thị giác quang học thay vì đoán từ ngữ
     // -------------------------------------------------------------------------
     try {
-      const clipUrl = process.env.CLIP_SERVICE_URL || 'http://host.docker.internal:5005';
+      const clipUrl = (process.env.CLIP_SERVICE_URL || 'http://host.docker.internal:5005').replace(/\/+(audit|classify|embed)\/?$/, '');
       const embedPayload = dto.imageUrl ? { imageUrl: dto.imageUrl } : { imageBase64: base64Data };
       const clipRes = await fetch(`${clipUrl}/embed`, {
         method: 'POST',
@@ -224,8 +224,8 @@ export class AiSearchService {
       if (clipRes.ok) {
         const clipData: any = await clipRes.json();
         if (Array.isArray(clipData.embedding) && clipData.embedding.length === 512) {
-          // Ngưỡng >= 86.0 để đảm bảo hai ảnh thực sự tương đồng cao (tránh nhiễu nền ~74%)
-          const vectorProducts = await this.searchByImageVector(clipData.embedding, limit, 86.0);
+          // Ngưỡng >= 82.0 giúp bắt chuẩn ảnh sản phẩm gốc kể cả khi người dùng upload ảnh có viền banner/chữ
+          const vectorProducts = await this.searchByImageVector(clipData.embedding, limit, 82.0);
           if (vectorProducts.length > 0) {
             const topProd = vectorProducts[0];
             return {
