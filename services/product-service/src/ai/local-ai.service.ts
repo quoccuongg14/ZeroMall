@@ -828,6 +828,47 @@ QUY TẮC:
 
   private vlmActiveCount = 0;
   private readonly VLM_MAX_CONCURRENCY = 2;
+  private readonly vlmWaitQueue: Array<() => void> = [];
+  private readonly inFlightVisionMap = new Map<string, Promise<{
+    itemNameVi: string;
+    itemCategory: string;
+    visualTraits: string;
+    isProhibited: boolean;
+    prohibitedReason: string;
+  } | null>>();
+
+  private async acquireVlmSlot(maxWaitMs = 45000): Promise<boolean> {
+    if (this.vlmActiveCount < this.VLM_MAX_CONCURRENCY) {
+      this.vlmActiveCount++;
+      return true;
+    }
+    return new Promise<boolean>((resolve) => {
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          const idx = this.vlmWaitQueue.indexOf(wake);
+          if (idx >= 0) this.vlmWaitQueue.splice(idx, 1);
+          resolve(false);
+        }
+      }, maxWaitMs);
+      const wake = () => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          this.vlmActiveCount++;
+          resolve(true);
+        }
+      };
+      this.vlmWaitQueue.push(wake);
+    });
+  }
+
+  private releaseVlmSlot(): void {
+    this.vlmActiveCount = Math.max(0, this.vlmActiveCount - 1);
+    const next = this.vlmWaitQueue.shift();
+    if (next) next();
+  }
 
   private async toRawBase64Image(imageInput: string): Promise<string | null> {
     if (!imageInput) return null;
@@ -863,65 +904,164 @@ QUY TẮC:
     isProhibited: boolean;
     prohibitedReason: string;
   } | null> {
-    if (this.vlmActiveCount >= this.VLM_MAX_CONCURRENCY) {
-      return null;
-    }
-    const rawBase64 = await this.toRawBase64Image(imageInput);
-    if (!rawBase64) return null;
+    if (!imageInput) return null;
+    const existing = this.inFlightVisionMap.get(imageInput);
+    if (existing) return existing;
 
-    this.vlmActiveCount++;
-    try {
-      const prompt = `Bạn là AI kiểm duyệt ảnh sản phẩm sàn TMĐT ZeroMall Việt Nam.
-Hãy nhìn kỹ bức ảnh và trả về DUY NHẤT JSON chuẩn (không markdown, không giải thích ngoài JSON):
+    const job = (async () => {
+      const acquired = await this.acquireVlmSlot();
+      if (!acquired) return null;
+      try {
+        const rawBase64 = await this.toRawBase64Image(imageInput);
+        if (!rawBase64) return null;
+
+        const prompt = `Inspect the actual image carefully and answer ONLY with valid JSON:
 {
-  "itemNameVi": "Tên đúng loại sản phẩm thực tế trong ảnh bằng tiếng Việt (ví dụ: Áo khoác Bomber dù có khóa kéo, Áo sơ mi nam dài tay, Quần jean ống suông, Balo laptop, Điện thoại, Máy khoan cầm tay...)",
-  "itemCategory": "Chọn 1 ngành phù hợp nhất trong: Thời Trang Nam, Thời Trang Nữ, Điện Thoại & Phụ Kiện, Thiết Bị Điện Tử, Máy Tính & Laptop, Đồng Hồ, Máy Ảnh, Giày Dép Nam, Giày Dép Nữ, Gia Dụng, Thể Thao, Mẹ & Bé, Nhà Cửa, Sắc Đẹp, Sức Khỏe, Phụ Kiện Nữ, Túi Ví Nữ, Sách & VPP",
-  "visualTraits": "Mô tả 1 câu ngắn đặc điểm nhận dạng (kiểu dáng, cổ áo/khóa kéo/nút bấm/chất liệu/màu sắc)",
+  "objectEn": "exact main object or product visible in the image (2-6 words in English)",
+  "visualTraitsEn": "one short factual English sentence describing the actual object(s) seen, including all visible items if a person wears an outfit",
   "isProhibited": false,
-  "prohibitedReason": ""
+  "prohibitedReasonEn": ""
 }
-Lưu ý: Chỉ đặt isProhibited=true nếu ảnh rõ ràng là vũ khí/súng đạn/dao bấm chiến đấu/chất ma túy.`;
+Set "isProhibited": true ONLY if the image clearly shows illegal drugs/syringes/white powder/pills/cannabis, firearms/weapons/knives, fireworks/explosives, spy cameras, or counterfeit banknotes.`;
 
-      for (const vm of ['minicpm-v:latest', 'moondream:latest']) {
-        try {
-          const controller = new AbortController();
-          const timeout = setTimeout(() => controller.abort(), vm.startsWith('minicpm') ? 16000 : 9000);
-          const res = await fetch(`${this.ollamaUrl}/api/generate`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              model: vm,
-              prompt,
-              images: [rawBase64],
-              format: 'json',
-              stream: false,
-              keep_alive: '30m',
-              options: { temperature: 0.1, num_predict: 220 },
-            }),
-            signal: controller.signal,
-          });
-          clearTimeout(timeout);
-          if (!res.ok) continue;
+        for (const vm of ['minicpm-v:latest']) {
+          try {
+            const controller = new AbortController();
+            const timeout = setTimeout(() => controller.abort(), 32000);
+            const res = await fetch(`${this.ollamaUrl}/api/generate`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                model: vm,
+                prompt,
+                images: [rawBase64],
+                format: 'json',
+                stream: false,
+                keep_alive: '30m',
+                options: { temperature: 0.1, num_predict: 180 },
+              }),
+              signal: controller.signal,
+            });
+            clearTimeout(timeout);
+            if (!res.ok) continue;
 
-          const data: any = await res.json();
-          const parsed = this.extractJsonObject(data?.response || '');
-          if (parsed && parsed.itemNameVi && String(parsed.itemNameVi).trim().length >= 2) {
-            return {
-              itemNameVi: String(parsed.itemNameVi).trim(),
-              itemCategory: String(parsed.itemCategory || '').trim(),
-              visualTraits: String(parsed.visualTraits || '').trim(),
-              isProhibited: Boolean(parsed.isProhibited),
-              prohibitedReason: String(parsed.prohibitedReason || '').trim(),
-            };
+            const data: any = await res.json();
+            const parsed = this.extractJsonObject(data?.response || '');
+            const isProhibited = Boolean(parsed?.isProhibited);
+            const objectEn = String(parsed?.objectEn || '').trim();
+            const visualTraitsEn = String(parsed?.visualTraitsEn || '').trim();
+            const prohibitedReasonEn = String(parsed?.prohibitedReasonEn || '').trim();
+
+            if (parsed && (isProhibited || objectEn.length >= 2)) {
+              const translated = await this.translateVisionSummaryToVi({
+                objectEn: objectEn || prohibitedReasonEn || 'prohibited item',
+                visualTraitsEn,
+                isProhibited,
+                prohibitedReasonEn,
+              });
+              return translated;
+            }
+          } catch (err: any) {
+            this.logger.warn(`Audit VLM [${vm}] skipped: ${err.message}`);
           }
-        } catch (err: any) {
-          this.logger.warn(`Audit VLM [${vm}] skipped: ${err.message}`);
         }
+        return null;
+      } finally {
+        this.releaseVlmSlot();
       }
-      return null;
+    })();
+
+    this.inFlightVisionMap.set(imageInput, job);
+    try {
+      return await job;
     } finally {
-      this.vlmActiveCount = Math.max(0, this.vlmActiveCount - 1);
+      this.inFlightVisionMap.delete(imageInput);
     }
+  }
+
+  private async translateVisionSummaryToVi(params: {
+    objectEn: string;
+    visualTraitsEn: string;
+    isProhibited: boolean;
+    prohibitedReasonEn: string;
+  }): Promise<{
+    itemNameVi: string;
+    itemCategory: string;
+    visualTraits: string;
+    isProhibited: boolean;
+    prohibitedReason: string;
+  }> {
+    const sys = `Translate this image inspection summary from English to accurate Vietnamese for e-commerce auditing and map it to one ZeroMall category.
+Valid categories: Thời Trang Nam, Thời Trang Nữ, Điện Thoại & Phụ Kiện, Thiết Bị Điện Tử, Máy Tính & Laptop, Đồng Hồ, Máy Ảnh, Giày Dép Nam, Giày Dép Nữ, Gia Dụng, Thể Thao, Mẹ & Bé, Nhà Cửa, Sắc Đẹp, Sức Khỏe, Phụ Kiện Nữ, Túi Ví Nữ, Sách & VPP, Hàng Cấm / Vi Phạm.
+Return ONLY JSON (no Chinese characters):
+{
+  "itemNameVi": "...",
+  "itemCategory": "...",
+  "visualTraits": "...",
+  "prohibitedReason": "..."
+}`;
+    const usr = JSON.stringify(params);
+
+    const parseVi = (raw: string) => {
+      const obj = this.extractJsonObject(raw);
+      if (!obj || !obj.itemNameVi) return null;
+      return {
+        itemNameVi: String(obj.itemNameVi).trim(),
+        itemCategory: String(obj.itemCategory || (params.isProhibited ? 'Hàng Cấm / Vi Phạm' : '')).trim(),
+        visualTraits: String(obj.visualTraits || params.visualTraitsEn || '').trim(),
+        isProhibited: params.isProhibited,
+        prohibitedReason: params.isProhibited
+          ? String(obj.prohibitedReason || params.prohibitedReasonEn || 'Phát hiện vật phẩm vi phạm chính sách').trim()
+          : '',
+      };
+    };
+
+    const groqRes = await this.callGroqChat(
+      [
+        { role: 'system', content: sys },
+        { role: 'user', content: usr },
+      ],
+      { temperature: 0, maxTokens: 180, timeoutMs: 4000, jsonMode: true },
+    );
+    if (groqRes?.content) {
+      const p = parseVi(groqRes.content);
+      if (p) return p;
+    }
+
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 7000);
+      const res = await fetch(`${this.ollamaUrl}/api/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'qwen2.5:1.5b',
+          messages: [
+            { role: 'system', content: sys },
+            { role: 'user', content: usr },
+          ],
+          format: 'json',
+          stream: false,
+          keep_alive: '30m',
+          options: { temperature: 0, num_ctx: 1024, num_predict: 180 },
+        }),
+        signal: controller.signal,
+      });
+      clearTimeout(timeout);
+      if (res.ok) {
+        const data: any = await res.json();
+        const p = parseVi(data?.message?.content || '');
+        if (p) return p;
+      }
+    } catch {}
+
+    return {
+      itemNameVi: params.objectEn,
+      itemCategory: params.isProhibited ? 'Hàng Cấm / Vi Phạm' : '',
+      visualTraits: params.visualTraitsEn,
+      isProhibited: params.isProhibited,
+      prohibitedReason: params.isProhibited ? params.prohibitedReasonEn || 'Phát hiện vật phẩm vi phạm chính sách' : '',
+    };
   }
 
   /**
@@ -942,7 +1082,7 @@ Lưu ý: Chỉ đặt isProhibited=true nếu ảnh rõ ràng là vũ khí/súng
     const systemPrompt = `Bạn là AI kiểm duyệt sàn TMĐT ZeroMall. Đối chiếu Tên sản phẩm và Ngành hàng với sản phẩm thực tế AI đã nhìn thấy trong ảnh.
 QUY TẮC NGHIÊM NGẶT:
 1. Nếu tên người bán nhập chỉ sai LOẠI sản phẩm so với ảnh (ví dụ: ảnh là Áo khoác Bomber nhưng tên ghi "áo sơ mi", hoặc ảnh là Quần jean nhưng tên ghi "áo thun", hoặc ảnh là Balo nhưng tên ghi "ốp lưng") -> PHẢI trả titleMatchesImage = false.
-2. Nếu tên mô tả đúng loại sản phẩm trong ảnh (chấp nhận khác cách diễn đạt như "áo khoác dù" vs "áo khoác bomber", hay mô tả phối đồ đi kèm miễn sản phẩm chính đúng) -> titleMatchesImage = true.
+2. Nếu tên mô tả đúng loại sản phẩm trong ảnh — KỂ CẢ trường hợp ảnh chụp người mẫu mặc cả set nhiều món phối đồ (ví dụ: mặc áo vest kèm quần tây, mặc áo kèm quần jogger, đội mũ len kèm áo khoác, mặc áo sơ mi nữ phối chân váy, hay ảnh minh họa 1 cây bút cho "Bộ 10 bút gel") miễn trong ảnh CÓ xuất hiện sản phẩm đó -> PHẢI trả titleMatchesImage = true.
 3. Trả DUY NHẤT JSON:
 {
   "titleMatchesImage": true/false,

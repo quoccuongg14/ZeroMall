@@ -150,7 +150,7 @@ export const ZeroAssistantModal: React.FC<ZeroAssistantModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 sm:inset-auto sm:bottom-6 sm:right-6 z-50 flex items-end sm:items-stretch justify-center">
+    <div className="fixed inset-0 sm:inset-auto sm:bottom-6 sm:right-6 z-80 flex items-end sm:items-stretch justify-center">
       {/* Backdrop trên màn hình điện thoại */}
       <div
         className="fixed inset-0 bg-slate-900/40 backdrop-blur-2xs sm:hidden"

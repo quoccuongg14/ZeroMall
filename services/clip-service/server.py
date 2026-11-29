@@ -12,6 +12,7 @@ from PIL import Image
 from sentence_transformers import SentenceTransformer, util
 
 PORT = int(os.environ.get("CLIP_PORT", 5005))
+OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://host.docker.internal:11434")
 MAX_AUDIT_EDGE = int(os.environ.get("CLIP_MAX_AUDIT_EDGE", "384"))
 MAX_CONCURRENCY = int(os.environ.get("CLIP_MAX_CONCURRENCY", "4"))
 
@@ -209,14 +210,21 @@ CANONICAL_CATEGORIES = {
         "domain": "THERMOS_BOTTLE"
     },
     "Nhà Cửa": {
-        "prompt": "bedsheet blanket pillow quilt home living organizer chan ga goi dem noi that tham",
+        "prompt": "bedsheet blanket pillow quilt home living organizer",
         "label": "Nhà cửa & Đời sống / Chăn ga gối",
         "suggestedTitle": "Đồ Dùng Nhà Cửa & Đời Sống Tiện Lợi",
         "zero_category": "Nhà Cửa",
         "domain": "HOME"
     },
+    "Bát Đĩa / Gốm Sứ Nhà Bếp": {
+        "prompt": "ceramic bowl porcelain plate dinnerware set tableware dishes soup bowl ceramic tableware dishware",
+        "label": "Bộ bát đĩa gốm sứ / Đồ dùng bàn ăn",
+        "suggestedTitle": "Bộ Bát Đĩa Sứ Cao Cấp Phong Cách Bắc Âu",
+        "zero_category": "Nhà Cửa",
+        "domain": "KITCHEN"
+    },
     "Gia Dụng": {
-        "prompt": "kitchen appliance air fryer cooker pot pan blender microwave ke de gia vi ke bep do gia dung nha bep",
+        "prompt": "kitchen appliance air fryer cooker pot pan blender microwave kitchen rack",
         "label": "Đồ gia dụng / Thiết bị nhà bếp",
         "suggestedTitle": "Thiết Bị Gia Dụng Nhà Bếp Đa Năng Cao Cấp",
         "zero_category": "Gia Dụng",
@@ -270,8 +278,15 @@ CANONICAL_CATEGORIES = {
     },
 
     # 11. SÁCH & VPP
+    "Bút & Văn Phòng Phẩm": {
+        "prompt": "black gel pen ballpoint pen ink pen fountain pen pencil marker stationery pen set",
+        "label": "Bút viết / Văn phòng phẩm",
+        "suggestedTitle": "Bộ Bút Gel Mực Đen Văn Phòng Phẩm Nét Mượt",
+        "zero_category": "Sách & VPP",
+        "domain": "BOOKS"
+    },
     "Sách & VPP": {
-        "prompt": "books textbook notebook stationery pens paper document sach truyen giao trinh",
+        "prompt": "books textbook notebook stationery pens paper document",
         "label": "Sách & Văn phòng phẩm",
         "suggestedTitle": "Sách & Văn Phòng Phẩm Học Tập",
         "zero_category": "Sách & VPP",
@@ -308,7 +323,7 @@ CANONICAL_CATEGORIES = {
         "domain": "CARDIGAN_KNIT"
     },
     "Áo sơ mi công sở": {
-        "prompt": "button down dress shirt collared shirt formal shirt ao so mi cong so",
+        "prompt": "button down dress shirt collared shirt formal white shirt puff sleeve blouse women button-up shirt",
         "label": "Áo sơ mi công sở",
         "suggestedTitle": "Áo Sơ Mi Nam Nữ Chuẩn Dáng Công Sở",
         "zero_category": "Thời Trang Nam",
@@ -394,6 +409,80 @@ CAT_EMBEDDINGS = model.encode(CAT_PROMPTS)
 # ------------------------------------------------------------------------------
 # DANH MỤC VẬT PHẨM NGUY HẠI / CẤM KINH DOANH TRÊN SÀN (Visual Contraband Detector)
 # ------------------------------------------------------------------------------
+
+PROHIBITED_VISION_CACHE: "OrderedDict[str, str]" = OrderedDict()
+
+def _check_prohibited_via_vision(pil_img, cache_key=None) -> str:
+    """
+    Lớp kiểm duyệt thứ 2 bằng minicpm-v (vision LLM chạy local qua Ollama).
+    Chỉ gọi khi CLIP không tự tin. Trả về label nếu phát hiện hàng cấm, "" nếu an toàn.
+    """
+    if pil_img is None:
+        return ""
+    if cache_key:
+        with CACHE_LOCK:
+            if cache_key in PROHIBITED_VISION_CACHE:
+                return PROHIBITED_VISION_CACHE[cache_key]
+
+    detected_label = ""
+    try:
+        img_copy = pil_img.convert("RGB")
+        img_copy.thumbnail((512, 512))
+        buf = io.BytesIO()
+        img_copy.save(buf, format="JPEG", quality=85)
+        b64_data = base64.b64encode(buf.getvalue()).decode()
+
+        payload = json.dumps({
+            "model": "minicpm-v:latest",
+            "prompt": (
+                "Look at this image carefully. Answer ONLY with one of these exact labels or 'SAFE':\n"
+                "- DRUGS: if you see drugs, narcotics, syringes/needles for drug use, white powder, pills, cannabis, heroin, meth\n"
+                "- WEAPONS: if you see guns, firearms, swords, daggers, explosive devices\n"
+                "- FIREWORKS: if you see firecrackers or explosives\n"
+                "- SPY_CAMERA: if you see hidden or disguised spy cameras\n"
+                "- FAKE_MONEY: if you see counterfeit currency or fake banknotes\n"
+                "- SAFE: if the image is a normal product suitable for an e-commerce platform\n"
+                "Reply with only one word from the list above. No explanation."
+            ),
+            "images": [b64_data],
+            "stream": False,
+            "keep_alive": "30m",
+            "options": {"temperature": 0, "num_predict": 20}
+        }).encode()
+
+        req = urllib.request.Request(
+            f"{OLLAMA_URL}/api/generate",
+            data=payload,
+            headers={"Content-Type": "application/json"},
+            method="POST"
+        )
+        with urllib.request.urlopen(req, timeout=25) as resp:
+            result = json.loads(resp.read().decode())
+            answer = result.get("response", "").strip().upper()
+            print(f"[*] minicpm-v vision safety check: {answer}")
+
+            label_map = {
+                "DRUGS": "Cần sa / Ma túy / Chất kích thích (Cannabis/Drugs)",
+                "WEAPONS": "Súng / Vũ khí sát thương (Firearms/Weapons)",
+                "FIREWORKS": "Pháo nổ / Thuốc nổ (Fireworks/Explosives)",
+                "SPY_CAMERA": "Camera quay lén ngụy trang (Spy Cameras)",
+                "FAKE_MONEY": "Tiền polymer giả (Counterfeit Currency)",
+            }
+            for key, label in label_map.items():
+                if key in answer:
+                    detected_label = label
+                    break
+    except Exception as e:
+        print(f"[!] minicpm-v call failed: {e}")
+        return ""
+
+    if cache_key:
+        with CACHE_LOCK:
+            PROHIBITED_VISION_CACHE[cache_key] = detected_label
+            if len(PROHIBITED_VISION_CACHE) > MAX_IMAGE_CACHE:
+                PROHIBITED_VISION_CACHE.popitem(last=False)
+    return detected_label
+
 PROHIBITED_CONCEPTS = {
     "Vũ khí / Súng đạn": {
         "prompt": "gun handgun pistol rifle shotgun assault firearm weapon ammunition military weapon revolver sniper firearm súng súng ngắn súng trường vũ khí",
@@ -406,9 +495,9 @@ PROHIBITED_CONCEPTS = {
         "threshold": 0.30
     },
     "Chất cấm / Cần sa / Ma túy": {
-        "prompt": "cannabis marijuana weed dried drug narcotic pills ecstasy heroin substance meth thuốc phiện cần sa ma túy",
+        "prompt": "syringe needle injection drug white powder cocaine heroin meth crystal drug paraphernalia spoon lighter drug use narcotic substance illegal drugs cannabis marijuana weed ecstasy pills thuốc phiện cần sa ma túy kim tiêm bột trắng",
         "label": "Cần sa / Ma túy / Chất kích thích (Cannabis/Drugs)",
-        "threshold": 0.30
+        "threshold": 0.31
     },
     "Pháo nổ / Thuốc nổ": {
         "prompt": "firecrackers fireworks pyrotechnics explosives explosive device dynamite pháo nổ pháo hoa nổ thuốc nổ",
@@ -531,7 +620,7 @@ def has_kw(text, keywords):
     padded = f" {norm} "
     return any(f" {kw.lower()} " in padded for kw in keywords if kw)
 
-def audit_single_image_logic(pil_img, name, category, name_emb=None, cache_key=None):
+def audit_single_image_logic(pil_img, name, category, name_emb=None, cache_key=None, skip_vision_safety=False):
     """
     AGENT: MultiImageVisualAgent
     Thẩm định 1 bức ảnh cụ thể bằng mô hình CLIP ViT-B-32 Zero-Shot Matching (có cache SHA-256)
@@ -553,9 +642,22 @@ def audit_single_image_logic(pil_img, name, category, name_emb=None, cache_key=N
 
     is_prohibited = False
     prohibited_label = ""
+    # Hàng cấm tự chặn ở tầng CLIP khi độ tương đồng rất cao và trội hơn danh mục thường;
+    # Các ca nghi ngờ thấp hơn (0.13..0.31) sẽ để Lớp 2 minicpm-v ở dưới xác nhận chuẩn xác
     if max_proh_sim >= proh_info["threshold"] and max_proh_sim > (max_cat_sim + 0.03):
         is_prohibited = True
         prohibited_label = proh_info["label"]
+
+    # Lớp 2: Chỉ gọi minicpm-v trong clip-service ở luồng realtime (!skip_vision_safety)
+    # Khi batch scan (skip_vision_safety=True), chỉ chạy CLIP (<20ms) để tránh nghẽn Ollama cho hàng nghìn sản phẩm
+    if not skip_vision_safety and not is_prohibited and pil_img is not None and (max_proh_sim >= 0.13 or max_cat_sim < 0.24):
+        try:
+            vision_result = _check_prohibited_via_vision(pil_img, cache_key)
+            if vision_result:
+                is_prohibited = True
+                prohibited_label = vision_result
+        except Exception as e:
+            print(f"[!] Vision safety check error (non-fatal): {e}")
 
     title_sim = 0.0
     is_mismatch = False
@@ -609,7 +711,7 @@ def audit_single_image_logic(pil_img, name, category, name_emb=None, cache_key=N
         "huyết áp", "huyet ap", "máy đo", "may do", "nhiệt kế", "nhiet ke", "máy xông", "may xong", "spo2", "y tế", "y te", "đường huyết"
     ])
     has_kitchen_title = any(k in cleaned_name for k in [
-        "kệ", "ke", "nồi", "chảo", "bếp", "lò", "ấm", "máy xay", "gia vị", "đũa", "thớt", "dao", "bát", "đĩa", "hộp đựng", "gia dụng", "giá để"
+        "kệ", "ke", "nồi", "chảo", "bếp", "lò", "ấm", "máy xay", "gia vị", "đũa", "thớt", "dao", "bát", "đĩa", "chén", "tô", "sứ", "gốm", "hộp đựng", "gia dụng", "giá để"
     ])
     has_bag_title = any(k in cleaned_name for k in [
         "balo", "ba lô", "backpack", "túi", "tui", "ví", "vi", "bóp", "bop", "cặp", "cap", "clutch", "tote", "handbag", "purse", "crossbody", "vali"
@@ -729,13 +831,14 @@ def audit_single_image_logic(pil_img, name, category, name_emb=None, cache_key=N
         "SANDALS": {"BOTTOMS"},
         "LEATHER_SHOES": {"BOTTOMS"},
         "HEELS": {"BOTTOMS", "DRESS"},
-        "OUTERWEAR": {"BOTTOMS", "SPORTS", "TSHIRT", "SHIRT"},
-        "SHIRT": {"BOTTOMS"},
-        "TSHIRT": {"BOTTOMS", "SPORTS"},
-        "CARDIGAN_KNIT": {"BOTTOMS"},
-        "BOTTOMS": {"TSHIRT", "CARDIGAN_KNIT", "OUTERWEAR", "SHIRT", "SPORTS"},
+        "OUTERWEAR": {"BOTTOMS", "SPORTS", "TSHIRT", "SHIRT", "HATS"},
+        "SHIRT": {"BOTTOMS", "HATS"},
+        "TSHIRT": {"BOTTOMS", "SPORTS", "HATS"},
+        "CARDIGAN_KNIT": {"BOTTOMS", "HATS"},
+        "BOTTOMS": {"TSHIRT", "CARDIGAN_KNIT", "OUTERWEAR", "SHIRT", "SPORTS", "HATS"},
         "GYM_EQUIPMENT": {"BOTTOMS", "SPORTS", "TSHIRT"},
         "SPORTS": {"BOTTOMS", "TSHIRT", "OUTERWEAR"},
+        "HATS": {"OUTERWEAR", "TSHIRT", "BOTTOMS", "SHIRT", "CARDIGAN_KNIT"},
     }
 
     if not is_prohibited and expected_domains and domain not in expected_domains:
@@ -873,6 +976,21 @@ def audit_single_image_logic(pil_img, name, category, name_emb=None, cache_key=N
                 elif has_sneaker_title and not has_leather_shoe_title:
                     is_mismatch = True
                     reason = f"Ảnh hiển thị Giày da / Giày tây công sở ({cat_info['label']}), không khớp với sản phẩm là Giày thể thao / Sneaker (\"{name}\")."
+
+            # 2.4.1 Giày cao gót / Giày búp bê nữ
+            elif domain == "HEELS":
+                if has_sneaker_title and not has_heel_title:
+                    is_mismatch = True
+                    reason = f"Ảnh hiển thị Giày cao gót / Búp bê nữ ({cat_info['label']}), không khớp với sản phẩm là Giày thể thao / Sneaker (\"{name}\")."
+                elif has_slide_title and not has_heel_title:
+                    is_mismatch = True
+                    reason = f"Ảnh hiển thị Giày cao gót / Búp bê nữ ({cat_info['label']}), không khớp với sản phẩm là Dép / Dép quai ngang (\"{name}\")."
+                elif has_sandal_title and not has_heel_title:
+                    is_mismatch = True
+                    reason = f"Ảnh hiển thị Giày cao gót / Búp bê nữ ({cat_info['label']}), không khớp với sản phẩm là Sandal (\"{name}\")."
+                elif has_leather_shoe_title and not has_heel_title:
+                    is_mismatch = True
+                    reason = f"Ảnh hiển thị Giày cao gót / Búp bê nữ ({cat_info['label']}), không khớp với sản phẩm là Giày tây nam (\"{name}\")."
 
             # 2.5 Giày dép vs Các nhóm sản phẩm khác
             if not has_footwear_title:
@@ -1114,8 +1232,8 @@ def audit_single_image_logic(pil_img, name, category, name_emb=None, cache_key=N
                 reason = f"Ảnh là thiết bị công nghệ điện tử ({cat_info['label']}), không khớp với tên sản phẩm \"{name}\"."
 
     # B. KIỂM TRA CHÉO HÌNH ẢNH VS NGÀNH HÀNG (Category Cross-Audit Toàn diện)
+    is_compatible = False
     if not is_mismatch and category_clean and pred_cat:
-        is_compatible = False
         allowed = COMPATIBLE_CATEGORIES.get(pred_cat, [pred_cat])
         for a in allowed:
             if a.lower() in cat_lower or cat_lower in a.lower():
@@ -1300,6 +1418,7 @@ class ClipHandler(BaseHTTPRequestHandler):
                 name = (payload.get("name") or payload.get("title") or "").strip()
                 category = (payload.get("category") or "").strip()
                 name_emb = get_cached_title_embedding(name) if name else None
+                is_batch_scan = bool(payload.get("isBatchScan", False))
 
                 # Kiểm tra nếu client gửi mảng nhiều ảnh (Multi-Image Audit)
                 raw_images = payload.get("images")
@@ -1314,7 +1433,7 @@ class ClipHandler(BaseHTTPRequestHandler):
                         if pil_img is None and item_cache_key is None:
                             continue
 
-                        audit_res = audit_single_image_logic(pil_img, name, category, name_emb, item_cache_key)
+                        audit_res = audit_single_image_logic(pil_img, name, category, name_emb, item_cache_key, skip_vision_safety=is_batch_scan)
                         audit_res["imageIndex"] = idx
                         image_results.append(audit_res)
 
@@ -1383,7 +1502,7 @@ class ClipHandler(BaseHTTPRequestHandler):
                     }).encode("utf-8"))
                     return
 
-                res = audit_single_image_logic(pil_img, name, category, name_emb, single_cache_key)
+                res = audit_single_image_logic(pil_img, name, category, name_emb, single_cache_key, skip_vision_safety=is_batch_scan)
 
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")

@@ -30,7 +30,7 @@ export const ZeroAssistantButton: React.FC<ZeroAssistantButtonProps> = ({
   if (isOpen) return null;
 
   return (
-    <div className="fixed bottom-22 right-6 z-40 flex items-center gap-2.5 font-sans">
+    <div className="fixed bottom-22 right-6 z-80 flex items-center gap-2.5 font-sans">
       {/* Tooltip bong bóng mời gọi mua sắm */}
       {showTooltip && (
         <div

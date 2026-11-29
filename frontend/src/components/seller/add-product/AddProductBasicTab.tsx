@@ -319,7 +319,7 @@ export const AddProductBasicTab: React.FC<AddProductBasicTabProps> = ({
           </div>
         )}
 
-        {categoryAudit && !categoryAudit.isMatched && (
+        {images.length > 0 && categoryAudit && !categoryAudit.isMatched && (
           categoryAudit.issueType === 'PROHIBITED_ITEM' ? (
             <div className="bg-red-600 text-white rounded-2xl p-4 text-xs mt-2.5 space-y-2 shadow-lg animate-pulse border-2 border-red-300">
               <div className="flex items-center gap-2 font-black text-sm">

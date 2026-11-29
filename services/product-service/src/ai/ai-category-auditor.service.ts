@@ -174,7 +174,7 @@ export class AiCategoryAuditorService {
     let visualCheck: any = null;
     const activeClip = await this.getActiveClipUrl();
     if (activeClip && coverImage) {
-      visualCheck = await this.queryLocalClipVision(coverImage, rawName, currentCat);
+      visualCheck = await this.queryLocalClipVision(coverImage, rawName, currentCat, undefined, Boolean(input.isBatchScan));
     }
 
     // 1.1 Kiểm tra hàng cấm / vũ khí tuyệt đối
@@ -224,21 +224,24 @@ export class AiCategoryAuditorService {
         );
       }
 
-      return {
-        isMatched: false,
-        isProhibited: false,
-        issueType: 'IMAGE_MISMATCH',
-        confidence: visualCheck.confidence || 95,
-        currentCategory: currentCat,
-        suggestedTitle: visualCheck.suggestedTitle,
-        detectedVisual: visualCheck.detectedVisual,
-        suggestedCategory: visualCheck.suggestedCategory || currentCat,
-        titleFeedback: `Tiêu đề sản phẩm là "${rawName}".`,
-        imageFeedback: visualCheck.reason || `Hình ảnh nhận diện là "${visualCheck.detectedVisual}", không đồng nhất với tiêu đề.`,
-        actionRequired: 'REPLACE_IMAGE',
-        recommendation: visualCheck.reason || `Hình ảnh hiển thị là "${visualCheck.detectedVisual}", nhưng tiêu đề lại ghi "${rawName}". Đề nghị Shop cập nhật ảnh bìa đúng thực tế hoặc sửa tiêu đề.`,
-        source: 'local-clip-engine',
-      };
+      return this.finalizeWithTier2Check(
+        {
+          isMatched: false,
+          isProhibited: false,
+          issueType: 'IMAGE_MISMATCH',
+          confidence: visualCheck.confidence || 95,
+          currentCategory: currentCat,
+          suggestedTitle: visualCheck.suggestedTitle,
+          detectedVisual: visualCheck.detectedVisual,
+          suggestedCategory: visualCheck.suggestedCategory || currentCat,
+          titleFeedback: `Tiêu đề sản phẩm là "${rawName}".`,
+          imageFeedback: visualCheck.reason || `Hình ảnh nhận diện là "${visualCheck.detectedVisual}", không đồng nhất với tiêu đề.`,
+          actionRequired: 'REPLACE_IMAGE',
+          recommendation: visualCheck.reason || `Hình ảnh hiển thị là "${visualCheck.detectedVisual}", nhưng tiêu đề lại ghi "${rawName}". Đề nghị Shop cập nhật ảnh bìa đúng thực tế hoặc sửa tiêu đề.`,
+          source: 'local-clip-engine',
+        },
+        { coverImage, rawName, currentCat, isFinalSubmit: Boolean(input.isFinalSubmit), isBatchScan: Boolean(input.isBatchScan) },
+      );
     }
 
     // 1.3 Quét từ cấm nâng cao nếu có service AI Moderation (TextSanitizerAgent)
@@ -282,21 +285,24 @@ export class AiCategoryAuditorService {
       inferredCategoryFromTitle &&
       !this.isCategoryCompatible(visualCheck.suggestedCategory, inferredCategoryFromTitle)
     ) {
-      return {
-        isMatched: false,
-        isProhibited: false,
-        issueType: 'IMAGE_MISMATCH',
-        confidence: visualCheck.confidence || 95,
-        currentCategory: currentCat,
-        suggestedTitle: visualCheck.suggestedTitle,
-        detectedVisual: visualCheck.detectedVisual,
-        suggestedCategory: currentCat,
-        titleFeedback: `Tiêu đề thuộc ngành "${inferredCategoryFromTitle}".`,
-        imageFeedback: `Hình ảnh hiển thị là "${visualCheck.detectedVisual}" (ngành ${visualCheck.suggestedCategory}), không khớp với tên sản phẩm bạn nhập là "${rawName}".`,
-        actionRequired: 'REPLACE_IMAGE',
-        recommendation: `Hình ảnh nhận diện là "${visualCheck.detectedVisual}" (ngành ${visualCheck.suggestedCategory}), không khớp với tiêu đề sản phẩm "${rawName}". Vui lòng chọn đúng hình ảnh thực tế của sản phẩm!`,
-        source: visualCheck.source || 'local-clip-engine',
-      };
+      return this.finalizeWithTier2Check(
+        {
+          isMatched: false,
+          isProhibited: false,
+          issueType: 'IMAGE_MISMATCH',
+          confidence: visualCheck.confidence || 95,
+          currentCategory: currentCat,
+          suggestedTitle: visualCheck.suggestedTitle,
+          detectedVisual: visualCheck.detectedVisual,
+          suggestedCategory: currentCat,
+          titleFeedback: `Tiêu đề thuộc ngành "${inferredCategoryFromTitle}".`,
+          imageFeedback: `Hình ảnh hiển thị là "${visualCheck.detectedVisual}" (ngành ${visualCheck.suggestedCategory}), không khớp với tên sản phẩm bạn nhập là "${rawName}".`,
+          actionRequired: 'REPLACE_IMAGE',
+          recommendation: `Hình ảnh nhận diện là "${visualCheck.detectedVisual}" (ngành ${visualCheck.suggestedCategory}), không khớp với tiêu đề sản phẩm "${rawName}". Vui lòng chọn đúng hình ảnh thực tế của sản phẩm!`,
+          source: visualCheck.source || 'local-clip-engine',
+        },
+        { coverImage, rawName, currentCat, isFinalSubmit: Boolean(input.isFinalSubmit), isBatchScan: Boolean(input.isBatchScan) },
+      );
     }
 
     // 2.0.1 Kiểm tra chéo giữa ngành nhận diện từ Ảnh và ngành hàng người bán chọn
@@ -561,6 +567,7 @@ export class AiCategoryAuditorService {
     let wrongCategoryCount = 0;
     let imageMismatchCount = 0;
     let prohibitedCount = 0;
+    let totalActiveViolationsAdjusted = totalActiveViolations;
 
     for (let i = 0; i < violatedProducts.length; i += CHUNK_SIZE) {
       const chunk = violatedProducts.slice(i, i + CHUNK_SIZE);
@@ -578,7 +585,12 @@ export class AiCategoryAuditorService {
         }),
       );
 
+      const idsToClear: string[] = [];
       for (const res of results) {
+        if (res.audit.isMatched && !res.audit.isProhibited) {
+          idsToClear.push(res.p.id);
+          continue;
+        }
         if (res.audit.issueType === 'PROHIBITED_ITEM' || res.audit.isProhibited) prohibitedCount++;
         else if (res.audit.issueType === 'IMAGE_MISMATCH') imageMismatchCount++;
         else if (res.audit.issueType === 'WRONG_CATEGORY') wrongCategoryCount++;
@@ -593,6 +605,17 @@ export class AiCategoryAuditorService {
           auditResult: res.audit,
         });
       }
+
+      if (idsToClear.length > 0) {
+        await this.prisma.product.updateMany({
+          where: { id: { in: idsToClear } },
+          data: { isViolated: false, violationReason: null },
+        }).catch(() => {});
+        if (!isHiddenTab) {
+          totalViolations = Math.max(flaggedProducts.length, totalViolations - idsToClear.length);
+          totalActiveViolationsAdjusted = Math.max(flaggedProducts.length, totalActiveViolationsAdjusted - idsToClear.length);
+        }
+      }
     }
 
     const totalPages = Math.ceil(totalViolations / limit) || 1;
@@ -601,7 +624,7 @@ export class AiCategoryAuditorService {
       totalScanned: flaggedProducts.length,
       totalProducts,
       totalViolations,
-      totalActiveViolations,
+      totalActiveViolations: totalActiveViolationsAdjusted,
       totalHiddenViolations,
       page,
       limit,
@@ -1365,6 +1388,7 @@ export class AiCategoryAuditorService {
     rawName: string,
     category: string,
     base64Data?: string,
+    isBatchScan = false,
   ): Promise<{
     isMismatch: boolean;
     mismatchType?: 'IMAGE_MISMATCH' | 'WRONG_CATEGORY' | 'PROHIBITED_ITEM';
@@ -1391,6 +1415,7 @@ export class AiCategoryAuditorService {
     const payload: any = {
       name: rawName,
       category,
+      isBatchScan,
     };
 
     if (base64Data) {
@@ -1717,7 +1742,15 @@ export class AiCategoryAuditorService {
     baseResult: AuditCategoryResult,
     ctx: { coverImage: string; rawName: string; currentCat: string; isFinalSubmit: boolean; isBatchScan: boolean },
   ): Promise<AuditCategoryResult> {
-    if (ctx.isBatchScan || !ctx.coverImage || ctx.rawName.length < 2) {
+    if (!ctx.coverImage || ctx.rawName.length < 2) {
+      return baseResult;
+    }
+
+    // Phễu 2 tầng khi quét hàng loạt:
+    // - Ca hợp lệ hoặc đã chắc chắn hàng cấm -> bỏ qua VLM (< 5ms)
+    // - Chỉ gọi Tier 2 VLM cho những ca bị CLIP gắn cờ nghi ngờ sai ảnh/sai ngành (dùng cache Redis theo imgHash)
+    const isBatchSuspect = ctx.isBatchScan && !baseResult.isMatched && !baseResult.isProhibited;
+    if (ctx.isBatchScan && !isBatchSuspect) {
       return baseResult;
     }
 
@@ -1725,7 +1758,7 @@ export class AiCategoryAuditorService {
     let visionSummary = await this.getCachedVisionSummary(imgHash);
 
     if (!visionSummary) {
-      if (!ctx.isFinalSubmit) {
+      if (!ctx.isFinalSubmit && !isBatchSuspect) {
         this.warmVisionCacheAsync(imgHash, ctx.coverImage);
         return baseResult;
       }
@@ -1813,6 +1846,23 @@ export class AiCategoryAuditorService {
           source: 'local-ai-engine',
         };
       }
+    }
+
+    if (!baseResult.isMatched && !baseResult.isProhibited) {
+      return {
+        isMatched: true,
+        isProhibited: false,
+        issueType: 'MATCHED',
+        confidence: 95,
+        currentCategory: ctx.currentCat,
+        suggestedCategory: ctx.currentCat || verifyResult.suggestedCategory || visionSummary.itemCategory,
+        detectedVisual: visionSummary.itemNameVi,
+        titleFeedback: `Tên sản phẩm "${ctx.rawName}" phù hợp với hình ảnh (${visionSummary.itemNameVi}).`,
+        imageFeedback: `AI Vision xác nhận hình ảnh khớp với sản phẩm "${ctx.rawName}".`,
+        actionRequired: 'NONE',
+        recommendation: 'Sản phẩm hợp lệ (đã xác nhận qua phễu 2 tầng CLIP + Vision LLM).',
+        source: 'local-ai-engine',
+      };
     }
 
     return baseResult;
