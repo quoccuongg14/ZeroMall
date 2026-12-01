@@ -1,0 +1,85 @@
+services:
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: zeromall-prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=15d'
+    ports:
+      - '127.0.0.1:9090:9090'
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    restart: always
+
+  node-exporter:
+    image: prom/node-exporter:v1.8.2
+    container_name: zeromall-node-exporter
+    command:
+      - '--path.procfs=/host/proc'
+      - '--path.sysfs=/host/sys'
+      - '--path.rootfs=/rootfs'
+      - '--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)'
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    restart: always
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    container_name: zeromall-cadvisor
+    privileged: true
+    command:
+      - '--docker_only=true'
+      - '--housekeeping_interval=15s'
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+      - /dev/disk:/dev/disk:ro
+    restart: always
+
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.16.0
+    container_name: zeromall-postgres-exporter
+    environment:
+      DATA_SOURCE_NAME: 'postgresql://postgres:postgres@postgres:5432/zeromall?sslmode=disable'
+    restart: always
+
+  redis-exporter:
+    image: oliver006/redis_exporter:v1.66.0
+    container_name: zeromall-redis-exporter
+    environment:
+      REDIS_ADDR: 'redis://redis:6379'
+    restart: always
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    container_name: zeromall-grafana
+    ports:
+      - '127.0.0.1:3100:3000'
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-ZeroMallMonitor@2026!}
+      GF_SERVER_ROOT_URL: https://monitor.zeromall.id.vn
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+      TZ: Asia/Ho_Chi_Minh
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+    restart: always
+
+volumes:
+  prometheus_data:
+  grafana_data:
+
+networks:
+  default:
+    name: zeromall_default
+    external: true
