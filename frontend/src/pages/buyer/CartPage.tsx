@@ -838,7 +838,7 @@ export const CartPage: React.FC<CartPageProps> = ({
           if (configRes.ok) {
             const config = await configRes.json()
             const firstOrderId = orders[0].id
-            const memo = `ZM${firstOrderId.substring(0, 8).toUpperCase()}`
+            const memo = `ZM${firstOrderId.slice(-8).toUpperCase()}`
             const qr = `https://img.vietqr.io/image/${config.bankId}-${config.bankAcc}-compact2.jpg?amount=${grandTotal}&addInfo=${memo}&accountName=${encodeURIComponent(config.bankName)}`
             
             setSepayMemo(memo)

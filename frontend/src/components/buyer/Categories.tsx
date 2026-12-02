@@ -14,27 +14,6 @@ const toSlug = (str: string) => {
     .replace(/^-+|-+$/g, '')
 }
 
-const DEFAULT_CATEGORIES = [
-  { name: 'Thời Trang Nam', slug: 'thoi-trang-nam' },
-  { name: 'Điện Thoại & Phụ Kiện', slug: 'dien-thoai-phu-kien' },
-  { name: 'Thiết Bị Điện Tử', slug: 'thiet-bi-dien-tu' },
-  { name: 'Máy Tính & Laptop', slug: 'may-tinh-laptop' },
-  { name: 'Đồng Hồ', slug: 'dong-ho' },
-  { name: 'Máy Ảnh', slug: 'may-anh' },
-  { name: 'Giày Dép Nam', slug: 'giay-dep-nam' },
-  { name: 'Gia Dụng', slug: 'gia-dung' },
-  { name: 'Thể Thao', slug: 'the-thao' },
-  { name: 'Thời Trang Nữ', slug: 'thoi-trang-nu' },
-  { name: 'Mẹ & Bé', slug: 'me-va-be' },
-  { name: 'Nhà Cửa', slug: 'nha-cua' },
-  { name: 'Sắc Đẹp', slug: 'sac-dep' },
-  { name: 'Sức Khỏe', slug: 'suc-khoe' },
-  { name: 'Phụ Kiện Nữ', slug: 'phu-kien-nu' },
-  { name: 'Giày Dép Nữ', slug: 'giay-dep-nu' },
-  { name: 'Túi Ví Nữ', slug: 'tui-vi-nu' },
-  { name: 'Sách & VPP', slug: 'sach-vpp' }
-]
-
 const categoryIcons: Record<string, string> = {
   'thoi-trang-nam': '👕',
   'dien-thoai-phu-kien': '📱',
@@ -63,10 +42,10 @@ interface CategoriesProps {
 
 export const Categories: React.FC<CategoriesProps> = ({ selectedCategory, onSelectCategory }) => {
   const navigate = useNavigate()
-  
-  // TanStack Query Cache cho danh mục (cache 10 phút, không gọi lại khi quay về Home)
-  const { data: remoteCategories } = useCategoriesQuery()
-  const categoriesList = (remoteCategories && remoteCategories.length > 0) ? remoteCategories : DEFAULT_CATEGORIES
+
+  // TanStack Query Cache cho danh mục từ DB (tuyệt đối không dùng fallback tĩnh)
+  const { data: remoteCategories, isLoading, isError, refetch } = useCategoriesQuery()
+  const categoriesList = Array.isArray(remoteCategories) ? remoteCategories : []
 
   const handleCategoryClick = (cat: any) => {
     if (onSelectCategory) {
@@ -89,39 +68,69 @@ export const Categories: React.FC<CategoriesProps> = ({ selectedCategory, onSele
         </button>
       </div>
 
-      {/* Grid of categories with gaps */}
-      <div className="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-9 gap-3">
-        {categoriesList.map((cat, idx) => {
-          const catSlug = cat.slug || toSlug(cat.name)
-          const icon = categoryIcons[catSlug] || '📦'
-          const isSelected = selectedCategory === cat.name || selectedCategory === catSlug
-          return (
+      {isLoading ? (
+        <div className="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-9 gap-3">
+          {Array.from({ length: 18 }).map((_, idx) => (
             <div
-              key={cat.id || idx}
-              onClick={() => handleCategoryClick(cat)}
-              className={`p-4 flex flex-col items-center justify-center text-center cursor-pointer rounded-xl transition duration-200 group ${
-                isSelected
-                  ? 'bg-emerald-50 border-2 border-emerald-500 shadow-md scale-105'
-                  : 'bg-slate-50/50 border border-slate-100 hover:border-emerald-500/20 hover:shadow-md hover:bg-white'
-              }`}
+              key={idx}
+              className="p-4 flex flex-col items-center justify-center rounded-xl bg-slate-50/50 border border-slate-100 animate-pulse"
             >
-              <div className="w-12 h-12 rounded-full bg-white flex items-center justify-center text-2xl group-hover:scale-108 transition duration-200 shadow-3xs border border-slate-100">
-                {icon}
-              </div>
-              <span className={`text-[11px] font-semibold mt-2.5 transition line-clamp-2 min-h-[32px] flex items-center justify-center ${
-                isSelected ? 'text-emerald-700 font-extrabold' : 'text-slate-700 group-hover:text-emerald-600'
-              }`}>
-                {cat.name}
-              </span>
-              {(catSlug === 'thoi-trang-nam' || catSlug === 'thoi-trang-nu' || cat.name?.toLowerCase().includes('thời trang')) && (
-                <span className="mt-1 bg-indigo-50 border border-indigo-200 text-indigo-700 text-[8px] font-black px-1.5 py-0.5 rounded-full">
-                  ✨ Thử đồ AI
-                </span>
-              )}
+              <div className="w-12 h-12 rounded-full bg-slate-200" />
+              <div className="h-3 w-16 bg-slate-200 rounded mt-3" />
             </div>
-          )
-        })}
-      </div>
+          ))}
+        </div>
+      ) : isError ? (
+        <div className="py-8 flex flex-col items-center justify-center text-center gap-2 bg-slate-50/60 rounded-xl border border-dashed border-slate-200">
+          <p className="text-xs font-medium text-slate-500">
+            Không thể tải danh mục từ máy chủ. Vui lòng kiểm tra kết nối backend.
+          </p>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="px-3 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition cursor-pointer"
+          >
+            Thử lại
+          </button>
+        </div>
+      ) : categoriesList.length === 0 ? (
+        <div className="py-8 text-center text-xs font-medium text-slate-400 bg-slate-50/60 rounded-xl border border-dashed border-slate-200">
+          Chưa có danh mục nào trong hệ thống.
+        </div>
+      ) : (
+        <div className="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-9 gap-3">
+          {categoriesList.map((cat, idx) => {
+            const catSlug = cat.slug || toSlug(cat.name)
+            const icon = categoryIcons[catSlug] || '📦'
+            const isSelected = selectedCategory === cat.name || selectedCategory === catSlug
+            return (
+              <div
+                key={cat.id || idx}
+                onClick={() => handleCategoryClick(cat)}
+                className={`p-4 flex flex-col items-center justify-center text-center cursor-pointer rounded-xl transition duration-200 group ${
+                  isSelected
+                    ? 'bg-emerald-50 border-2 border-emerald-500 shadow-md scale-105'
+                    : 'bg-slate-50/50 border border-slate-100 hover:border-emerald-500/20 hover:shadow-md hover:bg-white'
+                }`}
+              >
+                <div className="w-12 h-12 rounded-full bg-white flex items-center justify-center text-2xl group-hover:scale-108 transition duration-200 shadow-3xs border border-slate-100">
+                  {icon}
+                </div>
+                <span className={`text-[11px] font-semibold mt-2.5 transition line-clamp-2 min-h-[32px] flex items-center justify-center ${
+                  isSelected ? 'text-emerald-700 font-extrabold' : 'text-slate-700 group-hover:text-emerald-600'
+                }`}>
+                  {cat.name}
+                </span>
+                {(catSlug === 'thoi-trang-nam' || catSlug === 'thoi-trang-nu' || cat.name?.toLowerCase().includes('thời trang')) && (
+                  <span className="mt-1 bg-indigo-50 border border-indigo-200 text-indigo-700 text-[8px] font-black px-1.5 py-0.5 rounded-full">
+                    ✨ Thử đồ AI
+                  </span>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
     </section>
   )
 }

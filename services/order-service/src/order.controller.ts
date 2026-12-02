@@ -41,6 +41,13 @@ export class OrderController {
     return this.orderService.getFinancialSummary(shopId);
   }
 
+  @Get('group/:checkoutGroupId')
+  async getOrdersByCheckoutGroup(
+    @Param('checkoutGroupId') checkoutGroupId: string,
+  ) {
+    return this.orderService.getOrdersByCheckoutGroup(checkoutGroupId);
+  }
+
   @Get(':id')
   async getOrderById(@Param('id') id: string) {
     return this.orderService.getOrderById(id);

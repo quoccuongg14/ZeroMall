@@ -217,15 +217,6 @@ export const DailyDiscoverPage: React.FC = () => {
                             Freeship Xtra
                           </span>
                         )}
-                        {(p as any).isPersonalized ? (
-                          <span className="text-[8px] text-rose-700 border border-rose-300/80 px-1.5 py-0.2 rounded font-black bg-rose-50 flex items-center gap-1 shadow-2xs">
-                            {(p as any).recommendationReason || '🎯 Gợi ý cho bạn'}
-                          </span>
-                        ) : (p as any).recommendationReason ? (
-                          <span className="text-[8px] text-slate-600 border border-slate-200 px-1.5 py-0.2 rounded font-semibold bg-slate-50 truncate max-w-[120px]" title={(p as any).recommendationReason}>
-                            {(p as any).recommendationReason}
-                          </span>
-                        ) : null}
                       </div>
                     </div>
 

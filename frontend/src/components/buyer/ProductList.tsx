@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { Product } from './FlashSale'
 import { useProductFeedQuery, usePersonalizedFeedQuery, useFreeshipShopIdsQuery } from '../../queries/productQueries'
@@ -14,33 +14,21 @@ interface ProductListProps {
 export const ProductList: React.FC<ProductListProps> = ({ products, onSelectProduct }) => {
   const navigate = useNavigate()
   const [activeTab, setActiveTab] = useState(0)
-  const [recentCategories, setRecentCategories] = useState<string[]>([])
 
   // TanStack Query Cache cho danh sách Freeship Shop
   const { data: freeshipSet } = useFreeshipShopIdsQuery()
   const freeshipShopIds = freeshipSet || new Set<string>()
 
-  // TanStack Query Cache cho Tab 0 "Gợi Ý Cho Bạn" (Session-based Interleaved Recommendation Feed)
+  // TanStack Query Cache cho Tab 0 "Gợi Ý Cho Bạn"
   const { data: personalizedData, isLoading: loadingPersonalized } = usePersonalizedFeedQuery(1, 30)
   const personalizedProducts = personalizedData?.products || []
   const isFeedPersonalized = personalizedData?.userProfile?.isPersonalized || false
-  const recentActionType = personalizedData?.userProfile?.recentAction
 
   // TanStack Query Cache cho trang chủ chung (các tab khác)
   const { data: feedData, isLoading: loadingFeed } = useProductFeedQuery(1, 30)
   const feedProducts = feedData?.products || []
   const totalFeedCount = personalizedData?.pagination?.total || feedData?.pagination?.total || 0
   const isLoading = activeTab === 0 ? loadingPersonalized : loadingFeed
-
-  // 1. Đọc lịch sử xem sản phẩm trong phiên từ sessionStorage
-  useEffect(() => {
-    try {
-      const stored = sessionStorage.getItem('zm_recent_viewed_categories')
-      if (stored) {
-        setRecentCategories(JSON.parse(stored))
-      }
-    } catch {}
-  }, [])
 
   const tabs = [
     { label: 'Gợi Ý Cho Bạn', icon: '✨' },
@@ -72,19 +60,8 @@ export const ProductList: React.FC<ProductListProps> = ({ products, onSelectProd
   }
 
   const handleProductClick = (p: Product) => {
-    // 1. Ghi nhận hành vi VIEW ngay lập tức lên Recommendation Engine
     const numericPrice = parseInt(String(p.flashPrice || p.originalPrice || '0').replace(/[^0-9]/g, ''), 10) || undefined
     trackUserEngagement('VIEW', p.id, p.category, { title: p.name, price: numericPrice })
-
-    try {
-      if (p.category) {
-        const stored = sessionStorage.getItem('zm_recent_viewed_categories')
-        let cats: string[] = stored ? JSON.parse(stored) : []
-        cats = [p.category, ...cats.filter((c) => c !== p.category)].slice(0, 5)
-        sessionStorage.setItem('zm_recent_viewed_categories', JSON.stringify(cats))
-        setRecentCategories(cats)
-      }
-    } catch {}
     onSelectProduct(p)
   }
 
@@ -111,28 +88,24 @@ export const ProductList: React.FC<ProductListProps> = ({ products, onSelectProd
         ))}
       </div>
 
-      {/* Thông báo Real-time gợi ý chuẩn Shopee */}
+      {/* Thanh thông tin Gợi Ý Hôm Nay gọn gàng */}
       {activeTab === 0 && (
         <div className="bg-gradient-to-r from-emerald-50 via-teal-50 to-amber-50 border border-emerald-200/80 rounded-xl px-4 py-2.5 flex items-center justify-between text-xs text-emerald-950 shadow-xs animate-in fade-in duration-300">
           <div className="flex items-center gap-2">
-            <span className="text-base">{isFeedPersonalized ? '🎯' : '🛍️'}</span>
+            <span className="text-base">🛍️</span>
             <span className="font-semibold">
               {isFeedPersonalized ? (
                 <>
-                  <strong className="text-emerald-800">Gợi Ý Hôm Nay:</strong> Đã cá nhân hóa theo {recentActionType === 'CART' ? 'giỏ hàng' : recentActionType === 'SEARCH' ? 'tìm kiếm' : recentActionType === 'PURCHASE' ? 'đơn đã mua' : 'sở thích'} của bạn (xen kẽ cùng các mặt hàng thịnh hành đa ngành).
+                  <strong className="text-emerald-800">Gợi Ý Hôm Nay:</strong> Ưu tiên hiển thị các sản phẩm phù hợp với lịch sử quan tâm của bạn lên đầu danh sách.
                 </>
               ) : (
                 <>
-                  <strong className="text-emerald-800">Gợi Ý Hôm Nay:</strong> Đang hiển thị sản phẩm bán chạy và thịnh hành nhất trên toàn sàn ZeroMall ({totalFeedCount > 0 ? `${totalFeedCount.toLocaleString('vi-VN')} mặt hàng` : '10.000+ mặt hàng'}).
+                  <strong className="text-emerald-800">Gợi Ý Hôm Nay:</strong> Sản phẩm bán chạy và thịnh hành trên sàn ZeroMall
+                  {totalFeedCount > 0 ? ` (${totalFeedCount.toLocaleString('vi-VN')} mặt hàng)` : ''}.
                 </>
               )}
             </span>
           </div>
-          {recentCategories.length > 0 && (
-            <span className="hidden sm:inline text-[11px] text-emerald-800 font-bold bg-white/80 px-2.5 py-1 rounded-lg border border-emerald-300/50">
-              Vừa xem: {recentCategories[0]}
-            </span>
-          )}
         </div>
       )}
 
@@ -155,7 +128,6 @@ export const ProductList: React.FC<ProductListProps> = ({ products, onSelectProd
               const stockVal = p.stock !== undefined ? p.stock : (p.total !== undefined ? p.total - (p.sold || 0) : 99)
               const isOutOfStock = stockVal <= 0 || p.status === 'hidden'
               const hasFreeship = Boolean(p.shopId && freeshipShopIds.has(p.shopId))
-              const isPersonalized = Boolean(activeTab === 0 && p.category && recentCategories.includes(p.category))
 
               return (
                 <div
@@ -222,19 +194,6 @@ export const ProductList: React.FC<ProductListProps> = ({ products, onSelectProd
                         <span className="text-[8px] text-emerald-700 border border-emerald-500/40 px-1.5 py-0.2 rounded font-bold bg-emerald-50">
                           Giảm đến 30k
                         </span>
-                        {(p as any).isPersonalized ? (
-                          <span className="text-[8px] text-rose-700 border border-rose-300/80 px-1.5 py-0.2 rounded font-black bg-rose-50 flex items-center gap-1 shadow-2xs">
-                            {(p as any).recommendationReason || '🎯 Gợi ý cho bạn'}
-                          </span>
-                        ) : p.recommendationReason && activeTab === 0 ? (
-                          <span className="text-[8px] text-slate-600 border border-slate-200 px-1.5 py-0.2 rounded font-semibold bg-slate-50 truncate max-w-[120px]" title={p.recommendationReason}>
-                            {p.recommendationReason}
-                          </span>
-                        ) : isPersonalized ? (
-                          <span className="text-[8px] text-amber-700 border border-amber-300/60 px-1.5 py-0.2 rounded font-semibold bg-amber-50">
-                            ✨ Dành cho bạn
-                          </span>
-                        ) : null}
                       </div>
                     </div>
 
@@ -288,7 +247,7 @@ export const ProductList: React.FC<ProductListProps> = ({ products, onSelectProd
               <span className="group-hover:translate-x-1 transition-transform duration-200">➔</span>
             </button>
             <p className="text-[11px] text-slate-400 mt-2 font-medium">
-              Khám phá hơn 10.000+ sản phẩm đa dạng trên toàn sàn ZeroMall
+              {totalFeedCount > 0 ? `Khám phá ${totalFeedCount.toLocaleString('vi-VN')} sản phẩm đa dạng trên sàn ZeroMall` : 'Xem thêm toàn bộ sản phẩm trên sàn ZeroMall'}
             </p>
           </div>
         </>

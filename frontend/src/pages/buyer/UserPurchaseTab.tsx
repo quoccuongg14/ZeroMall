@@ -218,7 +218,7 @@ export const UserPurchaseTab: React.FC<UserPurchaseTabProps> = ({ user }) => {
       const configRes = await fetch(`${API_BASE_URL}/payments/sepay-config`)
       if (!configRes.ok) throw new Error('Không lấy được config')
       const config = await configRes.json()
-      const memo = `ZM${order.id.substring(0, 8).toUpperCase()}`
+      const memo = `ZM${order.id.slice(-8).toUpperCase()}`
       const qr = `https://img.vietqr.io/image/${config.bankId}-${config.bankAcc}-compact2.jpg?amount=${order.totalAmount}&addInfo=${memo}&accountName=${encodeURIComponent(config.bankName)}`
       setRePayMemo(memo)
       setRePayQrUrl(qr)

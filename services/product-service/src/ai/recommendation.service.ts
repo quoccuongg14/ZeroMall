@@ -510,7 +510,7 @@ export class RecommendationService {
     const userId = dto.userId || 'guest';
     const explicitGender = (dto.gender || '').toUpperCase();
 
-    const cacheKey = `rec:feed:${userId}:${explicitGender}:${limit}:${page}`;
+    const cacheKey = `rec:feed:v2:${userId}:${explicitGender}:${limit}:${page}`;
     const cached = await this.redis.get<any>(cacheKey);
     if (cached) {
       return cached;
@@ -574,10 +574,9 @@ export class RecommendationService {
       lastAction || recentPids.length > 0 || topCategories.length > 0 || topKeywords.length > 0,
     );
 
-    // Loại trừ món vừa click gần nhất & các món đã mua để gợi ý luôn tươi mới
+    // Loại trừ các món đã mua và đúng món vừa xem gần nhất để ưu tiên gợi ý món tương tự mới mẻ
     const excludeFromRecs = new Set<string>([
       ...purchasedPids,
-      ...recentPids.slice(0, 3),
       ...(lastAction?.productId ? [lastAction.productId] : []),
     ]);
 
@@ -691,21 +690,6 @@ export class RecommendationService {
           perCatPicked[item.p.category] = catCount + 1;
           usedProductIds.add(item.p.id);
 
-          let reason = `✨ Hợp gu ${item.p.category}`;
-          if (item.matchedKw) {
-            reason = lastAction?.action === 'SEARCH'
-              ? `🔎 Khớp "${item.matchedKw}" bạn tìm`
-              : `🎯 Gợi ý "${item.matchedKw}" hợp gu`;
-          } else if (lastAction?.action === 'PURCHASE') {
-            reason = '🛍️ Phù hợp với đơn bạn đã mua';
-          } else if (lastAction?.action === 'CART') {
-            reason = '🛒 Tương tự món trong giỏ';
-          } else if (lastAction?.action === 'LIKE') {
-            reason = '❤️ Giống sản phẩm bạn thích';
-          } else if (lastAction?.action === 'VIEW') {
-            reason = '🎯 Dựa trên món bạn vừa xem';
-          }
-
           personalizedProducts.push({
             ...item.p,
             price: Number(item.p.price),
@@ -713,7 +697,7 @@ export class RecommendationService {
             stock: Number(item.p.stock),
             sales: Number(item.p.sales),
             isPersonalized: true,
-            recommendationReason: reason,
+            recommendationReason: undefined,
           });
         }
       } catch (err: any) {
@@ -801,23 +785,12 @@ export class RecommendationService {
     });
 
     // -------------------------------------------------------------------------
-    // BƯỚC C: INTERLEAVING XEN KẼ THÔNG MINH (35% Cá nhân hóa / 65% Khám phá)
+    // BƯỚC C: ĐƯA SẢN PHẨM CÁ NHÂN HÓA LÊN ĐẦU TIÊN, SAU ĐÓ NỐI TIẾP HÀNG KHÁM PHÁ
     // -------------------------------------------------------------------------
-    const finalProducts: any[] = [];
-    const personalizedSlots = new Set([1, 3, 5, 8, 10, 13, 16, 19, 22, 25, 27, 29]);
-    let pIdx = 0;
-    let eIdx = 0;
-
-    for (let slot = 0; slot < limit; slot++) {
-      if (finalProducts.length >= limit) break;
-      if (personalizedSlots.has(slot) && pIdx < personalizedProducts.length) {
-        finalProducts.push(personalizedProducts[pIdx++]);
-      } else if (eIdx < formattedExplore.length) {
-        finalProducts.push(formattedExplore[eIdx++]);
-      } else if (pIdx < personalizedProducts.length) {
-        finalProducts.push(personalizedProducts[pIdx++]);
-      }
-    }
+    const finalProducts: any[] = [
+      ...personalizedProducts,
+      ...formattedExplore,
+    ].slice(0, limit);
 
     const totalPages = Math.ceil(totalActive / limit) || 1;
     const responsePayload = {

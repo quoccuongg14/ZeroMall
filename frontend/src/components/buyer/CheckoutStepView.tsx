@@ -87,6 +87,7 @@ export const CheckoutStepView: React.FC<CheckoutStepViewProps> = ({
   user
 }) => {
   const [walletBalance, setWalletBalance] = useState<number | null>(null)
+  const [showItemsBreakdown, setShowItemsBreakdown] = useState(false)
 
   useEffect(() => {
     const fetchWalletBalance = async () => {
@@ -500,9 +501,50 @@ export const CheckoutStepView: React.FC<CheckoutStepViewProps> = ({
 
           {/* Invoice Line-Items */}
           <div className="space-y-4 text-xs font-bold text-slate-600">
-            <div className="flex justify-between items-center">
-              <span className="text-slate-400 font-semibold">Tạm tính:</span>
-              <span className="text-slate-800 text-sm">{formatPrice(itemsTotal)}</span>
+            <div className="space-y-2">
+              <div className="flex justify-between items-center">
+                <div className="flex items-center gap-2">
+                  <span className="text-slate-400 font-semibold">Tạm tính:</span>
+                  {selectedCartItems.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowItemsBreakdown((prev) => !prev)}
+                      className="text-[10px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 px-2 py-0.5 rounded-md transition cursor-pointer flex items-center gap-1"
+                    >
+                      <span>
+                        {showItemsBreakdown
+                          ? 'Thu gọn'
+                          : `Chi tiết (${selectedCartItems.reduce((sum, item) => sum + Number(item.quantity || 1), 0)} SP)`}
+                      </span>
+                      <span className="text-[9px]">{showItemsBreakdown ? '▴' : '▾'}</span>
+                    </button>
+                  )}
+                </div>
+                <span className="text-slate-800 text-sm">{formatPrice(itemsTotal)}</span>
+              </div>
+
+              {showItemsBreakdown && selectedCartItems.length > 0 && (
+                <div className="pl-3 space-y-2 border-l-2 border-slate-100 ml-1 max-h-52 overflow-y-auto pr-1">
+                  {selectedCartItems.map((item, idx) => {
+                    const unitPrice = parsePrice(item.product.flashPrice || item.product.price || item.product.originalPrice || 0)
+                    const itemTotal = unitPrice * item.quantity
+                    return (
+                      <div key={item.product.id ? `${item.product.id}-${item.selectedVariant || idx}` : idx} className="flex justify-between items-start gap-2 text-[10px]">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-slate-600 font-semibold truncate" title={item.product.name}>
+                            {item.product.name}
+                          </p>
+                          <p className="text-slate-400 font-medium">
+                            {item.selectedVariant ? `${item.selectedVariant} · ` : ''}
+                            {formatPrice(unitPrice)} × {item.quantity}
+                          </p>
+                        </div>
+                        <span className="font-semibold text-slate-600 shrink-0">{formatPrice(itemTotal)}</span>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
             </div>
             {insuranceTotal > 0 && (
               <div className="flex justify-between items-center">

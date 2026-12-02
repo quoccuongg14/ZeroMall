@@ -760,6 +760,18 @@ export class OrderService implements OnModuleInit {
     return order;
   }
 
+  async getOrdersByCheckoutGroup(checkoutGroupId: string) {
+    return this.prisma.order.findMany({
+      where: { checkoutGroupId },
+      include: {
+        items: true,
+      },
+      orderBy: {
+        createdAt: 'asc',
+      },
+    });
+  }
+
   async getFinancialSummary(shopId?: string, year?: number, quarter?: string, month?: number) {
     const targetYear = year || new Date().getFullYear();
     let startDate = new Date(targetYear, 0, 1);

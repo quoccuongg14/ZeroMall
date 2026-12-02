@@ -280,6 +280,26 @@ export class PaymentService implements OnModuleInit {
     }
   }
 
+  private async fetchCheckoutGroupOrderIds(orderId: string): Promise<string[]> {
+    try {
+      const orderServiceUrl = process.env.ORDER_SERVICE_URL || 'http://order-service:3004';
+      const orderRes = await fetch(`${orderServiceUrl}/orders/${orderId}`);
+      if (!orderRes.ok) return [orderId];
+      const orderData: any = await orderRes.json();
+      const groupId = orderData?.checkoutGroupId;
+      if (!groupId) return [orderId];
+
+      const groupRes = await fetch(`${orderServiceUrl}/orders/group/${encodeURIComponent(groupId)}`);
+      if (!groupRes.ok) return [orderId];
+      const groupOrders: any[] = await groupRes.json();
+      if (!Array.isArray(groupOrders) || groupOrders.length === 0) return [orderId];
+      return groupOrders.map((o) => o.id).filter(Boolean);
+    } catch (e) {
+      console.error('Error fetching checkout group orders from order-service:', e);
+      return [orderId];
+    }
+  }
+
   private async updateOrderStatusOnOrderService(orderId: string, status: string) {
     try {
       const orderServiceUrl = process.env.ORDER_SERVICE_URL || 'http://order-service:3004';
@@ -454,39 +474,97 @@ export class PaymentService implements OnModuleInit {
       return { success: false, message: 'Nội dung chuyển khoản không hợp lệ' };
     }
 
-    // Tìm transaction tương ứng (hỗ trợ cả khớp toàn bộ orderId hoặc bắt đầu bằng short ID)
-    const transaction = await this.prisma.transaction.findFirst({
+    const orderMatchWhere = {
+      OR: [
+        { orderId: { equals: orderShortId, mode: 'insensitive' as const } },
+        { orderId: { endsWith: orderShortId, mode: 'insensitive' as const } },
+        { orderId: { startsWith: orderShortId, mode: 'insensitive' as const } },
+      ],
+    };
+
+    // Ưu tiên tìm giao dịch PENDING mới nhất khớp với mã (tránh đụng đơn cũ cùng prefix ngày/giờ)
+    const pendingMatches = await this.prisma.transaction.findMany({
       where: {
-        OR: [
-          { orderId: { equals: orderShortId, mode: 'insensitive' } },
-          { orderId: { startsWith: orderShortId, mode: 'insensitive' } },
-        ],
+        ...orderMatchWhere,
+        status: 'PENDING',
       },
+      orderBy: { createdAt: 'desc' },
     });
 
-    if (!transaction) {
+    if (pendingMatches.length === 0) {
+      const completedTx = await this.prisma.transaction.findFirst({
+        where: {
+          ...orderMatchWhere,
+          status: 'SUCCESS',
+        },
+        orderBy: { createdAt: 'desc' },
+      });
+
+      if (completedTx) {
+        console.log(`PaymentService: Transaction ${completedTx.id} already processed`);
+        return { success: true, message: 'Giao dịch đã được xử lý trước đó' };
+      }
+
       console.error(`PaymentService: No transaction matching short order ID: ${orderShortId}`);
       return { success: false, message: `Không tìm thấy đơn hàng với mã ${orderShortId}` };
     }
 
-    if (transaction.status === 'SUCCESS') {
-      console.log(`PaymentService: Transaction ${transaction.id} already processed`);
-      return { success: true, message: 'Giao dịch đã được xử lý trước đó' };
+    // Nếu trùng tiền chính xác với 1 đơn lẻ trong danh sách PENDING, ưu tiên chọn đơn đó
+    const exactSingleTx = pendingMatches.find(
+      (tx) => amountIn > 0 && Math.abs(amountIn - Number(tx.amount)) <= 100,
+    );
+    const primaryTx = exactSingleTx || pendingMatches[0];
+
+    // Kiểm tra xem đơn này có thuộc nhóm checkout nhiều shop (cùng checkoutGroupId) không
+    const groupOrderIds = await this.fetchCheckoutGroupOrderIds(primaryTx.orderId);
+    const pendingGroupTxs = await this.prisma.transaction.findMany({
+      where: {
+        orderId: { in: groupOrderIds },
+        status: 'PENDING',
+      },
+    });
+
+    const targetTxs = (() => {
+      if (pendingGroupTxs.length > 1 && amountIn > 0) {
+        const groupTotal = pendingGroupTxs.reduce((sum, tx) => sum + Number(tx.amount), 0);
+        // Cho phép sai số làm tròn +-100đ khi cộng nhiều đơn shop
+        if (amountIn >= groupTotal - 100) {
+          return pendingGroupTxs;
+        }
+        // Nếu khách thanh toán lại đúng 1 đơn lẻ trong nhóm
+        if (exactSingleTx) {
+          return [exactSingleTx];
+        }
+      }
+      return [primaryTx];
+    })();
+
+    const expectedTotal = targetTxs.reduce((sum, tx) => sum + Number(tx.amount), 0);
+    if (amountIn > 0 && amountIn < expectedTotal - 100) {
+      console.warn(
+        `PaymentService: Received amount ${amountIn} < expected ${expectedTotal} for order short ID ${orderShortId}`,
+      );
+      return {
+        success: false,
+        message: `Số tiền chuyển khoản (${amountIn}) nhỏ hơn giá trị cần thanh toán (${expectedTotal})`,
+      };
     }
 
-    // Cập nhật trạng thái transaction thành SUCCESS
-    await this.prisma.transaction.update({
-      where: { id: transaction.id },
+    await this.prisma.transaction.updateMany({
+      where: { id: { in: targetTxs.map((tx) => tx.id) } },
       data: {
         status: 'SUCCESS',
         providerTxId: referenceNumber,
       },
     });
 
-    // Gọi order-service cập nhật trạng thái đơn hàng thành PROCESSING
-    await this.updateOrderStatusOnOrderService(transaction.orderId, 'PROCESSING');
+    await Promise.all(
+      targetTxs.map((tx) => this.updateOrderStatusOnOrderService(tx.orderId, 'PROCESSING')),
+    );
 
-    console.log(`PaymentService: Successfully verified and updated payment for order: ${transaction.orderId}`);
+    console.log(
+      `PaymentService: Successfully verified payment (${targetTxs.length} order(s)) for ${targetTxs.map((t) => t.orderId).join(', ')}`,
+    );
     return { success: true, message: 'Thanh toán thành công' };
   }
 
