@@ -10,6 +10,7 @@ import { ShopInfoCard } from '../../components/buyer/product-detail/ShopInfoCard
 import { ProductDescriptionSection } from '../../components/buyer/product-detail/ProductDescriptionSection'
 import { ProductReviewsSection } from '../../components/buyer/product-detail/ProductReviewsSection'
 import { ShopTopProductsSidebar } from '../../components/buyer/product-detail/ShopTopProductsSidebar'
+import { SimilarProductsSection } from '../../components/buyer/product-detail/SimilarProductsSection'
 import { trackUserEngagement } from '../../services/ai-recommendation.service'
 import {
   useProductDetailQuery,
@@ -1025,6 +1026,9 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
 
         <ShopTopProductsSidebar shopId={product?.shopId} currentProductId={product?.id} />
       </div>
+
+      {/* 5. Có Thể Bạn Cũng Thích */}
+      <SimilarProductsSection product={product} />
 
       {/* Dynamic Flying Items Animation */}
       <style>{`

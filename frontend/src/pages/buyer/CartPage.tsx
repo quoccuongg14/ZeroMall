@@ -888,6 +888,11 @@ export const CartPage: React.FC<CartPageProps> = ({
     onBackToHome()
   }
 
+  const goToPurchases = () => {
+    localStorage.removeItem('zm_checkout_step')
+    navigate('/user/purchase')
+  }
+
   return (
     <div className="w-full space-y-6">
       
@@ -1014,7 +1019,7 @@ export const CartPage: React.FC<CartPageProps> = ({
               Tiếp Tục Mua Sắm
             </button>
             <button
-              onClick={() => { onBackToHome(); setTimeout(() => window.location.href='/user/purchase', 100) }}
+              onClick={goToPurchases}
               className="mt-2 px-6 py-3 bg-[#ee4d2d] hover:bg-[#d03d20] text-white rounded-xl font-bold text-xs shadow-md transition duration-200 cursor-pointer"
             >
               Xem Đơn Mua
@@ -1044,8 +1049,7 @@ export const CartPage: React.FC<CartPageProps> = ({
           onClose={() => {
             if (window.confirm('Đóng? Đơn hàng vẫn ở trạng thái "Chờ thanh toán". Bạn có thể vào Đơn mua để thanh toán lại sau.')) {
               setShowSepayModal(false)
-              onBackToHome()
-              setTimeout(() => window.location.href = '/user/purchase', 100)
+              goToPurchases()
             }
           }}
           bankInfo={sepayBankInfo}

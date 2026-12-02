@@ -70,12 +70,18 @@ export const PurchaseOrderDetailModal: React.FC<PurchaseOrderDetailModalProps> =
                 (ri.productName && (ri.productName === item.name || ri.productName === item.productName))
             )
             const isItemReturned = Boolean(returnItem)
+            const isReturnRejected = returnData?.status === 'REJECTED'
+            const isReturnClosed = isReturnRejected || returnData?.status === 'CANCELLED'
 
             return (
               <div
                 key={item.id}
                 className={`flex gap-3 text-xs border-b border-slate-100 pb-2.5 p-1 rounded-md ${
-                  isItemReturned ? 'bg-amber-50/60' : ''
+                  isItemReturned && isReturnRejected
+                    ? 'bg-rose-50/50'
+                    : isItemReturned && !isReturnClosed
+                    ? 'bg-amber-50/60'
+                    : ''
                 }`}
               >
                 <img
@@ -86,11 +92,15 @@ export const PurchaseOrderDetailModal: React.FC<PurchaseOrderDetailModalProps> =
                 <div className="flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <h4 className="font-bold text-slate-800 line-clamp-1">{item.name || item.productName}</h4>
-                    {isItemReturned && (
+                    {isItemReturned && returnData?.status === 'REJECTED' ? (
+                      <span className="bg-rose-50 text-rose-700 text-[9px] font-bold px-1.5 py-0.5 rounded border border-rose-200">
+                        ❌ Hoàn trả bị từ chối
+                      </span>
+                    ) : isItemReturned && returnData?.status !== 'CANCELLED' ? (
                       <span className="bg-amber-100 text-amber-800 text-[9px] font-bold px-1 py-0.5 rounded border border-amber-300">
                         🔄 Yêu cầu hoàn (Hoàn {formatMoney(returnItem?.refundAmount || item.price * (returnItem?.quantity || item.quantity))})
                       </span>
-                    )}
+                    ) : null}
                   </div>
                   <p className="text-[10px] text-slate-400">
                     x{item.quantity} {item.variant ? `(${item.variant})` : ''}
@@ -106,12 +116,16 @@ export const PurchaseOrderDetailModal: React.FC<PurchaseOrderDetailModalProps> =
 
         {/* Footer Total */}
         <div className="pt-3 border-t border-slate-100 space-y-2">
-          {returnData?.refundAmount && (
+          {returnData?.status === 'REJECTED' ? (
+            <div className="flex justify-between items-center bg-rose-50 px-3 py-1.5 rounded-lg border border-rose-200 text-xs">
+              <span className="font-bold text-rose-800">❌ Yêu cầu hoàn trả đã bị từ chối</span>
+            </div>
+          ) : returnData?.refundAmount && returnData?.status !== 'CANCELLED' ? (
             <div className="flex justify-between items-center bg-amber-50 px-3 py-1.5 rounded-lg border border-amber-200 text-xs">
               <span className="font-bold text-amber-900">Số tiền yêu cầu hoàn:</span>
               <span className="font-black text-rose-600 text-sm">{formatMoney(returnData.refundAmount)}</span>
             </div>
-          )}
+          ) : null}
           <div className="flex items-center justify-between">
             <div>
               <p className="text-[10px] font-bold text-slate-400 uppercase">Thành Tiền Đơn</p>

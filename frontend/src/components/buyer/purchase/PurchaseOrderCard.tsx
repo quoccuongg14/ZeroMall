@@ -48,9 +48,12 @@ export const PurchaseOrderCard: React.FC<PurchaseOrderCardProps> = ({
       ? targetShopId
       : `Shop ${targetShopId.substring(0, 8)}`)
 
-  // Kiểm tra thông tin hoàn trả một phần
+  // Kiểm tra thông tin hoàn trả một phần (phân biệt rõ đơn bị từ chối/hủy với đơn đang xử lý)
+  const isReturnRejected = returnData?.status === 'REJECTED'
+  const isReturnCancelled = returnData?.status === 'CANCELLED'
+  const isReturnClosed = isReturnRejected || isReturnCancelled
   const isReturning = Boolean(
-    returnData ||
+    (returnData && !isReturnClosed) ||
     order.status.startsWith('RETURN_') ||
     order.status.startsWith('REFUND_') ||
     order.status === 'REFUNDED' ||
@@ -58,7 +61,7 @@ export const PurchaseOrderCard: React.FC<PurchaseOrderCardProps> = ({
   )
   const returnItemsList = returnData?.items || []
   const hasReturnItems = returnItemsList.length > 0
-  const isPartialReturn = hasReturnItems && returnItemsList.length < (order.items?.length || 0)
+  const isPartialReturn = !isReturnClosed && hasReturnItems && returnItemsList.length < (order.items?.length || 0)
 
 
   return (
@@ -152,6 +155,22 @@ export const PurchaseOrderCard: React.FC<PurchaseOrderCardProps> = ({
         </div>
       )}
 
+      {isReturnRejected && (
+        <div className="bg-rose-50/80 border border-rose-200 rounded-lg p-3 text-xs space-y-1 animate-in fade-in">
+          <div className="flex items-center gap-2 text-rose-800 font-bold">
+            <span>❌</span>
+            <span>Yêu cầu Trả hàng / Hoàn tiền đã bị từ chối</span>
+          </div>
+          <p className="text-rose-700 text-[11px] leading-relaxed">
+            {returnData?.csNote
+              ? `Phản hồi CSKH: ${returnData.csNote}`
+              : returnData?.sellerNote
+              ? `Phản hồi Shop: ${returnData.sellerNote}`
+              : 'Đơn hàng giữ nguyên trạng thái Đã giao. Bạn có thể bấm "Xem kết quả khiếu nại" để xem chi tiết.'}
+          </p>
+        </div>
+      )}
+
       {/* Order Items List - Bấm vào xem chi tiết đơn hàng */}
       <div
         onClick={() => onViewDetail(order)}
@@ -172,7 +191,9 @@ export const PurchaseOrderCard: React.FC<PurchaseOrderCardProps> = ({
             <div
               key={item.id}
               className={`flex gap-3 text-xs p-2 rounded-lg transition ${
-                isItemReturned
+                isItemReturned && isReturnRejected
+                  ? 'bg-rose-50/40 border border-rose-200/70'
+                  : isItemReturned && !isReturnCancelled
                   ? 'bg-amber-50/50 border border-amber-200/70'
                   : isReturning
                   ? 'bg-slate-50/40 border border-slate-100'
@@ -205,7 +226,11 @@ export const PurchaseOrderCard: React.FC<PurchaseOrderCardProps> = ({
                   >
                     {item.name || item.productName}
                   </a>
-                  {isItemReturned ? (
+                  {isItemReturned && isReturnRejected ? (
+                    <span className="inline-flex items-center gap-1 bg-rose-50 text-rose-700 border border-rose-200 font-bold px-1.5 py-0.5 rounded text-[10px]">
+                      <span>❌</span> Yêu cầu hoàn trả bị từ chối
+                    </span>
+                  ) : isItemReturned && !isReturnCancelled ? (
                     <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-800 border border-amber-300 font-bold px-1.5 py-0.5 rounded text-[10px]">
                       <span>🔄</span> Yêu cầu trả hàng {returnItem?.refundAmount ? `(Hoàn ${formatMoney(returnItem.refundAmount)})` : ''}
                     </span>
@@ -237,7 +262,7 @@ export const PurchaseOrderCard: React.FC<PurchaseOrderCardProps> = ({
 
       {/* Order total amount summary */}
       <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-4 text-xs">
-        {returnData?.refundAmount ? (
+        {returnData?.refundAmount && !isReturnClosed ? (
           <div className="flex items-center gap-1.5 text-xs bg-amber-50 px-2.5 py-1 rounded border border-amber-200">
             <span className="text-amber-800 font-medium">Số tiền yêu cầu hoàn:</span>
             <span className="font-black text-rose-600 text-sm">{formatMoney(returnData.refundAmount)}</span>
@@ -371,12 +396,19 @@ export const PurchaseOrderCard: React.FC<PurchaseOrderCardProps> = ({
                 📦 Xác nhận Đã gửi trả hàng
               </button>
             )}
-            <button
-              onClick={() => onViewDetail(order)}
-              className="px-4 py-2 bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-800 rounded-sm font-semibold transition duration-150 cursor-pointer shadow-3xs text-[11px] flex items-center gap-1"
-            >
-              <span>🔄</span> Xem tiến trình trả hàng
-            </button>
+            {!isReturnCancelled && (
+              <button
+                onClick={() => onViewDetail(order)}
+                className={`px-4 py-2 rounded-sm font-semibold transition duration-150 cursor-pointer shadow-3xs text-[11px] flex items-center gap-1 ${
+                  isReturnRejected
+                    ? 'bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700'
+                    : 'bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-800'
+                }`}
+              >
+                <span>{isReturnRejected ? '📋' : '🔄'}</span>
+                <span>{isReturnRejected ? 'Xem kết quả khiếu nại' : 'Xem tiến trình trả hàng'}</span>
+              </button>
+            )}
             <button
               onClick={() => onOpenSimpleDetail(order)}
               className="px-4 py-2 border border-slate-200 rounded-sm font-semibold hover:bg-slate-50 text-slate-700 transition duration-150 cursor-pointer shadow-3xs text-[11px]"

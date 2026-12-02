@@ -1,6 +1,6 @@
 import React from 'react'
 import type { Shipment, StationTab, DockTruck, Hub, LinehaulTrip } from './types'
-import { STATUS_CONFIG, timeAgo, extractLinehaulInfo, getPickupDriver, getDeliveryDriver } from './helpers'
+import { STATUS_CONFIG, timeAgo, extractLinehaulInfo, getPickupDriver, getDeliveryDriver, matchesRouteTargetHub } from './helpers'
 import { returnService } from '../../../services/return.service'
 import { DemoNextStepButton } from '../../common/DemoNextStepButton'
 
@@ -32,7 +32,6 @@ interface HubParcelTableProps {
   onSelectRouteForSorting: (hub: Hub) => void
   onOpenReconciliation: (trip: LinehaulTrip) => void
   onHandoverToSoc?: (shipmentIds: string[]) => Promise<void>
-  onTransferToChildHub?: (shipment: Shipment, childHub: Hub) => Promise<void>
   onOpenTripHistory?: () => void
   onUpdateStatus: (
     shipmentId: string,
@@ -96,7 +95,6 @@ export const HubParcelTable: React.FC<HubParcelTableProps> = ({
   onSelectRouteForSorting,
   onOpenReconciliation,
   onHandoverToSoc,
-  onTransferToChildHub,
   onOpenTripHistory,
   onUpdateStatus,
 }) => {
@@ -174,31 +172,25 @@ export const HubParcelTable: React.FC<HubParcelTableProps> = ({
             </button>
           )}
 
-          {/* Quick Route Selectors (Chỉ dành cho SOC) */}
+          {/* Quick Route Selectors (Chỉ dành cho SOC: chỉ hiện SOC khác tỉnh & Hub con trực thuộc SOC hiện tại) */}
           {stationTab === 'SORTING_LINEHAUL' && isSoc && (
             <div className="flex items-center gap-1.5 flex-wrap">
               {hubs
-                .filter((h) => !currentHub?.id || h.id !== currentHub.id)
+                .filter((h) => {
+                  if (currentHub?.id && h.id === currentHub.id) return false
+                  if (h.type === 'SORTING_CENTER') return true
+                  if (currentHub?.id && h.parentSocId) return h.parentSocId === currentHub.id
+                  return Boolean(
+                    currentHub?.province &&
+                      h.province &&
+                      h.province.toLowerCase() === currentHub.province.toLowerCase()
+                  )
+                })
                 .map((destHub) => {
-                  const prov = (destHub.province || '').toLowerCase()
-                  const dist = (destHub.district || '').toLowerCase().replace(/^(quận|huyện|thành phố|tp\.?)\s+/i, '').trim()
-                  const isDestSoc = destHub.type === 'SORTING_CENTER'
                   const loadedIds = new Set(dockTrucks.flatMap((t) => t.shipments.map((item) => item.id)))
-                  const matching = sortingList.filter((s) => {
-                    if (loadedIds.has(s.id)) return false
-                    const addr = (s.deliveryAddress || '').toLowerCase()
-                    if (!isDestSoc) {
-                      // Bưu cục phát lẻ (HUD): Chỉ gom đúng quận/huyện của bưu cục đó
-                      return (dist && addr.includes(dist)) || (destHub.name && addr.includes(destHub.name.toLowerCase()))
-                    }
-                    if (prov.includes('hồ chí minh') || prov.includes('hcm')) {
-                      return addr.includes('hồ chí minh') || addr.includes('tp.hcm') || addr.includes('tp hcm') || addr.includes('sài gòn')
-                    }
-                    if (prov.includes('hà nội') || prov.includes('hn')) {
-                      return addr.includes('hà nội') || addr.includes('mê linh')
-                    }
-                    return prov && addr.includes(prov)
-                  })
+                  const matching = sortingList.filter(
+                    (s) => !loadedIds.has(s.id) && matchesRouteTargetHub(s.deliveryAddress, destHub)
+                  )
 
                   if (matching.length === 0) return null
 
@@ -557,36 +549,13 @@ export const HubParcelTable: React.FC<HubParcelTableProps> = ({
                               </button>
                             )
                           }
-                          const detectedChildHub = hubs.find((h) => {
-                            if (h.type !== 'DESTINATION_HUB') return false
-                            const addr = (s.deliveryAddress || '').toLowerCase()
-                            const dist = (h.district || '').toLowerCase().replace(/^(quận|huyện|thành phố|tp\.?)\s+/i, '').trim()
-                            const name = (h.name || '').toLowerCase()
-                            return (dist && addr.includes(dist)) || (name && addr.includes(name))
-                          })
-
                           return (
                             <div className="flex items-center gap-1.5 ml-auto">
-                              {detectedChildHub && onTransferToChildHub && (
-                                <button
-                                  type="button"
-                                  onClick={() => onTransferToChildHub(s, detectedChildHub)}
-                                  disabled={actionLoading}
-                                  className="px-3 py-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold rounded-lg text-[11px] transition cursor-pointer shadow-sm disabled:opacity-40 flex items-center gap-1 shrink-0"
-                                  title={`Bàn giao bưu kiện về ${detectedChildHub.name} để tự động phân công Shipper giao hàng`}
-                                >
-                                  <span>🚚</span> Chuyển Về {detectedChildHub.code}
-                                </button>
-                              )}
                               <button
                                 onClick={() => onOpenDispatchSingle(s)}
                                 disabled={actionLoading}
-                                className={`px-2.5 py-1.5 font-bold rounded-lg text-[11px] transition cursor-pointer shadow-sm disabled:opacity-40 flex items-center gap-1 ${
-                                  detectedChildHub
-                                    ? 'bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700'
-                                    : 'bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white'
-                                }`}
-                                title="Đóng xe tải tuyến theo lô"
+                                className="px-3 py-1.5 font-bold rounded-lg text-[11px] transition cursor-pointer shadow-sm disabled:opacity-40 flex items-center gap-1 bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white"
+                                title="Đóng xe tải tuyến"
                               >
                                 <span>🚛</span> Đóng Xe
                               </button>

@@ -184,17 +184,17 @@ export const ReturnRequestModal: React.FC<ReturnRequestModalProps> = ({
       <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-100 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-orange-500 to-amber-500 text-white">
+        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-emerald-600 to-teal-600 text-white">
           <div className="flex items-center gap-3">
             <span className="text-2xl">🔄</span>
             <div>
               <h3 className="font-bold text-lg">Yêu Cầu Trả Hàng / Hoàn Tiền</h3>
-              <p className="text-xs text-orange-100">Đơn hàng #{order.id} • Chuẩn bảo vệ người mua Shopee Guarantee</p>
+              <p className="text-xs text-emerald-100">Đơn hàng #{order.id} • Chuẩn bảo vệ người mua ZeroMall Guarantee</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center transition-colors text-lg"
+            className="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center transition-colors text-lg cursor-pointer"
           >
             ✕
           </button>
@@ -202,18 +202,18 @@ export const ReturnRequestModal: React.FC<ReturnRequestModalProps> = ({
 
         {/* Step Indicator */}
         <div className="px-6 py-3 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between text-xs font-semibold">
-          <div className={`flex items-center gap-2 ${step >= 1 ? 'text-orange-600' : 'text-slate-400'}`}>
-            <span className={`w-5 h-5 rounded-full flex items-center justify-center text-white text-[10px] ${step >= 1 ? 'bg-orange-600' : 'bg-slate-300'}`}>1</span>
+          <div className={`flex items-center gap-2 ${step >= 1 ? 'text-emerald-600' : 'text-slate-400'}`}>
+            <span className={`w-5 h-5 rounded-full flex items-center justify-center text-white text-[10px] ${step >= 1 ? 'bg-emerald-600' : 'bg-slate-300'}`}>1</span>
             <span>Phương Án</span>
           </div>
           <div className="h-0.5 w-12 bg-slate-200"></div>
-          <div className={`flex items-center gap-2 ${step >= 2 ? 'text-orange-600' : 'text-slate-400'}`}>
-            <span className={`w-5 h-5 rounded-full flex items-center justify-center text-white text-[10px] ${step >= 2 ? 'bg-orange-600' : 'bg-slate-300'}`}>2</span>
+          <div className={`flex items-center gap-2 ${step >= 2 ? 'text-emerald-600' : 'text-slate-400'}`}>
+            <span className={`w-5 h-5 rounded-full flex items-center justify-center text-white text-[10px] ${step >= 2 ? 'bg-emerald-600' : 'bg-slate-300'}`}>2</span>
             <span>Lý Do & Sản Phẩm</span>
           </div>
           <div className="h-0.5 w-12 bg-slate-200"></div>
-          <div className={`flex items-center gap-2 ${step >= 3 ? 'text-orange-600' : 'text-slate-400'}`}>
-            <span className={`w-5 h-5 rounded-full flex items-center justify-center text-white text-[10px] ${step >= 3 ? 'bg-orange-600' : 'bg-slate-300'}`}>3</span>
+          <div className={`flex items-center gap-2 ${step >= 3 ? 'text-emerald-600' : 'text-slate-400'}`}>
+            <span className={`w-5 h-5 rounded-full flex items-center justify-center text-white text-[10px] ${step >= 3 ? 'bg-emerald-600' : 'bg-slate-300'}`}>3</span>
             <span>Xác Nhận</span>
           </div>
         </div>
@@ -229,7 +229,7 @@ export const ReturnRequestModal: React.FC<ReturnRequestModalProps> = ({
               <label
                 className={`flex items-start gap-4 p-4 rounded-xl border-2 cursor-pointer transition-all ${
                   resolution === 'RETURN_REFUND'
-                    ? 'border-orange-500 bg-orange-50/40 shadow-sm'
+                    ? 'border-emerald-500 bg-emerald-50/40 shadow-sm'
                     : 'border-slate-200 hover:border-slate-300'
                 }`}
               >
@@ -238,15 +238,15 @@ export const ReturnRequestModal: React.FC<ReturnRequestModalProps> = ({
                   name="resolution"
                   checked={resolution === 'RETURN_REFUND'}
                   onChange={() => setResolution('RETURN_REFUND')}
-                  className="mt-1 text-orange-600 focus:ring-orange-500"
+                  className="mt-1 accent-emerald-600 text-emerald-600 focus:ring-emerald-500"
                 />
                 <div>
                   <div className="flex items-center gap-2 font-bold text-slate-900 text-sm">
                     <span>📦 Trả hàng và Hoàn tiền</span>
-                    <span className="text-[11px] bg-orange-100 text-orange-700 px-2 py-0.5 rounded-full font-medium">Phổ biến</span>
+                    <span className="text-[11px] bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-medium">Phổ biến</span>
                   </div>
                   <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                    Bạn sẽ gửi trả sản phẩm về cho Người bán qua Shipper SPX lấy hàng tận nhà hoặc gửi bưu cục. Tiền sẽ được hoàn sau khi Người bán nhận hàng.
+                    Bạn sẽ gửi trả sản phẩm về cho Người bán qua Shipper ZeroExpress (ZMX) lấy hàng tận nhà hoặc gửi bưu cục. Tiền sẽ được hoàn sau khi Người bán nhận hàng.
                   </p>
                 </div>
               </label>
@@ -254,7 +254,7 @@ export const ReturnRequestModal: React.FC<ReturnRequestModalProps> = ({
               <label
                 className={`flex items-start gap-4 p-4 rounded-xl border-2 cursor-pointer transition-all ${
                   resolution === 'REFUND_ONLY'
-                    ? 'border-orange-500 bg-orange-50/40 shadow-sm'
+                    ? 'border-emerald-500 bg-emerald-50/40 shadow-sm'
                     : 'border-slate-200 hover:border-slate-300'
                 }`}
               >
@@ -263,12 +263,12 @@ export const ReturnRequestModal: React.FC<ReturnRequestModalProps> = ({
                   name="resolution"
                   checked={resolution === 'REFUND_ONLY'}
                   onChange={() => setResolution('REFUND_ONLY')}
-                  className="mt-1 text-orange-600 focus:ring-orange-500"
+                  className="mt-1 accent-emerald-600 text-emerald-600 focus:ring-emerald-500"
                 />
                 <div>
                   <div className="flex items-center gap-2 font-bold text-slate-900 text-sm">
                     <span>💸 Chỉ hoàn tiền (Không cần trả hàng)</span>
-                    <span className="text-[11px] bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-medium">Nhanh chóng</span>
+                    <span className="text-[11px] bg-teal-100 text-teal-700 px-2 py-0.5 rounded-full font-medium">Nhanh chóng</span>
                   </div>
                   <p className="text-xs text-slate-600 mt-1 leading-relaxed">
                     Dành cho trường hợp: Bạn chưa nhận được hàng, kiện hàng bị thiếu đồ, hoặc hàng hóa bị hư hỏng/vỡ nát hoàn toàn không thể tái sử dụng.
@@ -276,9 +276,9 @@ export const ReturnRequestModal: React.FC<ReturnRequestModalProps> = ({
                 </div>
               </label>
 
-              <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 text-xs text-amber-800 flex items-start gap-2">
-                <span>💡</span>
-                <span>Shopee Đảm Bảo: Toàn bộ số tiền thanh toán của bạn đang được đóng băng an toàn trong ví trung gian. Người bán không thể rút tiền cho đến khi khiếu nại này được giải quyết.</span>
+              <div className="p-3 bg-emerald-50/70 rounded-xl border border-emerald-200 text-xs text-emerald-800 flex items-start gap-2">
+                <span>🛡️</span>
+                <span>ZeroMall Đảm Bảo: Toàn bộ số tiền thanh toán của bạn đang được đóng băng an toàn trong ví trung gian. Người bán không thể rút tiền cho đến khi khiếu nại này được giải quyết.</span>
               </div>
             </div>
           )}
@@ -292,7 +292,7 @@ export const ReturnRequestModal: React.FC<ReturnRequestModalProps> = ({
                 <select
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
-                  className="w-full text-xs font-medium border border-slate-300 rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-orange-500 bg-white"
+                  className="w-full text-xs font-medium border border-slate-300 rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
                 >
                   {RETURN_REASONS.filter(
                     (r) => r.solution === 'BOTH' || r.solution === resolution
@@ -318,20 +318,20 @@ export const ReturnRequestModal: React.FC<ReturnRequestModalProps> = ({
                       <div
                         key={item.id}
                         className={`flex items-center gap-3 p-3 rounded-xl border transition-all ${
-                          sel.selected ? 'border-orange-300 bg-orange-50/20' : 'border-slate-200 bg-slate-50/50 opacity-60'
+                          sel.selected ? 'border-emerald-300 bg-emerald-50/30' : 'border-slate-200 bg-slate-50/50 opacity-60'
                         }`}
                       >
                         <input
                           type="checkbox"
                           checked={sel.selected}
                           onChange={() => toggleItem(item.id)}
-                          className="rounded text-orange-600 focus:ring-orange-500 w-4 h-4"
+                          className="rounded accent-emerald-600 text-emerald-600 focus:ring-emerald-500 w-4 h-4"
                         />
                         <img src={item.image} alt={item.name} className="w-12 h-12 rounded-lg object-cover border border-slate-200 bg-white" />
                         <div className="flex-1 min-w-0">
                           <p className="text-xs font-bold text-slate-800 truncate">{item.name}</p>
                           {item.variant && <p className="text-[11px] text-slate-500">Phân loại: {item.variant}</p>}
-                          <p className="text-xs font-semibold text-orange-600">{item.price.toLocaleString('vi-VN')}đ</p>
+                          <p className="text-xs font-semibold text-emerald-600">{item.price.toLocaleString('vi-VN')}đ</p>
                         </div>
                         {sel.selected && (
                           <div className="flex items-center gap-1 border border-slate-300 rounded-lg p-1 bg-white">
@@ -366,25 +366,25 @@ export const ReturnRequestModal: React.FC<ReturnRequestModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setReturnMethod('ZMX_PICKUP')}
-                      className={`p-3 rounded-xl border text-left text-xs transition-all ${
+                      className={`p-3 rounded-xl border text-left text-xs transition-all cursor-pointer ${
                         returnMethod === 'ZMX_PICKUP'
-                          ? 'border-orange-500 bg-orange-50 font-bold text-orange-800'
+                          ? 'border-emerald-500 bg-emerald-50 font-bold text-emerald-800'
                           : 'border-slate-200 text-slate-700 hover:bg-slate-50'
                       }`}
                     >
-                      🛵 SPX Lấy hàng tận nơi
+                      🛵 ZMX Lấy hàng tận nơi
                       <p className="text-[10px] font-normal text-slate-500 mt-0.5">Shipper đến địa chỉ của bạn lấy kiện hàng</p>
                     </button>
                     <button
                       type="button"
                       onClick={() => setReturnMethod('ZMX_DROPOFF')}
-                      className={`p-3 rounded-xl border text-left text-xs transition-all ${
+                      className={`p-3 rounded-xl border text-left text-xs transition-all cursor-pointer ${
                         returnMethod === 'ZMX_DROPOFF'
-                          ? 'border-orange-500 bg-orange-50 font-bold text-orange-800'
+                          ? 'border-emerald-500 bg-emerald-50 font-bold text-emerald-800'
                           : 'border-slate-200 text-slate-700 hover:bg-slate-50'
                       }`}
                     >
-                      🏢 Gửi tại Bưu cục SPX
+                      🏢 Gửi tại Bưu cục ZMX
                       <p className="text-[10px] font-normal text-slate-500 mt-0.5">Tự mang bưu kiện ra điểm gửi hàng gần bạn</p>
                     </button>
                   </div>
@@ -399,7 +399,7 @@ export const ReturnRequestModal: React.FC<ReturnRequestModalProps> = ({
                   value={reasonDetail}
                   onChange={(e) => setReasonDetail(e.target.value)}
                   placeholder="Mô tả chi tiết lỗi sản phẩm, tình trạng hư hỏng, thiếu phụ kiện gì..."
-                  className="w-full text-xs border border-slate-300 rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                  className="w-full text-xs border border-slate-300 rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
               </div>
 
@@ -425,7 +425,7 @@ export const ReturnRequestModal: React.FC<ReturnRequestModalProps> = ({
                   ))}
 
                   {evidenceUrls.length < 5 && (
-                    <label className="w-16 h-16 rounded-xl border-2 border-dashed border-slate-300 hover:border-orange-500 flex flex-col items-center justify-center cursor-pointer bg-slate-50 text-slate-400 hover:text-orange-600 transition-colors">
+                    <label className="w-16 h-16 rounded-xl border-2 border-dashed border-slate-300 hover:border-emerald-500 flex flex-col items-center justify-center cursor-pointer bg-slate-50 text-slate-400 hover:text-emerald-600 transition-colors">
                       <span className="text-lg">+</span>
                       <span className="text-[10px] font-medium">{uploadingImage ? 'Đang tải...' : 'Thêm'}</span>
                       <input
@@ -465,7 +465,7 @@ export const ReturnRequestModal: React.FC<ReturnRequestModalProps> = ({
                   <div className="flex justify-between">
                     <span className="text-slate-500">Hình thức hoàn trả:</span>
                     <span className="font-semibold text-slate-800">
-                      {returnMethod === 'ZMX_PICKUP' ? '🛵 SPX Lấy hàng tận nơi' : '🏢 Gửi tại Bưu cục SPX'}
+                      {returnMethod === 'ZMX_PICKUP' ? '🛵 ZMX Lấy hàng tận nơi' : '🏢 Gửi tại Bưu cục ZMX'}
                     </span>
                   </div>
                 )}
@@ -480,17 +480,17 @@ export const ReturnRequestModal: React.FC<ReturnRequestModalProps> = ({
 
                 <div className="pt-3 border-t border-slate-200 flex justify-between items-center text-sm">
                   <span className="font-bold text-slate-800">Số tiền hoàn dự kiến:</span>
-                  <span className="font-black text-orange-600 text-lg">
+                  <span className="font-black text-emerald-600 text-lg">
                     {calculatedRefundAmount.toLocaleString('vi-VN')}đ
                   </span>
                 </div>
               </div>
 
-              <div className="p-3 bg-blue-50 rounded-xl border border-blue-200 text-xs text-blue-800 flex items-start gap-2">
+              <div className="p-3 bg-teal-50/70 rounded-xl border border-teal-200 text-xs text-teal-800 flex items-start gap-2">
                 <span>🛡️</span>
                 <div>
                   <p className="font-bold">Quy trình xử lý tiếp theo:</p>
-                  <p className="mt-0.5 text-[11px] text-blue-700">
+                  <p className="mt-0.5 text-[11px] text-teal-700">
                     1. Người bán có <strong>48 giờ</strong> để chấp nhận hoặc đề xuất thỏa thuận.<br />
                     2. Nếu Người bán không phản hồi sau 48 giờ, hệ thống sẽ <strong>tự động duyệt</strong> yêu cầu của bạn.<br />
                     3. Tiền sẽ được hoàn trực tiếp vào <strong>Số dư ví ZeroPay</strong> của bạn.
@@ -508,7 +508,7 @@ export const ReturnRequestModal: React.FC<ReturnRequestModalProps> = ({
             <button
               type="button"
               onClick={() => setStep((prev) => (prev - 1) as any)}
-              className="px-4 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-200 transition-colors"
+              className="px-4 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-200 transition-colors cursor-pointer"
             >
               Quay lại
             </button>
@@ -526,7 +526,7 @@ export const ReturnRequestModal: React.FC<ReturnRequestModalProps> = ({
                 }
                 setStep((prev) => (prev + 1) as any);
               }}
-              className="px-6 py-2.5 rounded-xl text-xs font-bold bg-orange-600 hover:bg-orange-700 text-white transition-all shadow-md shadow-orange-600/20"
+              className="px-6 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition-all shadow-md shadow-emerald-600/20 cursor-pointer"
             >
               Tiếp tục
             </button>
@@ -535,7 +535,7 @@ export const ReturnRequestModal: React.FC<ReturnRequestModalProps> = ({
               type="button"
               onClick={handleSubmit}
               disabled={isSubmitting}
-              className="px-6 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white transition-all shadow-md shadow-orange-600/20 disabled:opacity-50"
+              className="px-6 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white transition-all shadow-md shadow-emerald-600/20 disabled:opacity-50 cursor-pointer"
             >
               {isSubmitting ? 'Đang gửi...' : 'Xác Nhận & Gửi Yêu Cầu'}
             </button>
