@@ -705,7 +705,7 @@ export class DeliveryService {
     const driver = await this.prisma.driver.findUnique({ where: { id: driverId }, include: { hub: true } });
     if (!driver) throw new NotFoundException('Không tìm thấy tài xế');
 
-    // Chuyển toàn bộ các giao dịch COD của tài xế này sang trạng thái REMITTED
+    // Chuyển toàn bộ các giao dịch COD của tài xế này sang trạng thái HUB_HOLDING (tiền đã vào két Bưu cục HUD, chờ HUD nộp về Sàn)
     const assignments = await this.prisma.deliveryAssignment.findMany({
       where: { driverId, type: 'DELIVERY' },
       include: { shipment: true },
@@ -719,8 +719,7 @@ export class DeliveryService {
         status: 'COLLECTED',
       },
       data: {
-        status: 'SETTLED',
-        settledAt: new Date(),
+        status: 'HUB_HOLDING',
       },
     });
 
@@ -732,8 +731,68 @@ export class DeliveryService {
 
     return {
       success: true,
-      message: `Tài xế ${driver.name} đã nộp thành công ${amount.toLocaleString('vi-VN')}đ tiền COD về ${driver.hub?.name || 'Bưu cục'} (${paymentMethod === 'CASH' ? 'Tiền mặt' : 'Chuyển khoản'}).`,
+      message: `Tài xế ${driver.name} đã nộp thành công ${amount.toLocaleString('vi-VN')}đ tiền COD về két ${driver.hub?.name || 'Bưu cục'} (${paymentMethod === 'CASH' ? 'Tiền mặt' : 'Chuyển khoản'}).`,
       remittedAt: new Date(),
+    };
+  }
+
+  // 4.1.3. Bưu Cục HUD Chốt Két Nộp Tiền COD Về Admin / Sàn
+  async settleHubCod(hubId: string, shipmentIds?: string[]) {
+    const hub = await this.prisma.hub.findUnique({ where: { id: hubId } });
+    if (!hub) throw new NotFoundException('Không tìm thấy Bưu cục');
+
+    let targetShipmentIds = Array.isArray(shipmentIds) ? shipmentIds.filter(Boolean) : [];
+    if (targetShipmentIds.length === 0) {
+      const hubDrivers = await this.prisma.driver.findMany({
+        where: { hubId },
+        select: { id: true },
+      });
+      const driverIds = hubDrivers.map((d) => d.id);
+      const shipments = await this.prisma.shipment.findMany({
+        where: {
+          OR: [
+            { currentHubId: hubId },
+            ...(driverIds.length > 0
+              ? [{ assignments: { some: { driverId: { in: driverIds }, type: 'DELIVERY' } } }]
+              : []),
+          ],
+        },
+        select: { id: true },
+      });
+      targetShipmentIds = shipments.map((s) => s.id);
+    }
+
+    if (targetShipmentIds.length === 0) {
+      return { success: true, settledCount: 0, totalAmount: 0, settledAt: new Date() };
+    }
+
+    const pendingTxs = await this.prisma.codTransaction.findMany({
+      where: {
+        shipmentId: { in: targetShipmentIds },
+        status: { in: ['COLLECTED', 'HUB_HOLDING'] },
+      },
+    });
+
+    const settledAt = new Date();
+    const totalAmount = pendingTxs.reduce((sum, t) => sum + Number(t.collectedAmount || t.codAmount || 0), 0);
+
+    if (pendingTxs.length > 0) {
+      await this.prisma.codTransaction.updateMany({
+        where: { id: { in: pendingTxs.map((t) => t.id) } },
+        data: {
+          status: 'SETTLED',
+          settledAt,
+        },
+      });
+    }
+
+    return {
+      success: true,
+      hubId,
+      hubName: hub.name,
+      settledCount: pendingTxs.length,
+      totalAmount,
+      settledAt,
     };
   }
 
@@ -1804,14 +1863,38 @@ export class DeliveryService {
     const codTxs = await this.prisma.codTransaction.findMany({
       where: {
         sellerId,
-        status: 'COLLECTED',
+        status: { in: ['COLLECTED', 'HUB_HOLDING'] },
+      },
+      include: {
+        shipment: {
+          select: { shippingFee: true, orderId: true },
+        },
       },
     });
 
-    const totalCod = codTxs.reduce((sum, tx) => sum + tx.collectedAmount, 0);
-    const shippingFee = codTxs.length * 25000;
-    const platformFee = totalCod * 0.05; // 5% hoa hồng sàn
-    const netAmount = Math.max(0, totalCod - shippingFee - platformFee);
+    if (codTxs.length === 0) {
+      throw new BadRequestException('Không có giao dịch COD nào chờ đối soát cho Shop này.');
+    }
+
+    let commissionRate = 5;
+    try {
+      const paymentUrl = process.env.PAYMENT_SERVICE_URL || 'http://payment-service:3005';
+      const cfgRes = await fetch(`${paymentUrl}/payments/commission-rate`);
+      if (cfgRes.ok) {
+        const cfg = await cfgRes.json();
+        if (typeof cfg?.rate === 'number' && cfg.rate >= 0) {
+          commissionRate = cfg.rate;
+        }
+      }
+    } catch {
+      this.logger.warn('[Settlement] Could not fetch commission-rate from payment-service, using 5%');
+    }
+
+    const totalCod = codTxs.reduce((sum, tx) => sum + Number(tx.collectedAmount || tx.codAmount || 0), 0);
+    const shippingFee = codTxs.reduce((sum, tx) => sum + Number(tx.shipment?.shippingFee || 0), 0);
+    const merchandiseTotal = Math.max(0, totalCod - shippingFee);
+    const platformFee = Math.round(merchandiseTotal * (commissionRate / 100));
+    const netAmount = Math.max(0, merchandiseTotal - platformFee);
 
     const settlement = await this.prisma.$transaction(async (tx) => {
       const created = await tx.settlement.create({

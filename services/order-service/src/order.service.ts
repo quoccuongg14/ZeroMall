@@ -644,17 +644,46 @@ export class OrderService implements OnModuleInit {
           );
         }
 
-        // Nếu chuyển sang COMPLETED (khách bấm Đã Nhận Hàng hoặc Đánh Giá SP), giải ngân ngay lập tức vào Ví Shop!
+        // Nếu chuyển sang COMPLETED (khách bấm Đã Nhận Hàng hoặc Đánh Giá SP), giải ngân ngay lập tức vào Ví Shop + ZMX Logistics + Sàn!
         if (dto.status === 'COMPLETED') {
+          let freeshipFee = 0;
+          try {
+            const authUrl = process.env.AUTH_SERVICE_URL || 'http://auth-service:3001';
+            for (const [shopId, items] of Object.entries(shopItemsMap)) {
+              const shopRes = await fetch(`${authUrl}/auth/shops/${shopId}`);
+              if (shopRes.ok) {
+                const shopData: any = await shopRes.json();
+                const settings =
+                  typeof shopData?.shippingSettings === 'string'
+                    ? JSON.parse(shopData.shippingSettings)
+                    : shopData?.shippingSettings || {};
+                if (settings?.hasFreeshipXtra) {
+                  const rate = Number(settings.freeshipXtraRate) || 7;
+                  for (const item of items) {
+                    const perUnitFee = Math.min(Math.round(Number(item.price || 0) * (rate / 100)), 30000);
+                    freeshipFee += perUnitFee * Number(item.quantity || 1);
+                  }
+                }
+              }
+            }
+          } catch (fsErr) {
+            console.warn(`[Order] Could not resolve Freeship Xtra fee for order ${exists.id}:`, fsErr);
+          }
+
           await fetch(
             `http://payment-service:3005/payments/escrow/${exists.id}/release`,
             {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                shippingFee: exists.shippingFee || 0,
+                platformDiscountAmount: exists.platformDiscountAmount || 0,
+                freeshipFee,
+              }),
             },
           );
           console.log(
-            `[Order] Escrow released immediately for COMPLETED order ${exists.id}`,
+            `[Order] Escrow released immediately for COMPLETED order ${exists.id} (ship=${exists.shippingFee}, platformDiscount=${exists.platformDiscountAmount}, freeshipFee=${freeshipFee})`,
           );
         }
       } catch (err) {

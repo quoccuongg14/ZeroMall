@@ -176,6 +176,15 @@ export class DeliveryController {
     return this.deliveryService.remitDriverCod(id, body.amount, body.paymentMethod, body.proof);
   }
 
+  // 7.2. Bưu Cục HUD Chốt Két Nộp Tiền COD Lên Admin / Sàn
+  @Post('hubs/:hubId/settle-cod')
+  async settleHubCod(
+    @Param('hubId') hubId: string,
+    @Body() body?: { shipmentIds?: string[] }
+  ) {
+    return this.deliveryService.settleHubCod(hubId, body?.shipmentIds);
+  }
+
   // Shipper Chấp nhận / Từ chối đơn
   @Post('assignments/:id/respond')
   async respondAssignment(

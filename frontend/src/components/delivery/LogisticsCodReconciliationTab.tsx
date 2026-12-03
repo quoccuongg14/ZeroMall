@@ -436,8 +436,8 @@ export const LogisticsCodReconciliationTab: React.FC<LogisticsCodReconciliationT
     alert(`✓ ĐÃ DUYỆT GIẢI NGÂN SỚM!\nĐã chuyển ${formatMoney(sellerItem.netPayable)} vào Ví Người Bán "${sellerItem.shopName}".`)
   }
 
-  // Thao tác Kế toán duyệt chốt két và nộp tiền từ Bưu cục về Sàn
-  const handleSettleHubVault = (hubItem: any) => {
+  // Thao tác Kế toán duyệt chốt két và nộp tiền từ Bưu cục về Sàn (lưu thật xuống DB)
+  const handleSettleHubVault = async (hubItem: any) => {
     if (hubItem.vaultCashAmount <= 0) {
       alert(`Két sắt của ${hubItem.hub.name} hiện không có tiền tồn chờ nộp.`)
       return
@@ -447,14 +447,26 @@ export const LogisticsCodReconciliationTab: React.FC<LogisticsCodReconciliationT
     if (!window.confirm(confirmMsg)) return
 
     setSettlingHubId(hubItem.hub.id)
-    setTimeout(() => {
+    try {
+      const shipmentIds = hubItem.hubVaultShipments.map((s: Shipment) => s.id)
+      const res = await fetch(`${API_BASE_URL}/delivery/hubs/${hubItem.hub.id}/settle-cod`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ shipmentIds }),
+      })
+      if (!res.ok) {
+        throw new Error('Không thể lưu xác nhận chốt két lên máy chủ.')
+      }
       setLocallySettledHubIds((prev) => [...prev, hubItem.hub.id])
-      setSettlingHubId(null)
       if (selectedVaultHub && selectedVaultHub.hub.id === hubItem.hub.id) {
         setSelectedVaultHub(null)
       }
-      alert(`✓ ĐÃ ĐỐI SOÁT THÀNH CÔNG!\n\nĐã hạch toán ${formatMoney(hubItem.vaultCashAmount)} từ Két sắt ${hubItem.hub.name} vào Tài khoản Ký Quỹ Escrow của Sàn. Sẵn sàng giải ngân ví Shop.`)
-    }, 600)
+      alert(`✓ ĐÃ ĐỐI SOÁT THÀNH CÔNG!\n\nĐã hạch toán ${formatMoney(hubItem.vaultCashAmount)} từ Két sắt ${hubItem.hub.name} vào Tài khoản Ký Quỹ Escrow của Sàn.`)
+    } catch (err: any) {
+      alert(`Lỗi chốt két: ${err.message || 'Vui lòng thử lại'}`)
+    } finally {
+      setSettlingHubId(null)
+    }
   }
 
   // Xuất báo cáo đối soát ra định dạng CSV chuẩn
@@ -1361,9 +1373,13 @@ export const LogisticsCodReconciliationTab: React.FC<LogisticsCodReconciliationT
                               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                                 <span>✅</span> Đã Nộp & Giải Ngân
                               </span>
+                            ) : s.codTransaction?.status === 'HUB_HOLDING' ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">
+                                <span>🏦</span> Trong Két Sắt Hub
+                              </span>
                             ) : isDelivered ? (
                               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 animate-pulse">
-                                <span>🏦</span> Trong Két Sắt Hub
+                                <span>💵</span> Shipper Đang Giữ COD
                               </span>
                             ) : (
                               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">

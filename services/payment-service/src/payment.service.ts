@@ -40,7 +40,7 @@ export class PaymentService implements OnModuleInit {
           await this.releaseEscrow(escrow.orderId);
           // Tự động chuyển đơn sang COMPLETED bên order-service sau khi hết hạn 7 ngày tạm giữ Escrow
           try {
-            await fetch(`http://order-service:3002/orders/${escrow.orderId}/status`, {
+            await fetch(`${this.getOrderServiceUrl()}/orders/${escrow.orderId}/status`, {
               method: 'PATCH',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ status: 'COMPLETED' })
@@ -280,9 +280,13 @@ export class PaymentService implements OnModuleInit {
     }
   }
 
+  private getOrderServiceUrl(): string {
+    return process.env.ORDER_SERVICE_URL || 'http://order-service:3004';
+  }
+
   private async fetchCheckoutGroupOrderIds(orderId: string): Promise<string[]> {
     try {
-      const orderServiceUrl = process.env.ORDER_SERVICE_URL || 'http://order-service:3004';
+      const orderServiceUrl = this.getOrderServiceUrl();
       const orderRes = await fetch(`${orderServiceUrl}/orders/${orderId}`);
       if (!orderRes.ok) return [orderId];
       const orderData: any = await orderRes.json();
@@ -947,23 +951,37 @@ export class PaymentService implements OnModuleInit {
     });
   }
 
-  async releaseEscrow(orderId: string) {
+  async releaseEscrow(
+    orderId: string,
+    meta?: { shippingFee?: number; platformDiscountAmount?: number; freeshipFee?: number },
+  ) {
     let escrow = await this.prisma.escrowTransaction.findFirst({ where: { orderId } });
-    if (!escrow) {
-      console.log(`[Escrow] Escrow record not found for order ${orderId}, attempting auto-creation...`);
+    let resolvedShippingFee = meta?.shippingFee;
+    let resolvedPlatformDiscount = meta?.platformDiscountAmount;
+
+    if (!escrow || resolvedShippingFee === undefined || resolvedPlatformDiscount === undefined) {
       try {
-        const orderRes = await fetch(`http://order-service:3002/orders/${orderId}`);
+        const orderRes = await fetch(`${this.getOrderServiceUrl()}/orders/${orderId}`);
         if (orderRes.ok) {
           const orderData = await orderRes.json();
-          const shopId = orderData.shopId || (orderData.items && orderData.items[0]?.shopId) || 'default-shop-id';
-          const itemSubtotal = orderData.items?.reduce((s: number, i: any) => s + i.price * i.quantity, 0) ?? (orderData.totalAmount - (orderData.shippingFee || 0));
-          const shopDiscount = orderData.shopDiscountAmount || 0;
-          const amount = Math.max(0, itemSubtotal - shopDiscount);
-          const commRate = orderData.commissionRate ?? 5;
-          escrow = await this.createEscrow(orderId, shopId, amount, commRate);
+          if (resolvedShippingFee === undefined) {
+            resolvedShippingFee = Number(orderData.shippingFee || 0);
+          }
+          if (resolvedPlatformDiscount === undefined) {
+            resolvedPlatformDiscount = Number(orderData.platformDiscountAmount || 0);
+          }
+          if (!escrow) {
+            console.log(`[Escrow] Escrow record not found for order ${orderId}, auto-creating from order-service...`);
+            const shopId = orderData.shopId || (orderData.items && orderData.items[0]?.shopId) || 'default-shop-id';
+            const itemSubtotal = orderData.items?.reduce((s: number, i: any) => s + i.price * i.quantity, 0) ?? (orderData.totalAmount - (orderData.shippingFee || 0));
+            const shopDiscount = orderData.shopDiscountAmount || 0;
+            const amount = Math.max(0, itemSubtotal - shopDiscount);
+            const commRate = orderData.commissionRate ?? 5;
+            escrow = await this.createEscrow(orderId, shopId, amount, commRate);
+          }
         }
       } catch (err) {
-        console.error(`[Escrow] Error fetching order ${orderId} for auto-creation:`, err);
+        console.error(`[Escrow] Error fetching order ${orderId} from order-service:`, err);
       }
     }
 
@@ -978,7 +996,11 @@ export class PaymentService implements OnModuleInit {
     }
 
     const commission = escrow.amount * (escrow.commissionRate / 100);
-    const netRevenue = escrow.amount - commission;
+    const grossAfterCommission = Math.max(0, escrow.amount - commission);
+    const freeshipFee = Math.min(grossAfterCommission, Math.max(0, Number(meta?.freeshipFee || 0)));
+    const netRevenue = grossAfterCommission - freeshipFee;
+    const shippingFee = Math.max(0, Number(resolvedShippingFee || 0));
+    const platformSubsidy = Math.max(0, Number(resolvedPlatformDiscount || 0));
 
     return await this.prisma.$transaction(async (tx) => {
       // 1. Cập nhật trạng thái escrow
@@ -1006,19 +1028,21 @@ export class PaymentService implements OnModuleInit {
           walletId: shopWallet.id,
           amount: netRevenue,
           type: 'REVENUE',
-          description: `Giải ngân doanh thu đơn hàng #${orderId} (sau chiết khấu ${escrow.commissionRate}%)`,
+          description: freeshipFee > 0
+            ? `Giải ngân doanh thu đơn hàng #${orderId} (sau chiết khấu ${escrow.commissionRate}% & phí Freeship Xtra -${Math.round(freeshipFee).toLocaleString('vi-VN')}đ)`
+            : `Giải ngân doanh thu đơn hàng #${orderId} (sau chiết khấu ${escrow.commissionRate}%)`,
           status: 'SUCCESS',
         },
       });
 
-      // 3. Cộng chiết khấu vào ví sàn
+      // 3. Cộng chiết khấu & phí dịch vụ Freeship Xtra vào ví sàn (PLATFORM)
       let platformWallet = await tx.wallet.findUnique({ where: { buyerId: 'PLATFORM' } });
       if (!platformWallet) {
         platformWallet = await tx.wallet.create({ data: { buyerId: 'PLATFORM', balance: 0, onHoldBalance: 0 } });
       }
       await tx.wallet.update({
         where: { id: platformWallet.id },
-        data: { balance: { increment: commission } }
+        data: { balance: { increment: commission + freeshipFee } }
       });
       await tx.walletTransaction.create({
         data: {
@@ -1029,9 +1053,68 @@ export class PaymentService implements OnModuleInit {
           status: 'SUCCESS'
         }
       });
+      if (freeshipFee > 0) {
+        await tx.walletTransaction.create({
+          data: {
+            walletId: platformWallet.id,
+            amount: freeshipFee,
+            type: 'FREESHIP_XTRA_FEE',
+            description: `Phí dịch vụ Freeship Xtra đơn hàng #${orderId} từ Shop ${escrow.shopId}`,
+            status: 'SUCCESS',
+          },
+        });
+      }
 
-      console.log(`[Escrow] Released order ${orderId}: shopNet=${netRevenue}đ, commission=${commission}đ`);
-      return { success: true, netRevenue, commission };
+      // 4. Hạch toán phí vận chuyển thực tế sang Ví Giao hàng (ZMX_LOGISTICS)
+      if (shippingFee > 0) {
+        let logisticsWallet = await tx.wallet.findUnique({ where: { buyerId: 'ZMX_LOGISTICS' } });
+        if (!logisticsWallet) {
+          logisticsWallet = await tx.wallet.create({
+            data: { buyerId: 'ZMX_LOGISTICS', balance: 0, onHoldBalance: 0 },
+          });
+        }
+        await tx.wallet.update({
+          where: { id: logisticsWallet.id },
+          data: { balance: { increment: shippingFee } },
+        });
+        await tx.walletTransaction.create({
+          data: {
+            walletId: logisticsWallet.id,
+            amount: shippingFee,
+            type: 'SHIPPING_REVENUE',
+            description: `Doanh thu cước vận chuyển ZMX đơn hàng #${orderId}`,
+            status: 'SUCCESS',
+          },
+        });
+      }
+
+      // 5. Ghi nhận chi phí trợ giá Voucher Toàn Sàn (PLATFORM_SUBSIDY) để cân đối sổ cái
+      if (platformSubsidy > 0) {
+        let subsidyWallet = await tx.wallet.findUnique({ where: { buyerId: 'PLATFORM_SUBSIDY' } });
+        if (!subsidyWallet) {
+          subsidyWallet = await tx.wallet.create({
+            data: { buyerId: 'PLATFORM_SUBSIDY', balance: 0, onHoldBalance: 0 },
+          });
+        }
+        await tx.wallet.update({
+          where: { id: subsidyWallet.id },
+          data: { balance: { decrement: platformSubsidy } },
+        });
+        await tx.walletTransaction.create({
+          data: {
+            walletId: subsidyWallet.id,
+            amount: platformSubsidy,
+            type: 'VOUCHER_SUBSIDY',
+            description: `Sàn trợ giá Voucher/Freeship đơn hàng #${orderId}`,
+            status: 'SUCCESS',
+          },
+        });
+      }
+
+      console.log(
+        `[Escrow] Released order ${orderId}: shopNet=${netRevenue}đ, commission=${commission}đ, shippingZMX=${shippingFee}đ, subsidy=${platformSubsidy}đ`,
+      );
+      return { success: true, netRevenue, commission, shippingFee, platformSubsidy };
     });
   }
 
@@ -1112,7 +1195,26 @@ export class PaymentService implements OnModuleInit {
     refundAmount: number;
     reason?: string;
   }) {
-    const { orderId, buyerId, shopId, refundAmount, reason } = dto;
+    const { orderId, buyerId, shopId, reason } = dto;
+    let refundAmount = Math.max(0, Number(dto.refundAmount || 0));
+
+    // Giới hạn trần số tiền hoàn <= tổng tiền thực tế Buyer đã thanh toán (sau Voucher Sàn)
+    try {
+      const orderRes = await fetch(`${this.getOrderServiceUrl()}/orders/${orderId}`);
+      if (orderRes.ok) {
+        const orderData: any = await orderRes.json();
+        const actualPaidTotal = Number(orderData?.totalAmount || 0);
+        if (actualPaidTotal > 0 && refundAmount > actualPaidTotal) {
+          console.log(
+            `[Payment] Capped refundAmount ${refundAmount}đ -> ${actualPaidTotal}đ (actual paid after vouchers) for order #${orderId}`,
+          );
+          refundAmount = actualPaidTotal;
+        }
+      }
+    } catch (err) {
+      console.warn(`[Payment] Could not verify order totalAmount for refund cap on #${orderId}:`, err);
+    }
+
     console.log(`[Payment] Processing return refund for order #${orderId}, amount: ${refundAmount}đ to buyer ${buyerId}`);
 
     const escrow = await this.prisma.escrowTransaction.findFirst({
@@ -1224,7 +1326,7 @@ export class PaymentService implements OnModuleInit {
           },
         });
 
-        const commissionRefund = refundAmount * (escrow.commissionRate / 100);
+        const commissionRefund = shopClawback * (escrow.commissionRate / 100);
         const platformWallet = await tx.wallet.findUnique({ where: { buyerId: 'PLATFORM' } });
         if (platformWallet && commissionRefund > 0) {
           await tx.wallet.update({

@@ -147,8 +147,11 @@ export class PaymentController {
   }
 
   @Post('escrow/:orderId/release')
-  async releaseEscrow(@Param('orderId') orderId: string) {
-    return this.paymentService.releaseEscrow(orderId);
+  async releaseEscrow(
+    @Param('orderId') orderId: string,
+    @Body() body?: { shippingFee?: number; platformDiscountAmount?: number; freeshipFee?: number },
+  ) {
+    return this.paymentService.releaseEscrow(orderId, body);
   }
 
   @Post('escrow/:orderId/cancel')
