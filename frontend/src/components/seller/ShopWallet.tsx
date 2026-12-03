@@ -406,42 +406,55 @@ export const ShopWallet: React.FC<ShopWalletProps> = ({ user, onNavigateToBankAc
                 </div>
               ) : (
                 <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1">
-                  {transactions.map(tx => {
-                    const isCredit = tx.type === 'REVENUE' || tx.type === 'DEPOSIT' || tx.type === 'REFUND'
-                    const label = 
-                      tx.type === 'REVENUE' ? 'Doanh số bán' :
-                      tx.type === 'WITHDRAW' ? 'Rút tiền' :
-                      tx.type === 'DEPOSIT' ? 'Nạp tiền' : 'Hoàn trả'
-                    
-                    return (
-                      <div 
-                        key={tx.id}
-                        className="p-2.5 border border-slate-50 hover:bg-slate-50/40 rounded-lg flex items-center justify-between gap-4 transition"
-                      >
-                        <div className="space-y-0.5">
-                          <p className="font-bold text-slate-800 truncate max-w-[280px]">{tx.description}</p>
-                          <p className="text-[10px] text-slate-400 font-medium">
-                            Loại: {label} | {new Date(tx.createdAt).toLocaleString('vi-VN')}
-                          </p>
-                          {typeof tx.balanceBefore === 'number' && typeof tx.balanceAfter === 'number' && (
-                            <p className="text-[10px] text-slate-500 font-semibold">
-                              Số dư: {formatMoney(tx.balanceBefore)} → <span className="text-slate-700 font-bold">{formatMoney(tx.balanceAfter)}</span>
+                  {(() => {
+                    let runningBalance = wallet?.balance ?? 0
+                    return transactions.map(tx => {
+                      const isCredit = tx.type === 'REVENUE' || tx.type === 'DEPOSIT' || tx.type === 'REFUND'
+                      const label =
+                        tx.type === 'REVENUE' ? 'Doanh số bán' :
+                        tx.type === 'WITHDRAW' ? 'Rút tiền' :
+                        tx.type === 'DEPOSIT' ? 'Nạp tiền' : 'Hoàn trả'
+
+                      let balAfter = tx.balanceAfter
+                      let balBefore = tx.balanceBefore
+                      if (typeof balAfter !== 'number' || typeof balBefore !== 'number') {
+                        if (tx.status !== 'FAILED') {
+                          balAfter = runningBalance
+                          balBefore = isCredit ? runningBalance - tx.amount : runningBalance + tx.amount
+                          runningBalance = balBefore
+                        }
+                      }
+
+                      return (
+                        <div
+                          key={tx.id}
+                          className="p-2.5 border border-slate-50 hover:bg-slate-50/40 rounded-lg flex items-center justify-between gap-4 transition"
+                        >
+                          <div className="space-y-0.5">
+                            <p className="font-bold text-slate-800 truncate max-w-[280px]">{tx.description}</p>
+                            <p className="text-[10px] text-slate-400 font-medium">
+                              Loại: {label} | {new Date(tx.createdAt).toLocaleString('vi-VN')}
                             </p>
-                          )}
+                            {typeof balBefore === 'number' && typeof balAfter === 'number' && (
+                              <p className="text-[10px] text-slate-500 font-semibold">
+                                Số dư: {formatMoney(balBefore)} → <span className="text-slate-700 font-bold">{formatMoney(balAfter)}</span>
+                              </p>
+                            )}
+                          </div>
+                          <div className="text-right shrink-0">
+                            <p className={`font-black text-sm tracking-tight ${
+                              isCredit ? 'text-emerald-600' : 'text-rose-600'
+                            }`}>
+                              {isCredit ? '+' : '-'}{formatMoney(tx.amount)}
+                            </p>
+                            <span className={`text-[9px] font-bold ${tx.status === 'PENDING' ? 'text-amber-500' : tx.status === 'SUCCESS' ? 'text-emerald-500' : 'text-rose-500'}`}>
+                              {tx.status === 'PENDING' ? 'Chờ xử lý' : tx.status === 'SUCCESS' ? 'Thành công' : 'Thất bại'}
+                            </span>
+                          </div>
                         </div>
-                        <div className="text-right shrink-0">
-                          <p className={`font-black text-sm tracking-tight ${
-                            isCredit ? 'text-emerald-600' : 'text-rose-600'
-                          }`}>
-                            {isCredit ? '+' : '-'}{formatMoney(tx.amount)}
-                          </p>
-                          <span className={`text-[9px] font-bold ${tx.status === 'PENDING' ? 'text-amber-500' : tx.status === 'SUCCESS' ? 'text-emerald-500' : 'text-rose-500'}`}>
-                            {tx.status === 'PENDING' ? 'Chờ xử lý' : tx.status === 'SUCCESS' ? 'Thành công' : 'Thất bại'}
-                          </span>
-                        </div>
-                      </div>
-                    )
-                  })}
+                      )
+                    })
+                  })()}
                 </div>
               )}
             </div>

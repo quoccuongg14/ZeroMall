@@ -775,13 +775,19 @@ export const ShopOrders: React.FC<ShopOrdersProps> = ({ user, token, activeSubMe
                     )}
 
                     {returnData && (
-                      <a
-                        href="/seller?menu=orders&sub=refunds"
-                        className="bg-amber-500 hover:bg-amber-600 text-white font-bold px-3.5 py-2 rounded-xl text-xs shadow-xs hover:shadow-md transition duration-200 flex items-center gap-1.5 cursor-pointer"
-                        title="Chuyển sang tab Trả hàng / Hoàn tiền để xử lý yêu cầu"
-                      >
-                        <span>🔄</span> Xử lý trả hàng ({returnData.status})
-                      </a>
+                      returnData.status === 'REJECTED' || returnData.status === 'CANCELLED' ? (
+                        <span className="text-[11px] text-slate-500 bg-slate-100 border border-slate-200 px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5">
+                          <span>❌</span> {returnData.status === 'REJECTED' ? 'Yêu cầu hoàn trả đã bị từ chối' : 'Yêu cầu hoàn trả đã hủy'}
+                        </span>
+                      ) : (
+                        <a
+                          href="/seller?menu=orders&sub=refunds"
+                          className="bg-amber-500 hover:bg-amber-600 text-white font-bold px-3.5 py-2 rounded-xl text-xs shadow-xs hover:shadow-md transition duration-200 flex items-center gap-1.5 cursor-pointer"
+                          title="Chuyển sang tab Trả hàng / Hoàn tiền để xử lý yêu cầu"
+                        >
+                          <span>🔄</span> Xử lý trả hàng ({returnData.status})
+                        </a>
+                      )
                     )}
 
                     {order.status === 'REFUNDED' && (
