@@ -23,6 +23,8 @@ interface WalletTransaction {
   type: 'DEPOSIT' | 'PAYMENT' | 'REFUND' | 'WITHDRAW' | 'REVENUE'
   description: string
   status: 'PENDING' | 'SUCCESS' | 'FAILED'
+  balanceBefore?: number
+  balanceAfter?: number
   createdAt: string
 }
 
@@ -53,6 +55,7 @@ export const ShopWallet: React.FC<ShopWalletProps> = ({ user, onNavigateToBankAc
   const [bankAccount, setBankAccount] = useState('')
   const [accountName, setAccountName] = useState('')
   const [actionMessage, setActionMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null)
+  const [showWithdrawConfirm, setShowWithdrawConfirm] = useState(false)
 
   const shopId = user?.shopId || user?.id || 'shop-test-id'
 
@@ -148,6 +151,12 @@ export const ShopWallet: React.FC<ShopWalletProps> = ({ user, onNavigateToBankAc
       return
     }
 
+    setShowWithdrawConfirm(true)
+  }
+
+  const executeWithdraw = async () => {
+    setShowWithdrawConfirm(false)
+    const amount = parseFloat(withdrawAmount)
     try {
       const res = await fetch(`${API_BASE_URL}/payments/withdraw`, {
         method: 'POST',
@@ -414,6 +423,11 @@ export const ShopWallet: React.FC<ShopWalletProps> = ({ user, onNavigateToBankAc
                           <p className="text-[10px] text-slate-400 font-medium">
                             Loại: {label} | {new Date(tx.createdAt).toLocaleString('vi-VN')}
                           </p>
+                          {typeof tx.balanceBefore === 'number' && typeof tx.balanceAfter === 'number' && (
+                            <p className="text-[10px] text-slate-500 font-semibold">
+                              Số dư: {formatMoney(tx.balanceBefore)} → <span className="text-slate-700 font-bold">{formatMoney(tx.balanceAfter)}</span>
+                            </p>
+                          )}
                         </div>
                         <div className="text-right shrink-0">
                           <p className={`font-black text-sm tracking-tight ${
@@ -434,6 +448,66 @@ export const ShopWallet: React.FC<ShopWalletProps> = ({ user, onNavigateToBankAc
 
           </div>
 
+        </div>
+      )}
+
+      {/* Modal Xác Nhận Rút Tiền */}
+      {showWithdrawConfirm && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-md w-full p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h4 className="font-black text-base text-slate-800 flex items-center gap-2">
+                <span>🏦</span> Xác Nhận Yêu Cầu Rút Tiền
+              </h4>
+              <button
+                type="button"
+                onClick={() => setShowWithdrawConfirm(false)}
+                className="text-slate-400 hover:text-slate-600 font-bold text-lg cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="space-y-2.5 text-xs bg-slate-50 p-3.5 rounded-xl border border-slate-100">
+              <div className="flex justify-between">
+                <span className="text-slate-500">Số tiền rút:</span>
+                <span className="font-black text-rose-600 text-sm">{formatMoney(parseFloat(withdrawAmount) || 0)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Ngân hàng nhận:</span>
+                <span className="font-bold text-slate-800">{bankName}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Số tài khoản:</span>
+                <span className="font-bold text-slate-800">{bankAccount}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Chủ tài khoản:</span>
+                <span className="font-bold text-slate-800">{accountName.toUpperCase()}</span>
+              </div>
+              <div className="border-t border-slate-200 pt-2 mt-2 flex justify-between">
+                <span className="text-slate-500">Số dư ví sau rút:</span>
+                <span className="font-black text-emerald-700">
+                  {formatMoney(Math.max(0, (wallet?.balance || 0) - (parseFloat(withdrawAmount) || 0)))}
+                </span>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowWithdrawConfirm(false)}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                onClick={executeWithdraw}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black cursor-pointer"
+              >
+                Xác nhận rút tiền
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

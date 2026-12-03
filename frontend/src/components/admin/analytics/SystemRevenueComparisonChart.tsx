@@ -182,85 +182,22 @@ export const SystemRevenueComparisonChart: React.FC<SystemRevenueComparisonChart
           <div className="flex items-center gap-2">
             <span className="text-xl">📈</span>
             <h3 className="text-base font-black text-slate-800 tracking-tight">
-              TRỰC QUAN HÓA SO SÁNH DOANH THU & THU NHẬP SÀN
+              SO SÁNH DOANH THU & THU NHẬP SÀN
             </h3>
-            <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-200">
-              {viewMode === 'MONTHLY' ? `12 Tháng / Năm ${selectedYear}` : `So Sánh Giữa Các Năm`}
-            </span>
           </div>
           <p className="text-xs text-slate-500 font-medium mt-0.5">
-            Biểu đồ trực quan so sánh GMV Toàn Sàn và Doanh Thu Chiết Khấu Sàn theo từng chu kỳ
+            GMV Toàn Sàn và Doanh Thu Chiết Khấu Sàn theo chu kỳ
           </p>
         </div>
 
-        {/* Cụm Nút Điều Khiển */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* Lọc Chỉ Số (Metric Mode) */}
-          <div className="flex items-center bg-slate-200/70 p-0.5 rounded-xl border border-slate-200 text-xs font-bold">
-            <button
-              onClick={() => setMetricMode('BOTH')}
-              className={`px-3 py-1.5 rounded-lg transition cursor-pointer select-none ${
-                metricMode === 'BOTH'
-                  ? 'bg-white text-slate-900 shadow-2xs font-black'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Cả hai
-            </button>
-            <button
-              onClick={() => setMetricMode('GMV')}
-              className={`px-3 py-1.5 rounded-lg transition cursor-pointer select-none flex items-center gap-1.5 ${
-                metricMode === 'GMV'
-                  ? 'bg-emerald-600 text-white shadow-2xs font-black'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
-              Chỉ GMV
-            </button>
-            <button
-              onClick={() => setMetricMode('COMMISSION')}
-              className={`px-3 py-1.5 rounded-lg transition cursor-pointer select-none flex items-center gap-1.5 ${
-                metricMode === 'COMMISSION'
-                  ? 'bg-indigo-600 text-white shadow-2xs font-black'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <span className="w-2 h-2 rounded-full bg-indigo-400"></span>
-              Chỉ Chiết Khấu Sàn
-            </button>
-          </div>
-
-          {/* Chọn Mốc Thời Gian: Theo Tháng vs Theo Năm */}
-          <div className="flex items-center bg-white p-0.5 rounded-xl border border-slate-200 shadow-2xs text-xs font-bold">
-            <button
-              onClick={() => setViewMode('MONTHLY')}
-              className={`px-3 py-1.5 rounded-lg transition cursor-pointer select-none flex items-center gap-1 ${
-                viewMode === 'MONTHLY'
-                  ? 'bg-slate-900 text-white font-black'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <span>📅</span> Theo Từng Tháng
-            </button>
-            <button
-              onClick={() => setViewMode('YEARLY')}
-              className={`px-3 py-1.5 rounded-lg transition cursor-pointer select-none flex items-center gap-1 ${
-                viewMode === 'YEARLY'
-                  ? 'bg-slate-900 text-white font-black'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <span>🗓️</span> Theo Từng Năm
-            </button>
-          </div>
-
+        {/* Cụm Nút Điều Khiển (1 hàng gọn) */}
+        <div className="flex flex-wrap items-center gap-2">
           {/* Nếu ở chế độ Theo Tháng: Cho phép chọn Năm xem 12 tháng */}
           {viewMode === 'MONTHLY' && (
             <select
               value={selectedYear}
               onChange={(e) => setSelectedYear(Number(e.target.value))}
-              className="px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-black text-slate-800 shadow-2xs focus:outline-none focus:border-emerald-600 cursor-pointer"
+              className="px-2.5 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-black text-slate-800 shadow-2xs focus:outline-none focus:border-emerald-600 cursor-pointer"
             >
               {availableYears.map(y => (
                 <option key={y} value={y}>Năm {y}</option>
@@ -268,27 +205,51 @@ export const SystemRevenueComparisonChart: React.FC<SystemRevenueComparisonChart
             </select>
           )}
 
-          {/* Chuyển Đổi Hiển Thị: Dạng Biểu Đồ vs Dạng Bảng Đối Soát */}
+          {/* Chọn Mốc Thời Gian: Tháng vs Năm */}
+          <div className="flex items-center bg-white p-0.5 rounded-xl border border-slate-200 shadow-2xs text-xs font-bold">
+            <button
+              onClick={() => setViewMode('MONTHLY')}
+              className={`px-3 py-1.5 rounded-lg transition cursor-pointer select-none ${
+                viewMode === 'MONTHLY'
+                  ? 'bg-slate-900 text-white font-black'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Tháng
+            </button>
+            <button
+              onClick={() => setViewMode('YEARLY')}
+              className={`px-3 py-1.5 rounded-lg transition cursor-pointer select-none ${
+                viewMode === 'YEARLY'
+                  ? 'bg-slate-900 text-white font-black'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Năm
+            </button>
+          </div>
+
+          {/* Chuyển Đổi Hiển Thị: Biểu đồ vs Bảng */}
           <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200 shadow-2xs text-xs font-bold">
             <button
               onClick={() => setDisplayFormat('CHART')}
-              className={`px-3 py-1.5 rounded-lg transition cursor-pointer select-none flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-lg transition cursor-pointer select-none flex items-center gap-1 ${
                 displayFormat === 'CHART'
                   ? 'bg-emerald-600 text-white shadow-2xs font-black'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <span>📊</span> Biểu Đồ Cột
+              <span>📊</span> Biểu đồ
             </button>
             <button
               onClick={() => setDisplayFormat('TABLE')}
-              className={`px-3 py-1.5 rounded-lg transition cursor-pointer select-none flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-lg transition cursor-pointer select-none flex items-center gap-1 ${
                 displayFormat === 'TABLE'
                   ? 'bg-emerald-600 text-white shadow-2xs font-black'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <span>📋</span> Bảng Đối Soát
+              <span>📋</span> Bảng
             </button>
           </div>
         </div>
@@ -342,35 +303,53 @@ export const SystemRevenueComparisonChart: React.FC<SystemRevenueComparisonChart
       {/* 3. Giao Diện Biểu Đồ Cột Đôi (Interactive SVG Bar Chart) */}
       {displayFormat === 'CHART' && (
         <div className="p-6 relative select-none">
-        {/* Chú thích màu sắc (Legend) */}
+        {/* Chú thích màu sắc (Legend - bấm để ẩn/hiện từng chỉ số) */}
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4 text-xs font-bold text-slate-600">
-          <div className="flex flex-wrap items-center gap-4">
-            {(metricMode === 'BOTH' || metricMode === 'GMV') && (
-              <div className="flex items-center gap-2">
-                <span className="w-3.5 h-3.5 rounded bg-emerald-500 shadow-2xs"></span>
-                <span>
-                  Tổng GMV Toàn Sàn{' '}
-                  {metricMode === 'BOTH' && (
-                    <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
-                      Trục Trái
-                    </span>
-                  )}
-                </span>
-              </div>
-            )}
-            {(metricMode === 'BOTH' || metricMode === 'COMMISSION') && (
-              <div className="flex items-center gap-2">
-                <span className="w-3.5 h-3.5 rounded bg-indigo-600 shadow-2xs"></span>
-                <span>
-                  Doanh Thu Chiết Khấu Sàn{' '}
-                  {metricMode === 'BOTH' && (
-                    <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-200">
-                      Trục Phải
-                    </span>
-                  )}
-                </span>
-              </div>
-            )}
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              title="Bấm để ẩn/hiện GMV Toàn Sàn"
+              onClick={() =>
+                setMetricMode(metricMode === 'BOTH' ? 'COMMISSION' : metricMode === 'COMMISSION' ? 'BOTH' : 'BOTH')
+              }
+              className={`flex items-center gap-2 px-2 py-1 rounded-lg border transition cursor-pointer ${
+                metricMode === 'BOTH' || metricMode === 'GMV'
+                  ? 'bg-emerald-50/70 border-emerald-200 text-slate-700'
+                  : 'bg-slate-50 border-slate-200 text-slate-400 opacity-50 line-through'
+              }`}
+            >
+              <span className="w-3 h-3 rounded bg-emerald-500 shadow-2xs"></span>
+              <span>
+                Tổng GMV Toàn Sàn{' '}
+                {metricMode === 'BOTH' && (
+                  <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100/80 px-1.5 py-0.5 rounded">
+                    Trục Trái
+                  </span>
+                )}
+              </span>
+            </button>
+            <button
+              type="button"
+              title="Bấm để ẩn/hiện Doanh Thu Chiết Khấu Sàn"
+              onClick={() =>
+                setMetricMode(metricMode === 'BOTH' ? 'GMV' : metricMode === 'GMV' ? 'BOTH' : 'BOTH')
+              }
+              className={`flex items-center gap-2 px-2 py-1 rounded-lg border transition cursor-pointer ${
+                metricMode === 'BOTH' || metricMode === 'COMMISSION'
+                  ? 'bg-indigo-50/70 border-indigo-200 text-slate-700'
+                  : 'bg-slate-50 border-slate-200 text-slate-400 opacity-50 line-through'
+              }`}
+            >
+              <span className="w-3 h-3 rounded bg-indigo-600 shadow-2xs"></span>
+              <span>
+                Doanh Thu Chiết Khấu Sàn{' '}
+                {metricMode === 'BOTH' && (
+                  <span className="text-[10px] font-bold text-indigo-700 bg-indigo-100/80 px-1.5 py-0.5 rounded">
+                    Trục Phải
+                  </span>
+                )}
+              </span>
+            </button>
           </div>
           {metricMode === 'BOTH' && (
             <span className="text-[11px] text-slate-400 font-medium italic hidden sm:inline">

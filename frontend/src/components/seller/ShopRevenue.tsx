@@ -25,6 +25,7 @@ export const ShopRevenue: React.FC<ShopRevenueProps> = ({ user, token, shopDetai
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedOrderForDetail, setSelectedOrderForDetail] = useState<Order | null>(null)
   const [selectedOrderForInvoice, setSelectedOrderForInvoice] = useState<Order | null>(null)
+  const [showCashflowDetails, setShowCashflowDetails] = useState(false)
 
   // Xác định ngày Shop tạo tài khoản để giới hạn dải Tháng/Năm
   const shopCreatedDate = useMemo(() => {
@@ -294,8 +295,8 @@ export const ShopRevenue: React.FC<ShopRevenueProps> = ({ user, token, shopDetai
         </div>
       </div>
 
-      {/* Shopee-style 5 Dashboard Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+      {/* 3 Dashboard Metric Cards chính (gọn mắt) + Chi tiết dòng tiền mở rộng */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
         
         {/* Card 1: Số Đơn Bán Được */}
         <div className="bg-white border border-slate-200/60 rounded-2xl p-4.5 shadow-3xs flex flex-col justify-between space-y-3">
@@ -323,54 +324,67 @@ export const ShopRevenue: React.FC<ShopRevenueProps> = ({ user, token, shopDetai
           </div>
         </div>
 
-        {/* Card 3: Doanh Thu Thực Nhận (Net Revenue) */}
+        {/* Card 3: Doanh Thu Thực Nhận (Net Revenue) + Nút xem chi tiết dòng tiền */}
         <div className="bg-emerald-50/50 border border-emerald-200/70 rounded-2xl p-4.5 shadow-3xs flex flex-col justify-between space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-extrabold text-emerald-700 uppercase tracking-wider">Doanh Thu Thực Thu</span>
-            <span className="text-lg">✨</span>
+            <button
+              type="button"
+              onClick={() => setShowCashflowDetails((prev) => !prev)}
+              className="text-[11px] font-bold text-emerald-700 bg-white/90 hover:bg-white border border-emerald-200 px-2 py-0.5 rounded-lg transition cursor-pointer shrink-0"
+            >
+              {showCashflowDetails ? 'Thu gọn ▴' : 'Chi tiết dòng tiền ▾'}
+            </button>
           </div>
           <div>
             <p className="text-xl font-black text-emerald-600 tracking-tight">{formatPrice(metrics.netEstimatedRevenue)}</p>
             <p className="text-[10px] text-emerald-700/80 font-bold mt-1">
-              Đã trừ {commissionRate}% chiết khấu sàn (-{formatPrice(metrics.totalCommission)})
+              Đã trừ {commissionRate}% chiết khấu (-{formatPrice(metrics.totalCommission)})
+            </p>
+            <p className="text-[10px] text-slate-500 font-semibold mt-0.5">
+              Đã giải ngân: {formatPrice(metrics.releasedRevenue)} · Tạm giữ: {formatPrice(metrics.heldRevenue)}
             </p>
           </div>
         </div>
-
-        {/* Card 4: Tiền Đang Tạm Giữ (Held Escrow) */}
-        <div className="bg-amber-50/40 border border-amber-200/70 rounded-2xl p-4.5 shadow-3xs flex flex-col justify-between space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-extrabold text-amber-700 uppercase tracking-wider">Đang Tạm Giữ 7 Ngày</span>
-            <span className="text-lg">🔒</span>
-          </div>
-          <div>
-            <p className="text-xl font-black text-amber-600 tracking-tight">{formatPrice(metrics.heldRevenue)}</p>
-            <p className="text-[10px] text-amber-700/80 font-bold mt-1">
-              {metrics.heldCount} đơn Đã Giao (Chờ giải ngân)
-              {metrics.frozenDisputeCount > 0 && (
-                <span className="block text-purple-700 font-bold mt-0.5">
-                  • {metrics.frozenDisputeCount} đơn khiếu nại ({formatPrice(metrics.frozenDisputeRevenue)})
-                </span>
-              )}
-            </p>
-          </div>
-        </div>
-
-        {/* Card 5: Tiền Đã Giải Ngân về Ví */}
-        <div className="bg-sky-50/40 border border-sky-200/70 rounded-2xl p-4.5 shadow-3xs flex flex-col justify-between space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-extrabold text-sky-700 uppercase tracking-wider">Đã Giải Ngân Về Ví</span>
-            <span className="text-lg">🟢</span>
-          </div>
-          <div>
-            <p className="text-xl font-black text-sky-600 tracking-tight">{formatPrice(metrics.releasedRevenue)}</p>
-            <p className="text-[10px] text-sky-700/80 font-bold mt-1">
-              {metrics.releasedCount} đơn đã hoàn tất thanh toán
-            </p>
-          </div>
-        </div>
-
       </div>
+
+      {/* 2 Card Chi Tiết Dòng Tiền (Chỉ hiện khi bấm "Chi tiết dòng tiền") */}
+      {showCashflowDetails && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          {/* Card 4: Tiền Đang Tạm Giữ (Held Escrow) */}
+          <div className="bg-amber-50/40 border border-amber-200/70 rounded-2xl p-4.5 shadow-3xs flex flex-col justify-between space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-extrabold text-amber-700 uppercase tracking-wider">Đang Tạm Giữ 7 Ngày</span>
+              <span className="text-lg">🔒</span>
+            </div>
+            <div>
+              <p className="text-xl font-black text-amber-600 tracking-tight">{formatPrice(metrics.heldRevenue)}</p>
+              <p className="text-[10px] text-amber-700/80 font-bold mt-1">
+                {metrics.heldCount} đơn Đã Giao (Chờ giải ngân)
+                {metrics.frozenDisputeCount > 0 && (
+                  <span className="block text-purple-700 font-bold mt-0.5">
+                    • {metrics.frozenDisputeCount} đơn khiếu nại ({formatPrice(metrics.frozenDisputeRevenue)})
+                  </span>
+                )}
+              </p>
+            </div>
+          </div>
+
+          {/* Card 5: Tiền Đã Giải Ngân về Ví */}
+          <div className="bg-sky-50/40 border border-sky-200/70 rounded-2xl p-4.5 shadow-3xs flex flex-col justify-between space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-extrabold text-sky-700 uppercase tracking-wider">Đã Giải Ngân Về Ví</span>
+              <span className="text-lg">🟢</span>
+            </div>
+            <div>
+              <p className="text-xl font-black text-sky-600 tracking-tight">{formatPrice(metrics.releasedRevenue)}</p>
+              <p className="text-[10px] text-sky-700/80 font-bold mt-1">
+                {metrics.releasedCount} đơn đã hoàn tất thanh toán
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Tab Navigation Filter & Search Bar */}
       <div className="bg-white rounded-2xl border border-slate-200/60 shadow-3xs p-5 space-y-4">

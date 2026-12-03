@@ -71,7 +71,7 @@ export const CsWithdrawalsTab: React.FC<CsWithdrawalsTabProps> = ({
         } catch (e) {
           console.error('Error polling withdraw payout status:', e)
         }
-      }, 2500)
+      }, 1000)
     }
     return () => {
       if (intervalId) clearInterval(intervalId)

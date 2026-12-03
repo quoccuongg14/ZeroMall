@@ -616,7 +616,7 @@ export const SellerPortal: React.FC<SellerPortalProps> = ({
                         <div className="bg-slate-50 border border-slate-100 rounded-2xl p-4.5">
                           <p className="text-[10px] text-slate-400 font-bold uppercase">Tỷ lệ thành công</p>
                           <p className="text-lg font-black text-slate-700 mt-1">
-                            {shopOrders.length > 0 ? ((validOrders.length / shopOrders.length) * 100).toFixed(1) + '%' : '100%'}
+                            {shopOrders.length > 0 ? ((validOrders.length / shopOrders.length) * 100).toFixed(1) + '%' : '0%'}
                           </p>
                           <p className="text-[9px] text-slate-400 mt-1">Đơn hoàn tất / Tổng đơn</p>
                         </div>

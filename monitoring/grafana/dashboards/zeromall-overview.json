@@ -1,11 +1,11 @@
 {
   "id": null,
   "uid": "zeromall-overview",
-  "title": "ZeroMall Production Overview (VPS + API + DB)",
-  "tags": ["zeromall", "production", "vps", "kong", "postgres"],
+  "title": "ZeroMall Production & Deploy Monitor (VPS + API + DB)",
+  "tags": ["zeromall", "production", "deploy", "vps", "kong", "postgres", "redis"],
   "timezone": "Asia/Ho_Chi_Minh",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "15s",
   "time": {
     "from": "now-1h",
@@ -13,10 +13,18 @@
   },
   "panels": [
     {
+      "id": 100,
+      "type": "row",
+      "title": "🚦 Tổng quan Sức khỏe Hệ thống & Deploy (Nhìn nhanh 3 giây)",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "collapsed": false
+    },
+    {
       "id": 1,
       "type": "stat",
-      "title": "VPS CPU Usage (%)",
-      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 0 },
+      "title": "VPS CPU (%)",
+      "description": "Mức sử dụng CPU của máy chủ VPS. Xanh < 70%, Vàng >= 70%, Đỏ >= 90%.",
+      "gridPos": { "h": 4, "w": 3, "x": 0, "y": 1 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": {
         "defaults": {
@@ -42,8 +50,9 @@
     {
       "id": 2,
       "type": "stat",
-      "title": "VPS RAM Usage (%)",
-      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 0 },
+      "title": "VPS RAM (%)",
+      "description": "Bộ nhớ RAM đang sử dụng trên VPS. Vượt 90% có nguy cơ sập container (OOM).",
+      "gridPos": { "h": 4, "w": 3, "x": 3, "y": 1 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": {
         "defaults": {
@@ -69,8 +78,9 @@
     {
       "id": 3,
       "type": "stat",
-      "title": "VPS Disk / Usage (%)",
-      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 0 },
+      "title": "VPS Disk (%)",
+      "description": "Dung lượng ổ cứng đã dùng. Trên 85-90% cần dọn Docker image/log.",
+      "gridPos": { "h": 4, "w": 3, "x": 6, "y": 1 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": {
         "defaults": {
@@ -96,8 +106,9 @@
     {
       "id": 4,
       "type": "stat",
-      "title": "Active Containers",
-      "gridPos": { "h": 4, "w": 4, "x": 12, "y": 0 },
+      "title": "Container Đang Chạy",
+      "description": "Tổng số Docker container đang hoạt động (từ cAdvisor). Nếu giảm đột ngột nghĩa là có service vừa tắt.",
+      "gridPos": { "h": 4, "w": 3, "x": 9, "y": 1 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": {
         "defaults": {
@@ -107,7 +118,7 @@
             "mode": "absolute",
             "steps": [
               { "color": "red", "value": null },
-              { "color": "green", "value": 15 }
+              { "color": "green", "value": 10 }
             ]
           }
         }
@@ -115,15 +126,44 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "count(time() - container_last_seen{name=~\"zeromall.*\"} < 60)"
+          "expr": "count(time() - container_last_seen{name=~\".+\"} < 60)"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "stat",
+      "title": "Exporter Sống (UP)",
+      "description": "Số thành phần thu thập dữ liệu đang kết nối (Prometheus, Kong, Node, cAdvisor, Postgres, Redis = 6).",
+      "gridPos": { "h": 4, "w": 3, "x": 12, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "yellow", "value": 5 },
+              { "color": "green", "value": 6 }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(up)"
         }
       ]
     },
     {
       "id": 5,
       "type": "stat",
-      "title": "Kong API Requests/s",
-      "gridPos": { "h": 4, "w": 4, "x": 16, "y": 0 },
+      "title": "Lưu lượng API (RPS)",
+      "description": "Tổng số request mỗi giây đi qua Kong API Gateway.",
+      "gridPos": { "h": 4, "w": 3, "x": 15, "y": 1 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": {
         "defaults": {
@@ -145,8 +185,9 @@
     {
       "id": 6,
       "type": "stat",
-      "title": "Kong 5xx Error Rate (%)",
-      "gridPos": { "h": 4, "w": 4, "x": 20, "y": 0 },
+      "title": "Lỗi Server 5xx (%)",
+      "description": "Tỷ lệ lỗi sập/lỗi backend (500, 502, 504) trong 5 phút qua. Sau khi deploy phải giữ 0%.",
+      "gridPos": { "h": 4, "w": 3, "x": 18, "y": 1 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": {
         "defaults": {
@@ -170,36 +211,70 @@
       ]
     },
     {
-      "id": 7,
-      "type": "timeseries",
-      "title": "RAM theo từng Container (ZeroMall)",
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "id": 14,
+      "type": "stat",
+      "title": "Lỗi Client 4xx (%)",
+      "description": "Tỷ lệ lỗi phía client (400, 401, 403, 404). Nếu vọt cao sau deploy có thể do sai URL API hoặc lỗi Token.",
+      "gridPos": { "h": 4, "w": 3, "x": 21, "y": 1 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": {
-        "defaults": { "unit": "bytes" }
+        "defaults": {
+          "unit": "percent",
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 10 },
+              { "color": "red", "value": 25 }
+            ]
+          }
+        }
       },
       "targets": [
         {
           "refId": "A",
-          "expr": "container_memory_working_set_bytes{name=~\"zeromall.*\"}",
-          "legendFormat": "{{name}}"
+          "expr": "(100 * sum(rate(kong_http_requests_total{code=~\"4..\"}[5m])) / clamp_min(sum(rate(kong_http_requests_total[5m])), 0.001)) or vector(0)"
         }
       ]
     },
     {
-      "id": 8,
+      "id": 101,
+      "type": "row",
+      "title": "🌐 API Gateway & Microservices (Soi lỗi & chậm sau khi Deploy)",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 5 },
+      "collapsed": false
+    },
+    {
+      "id": 15,
       "type": "timeseries",
-      "title": "CPU (%) theo từng Container (ZeroMall)",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "title": "Phân bổ HTTP Status (2xx / 4xx / 5xx theo thời gian)",
+      "description": "Theo dõi ngay tại thời điểm deploy xem request thành công (2xx) có bị chuyển thành lỗi (4xx/5xx) hay không.",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": {
-        "defaults": { "unit": "percent" }
+        "defaults": { "unit": "reqps" },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "2xx Thành công" }, "properties": [{ "id": "color", "value": { "fixedColor": "green", "mode": "fixed" } }] },
+          { "matcher": { "id": "byName", "options": "4xx Lỗi Client" }, "properties": [{ "id": "color", "value": { "fixedColor": "yellow", "mode": "fixed" } }] },
+          { "matcher": { "id": "byName", "options": "5xx Lỗi Server" }, "properties": [{ "id": "color", "value": { "fixedColor": "red", "mode": "fixed" } }] }
+        ]
       },
       "targets": [
         {
           "refId": "A",
-          "expr": "rate(container_cpu_usage_seconds_total{name=~\"zeromall.*\"}[1m]) * 100",
-          "legendFormat": "{{name}}"
+          "expr": "sum(rate(kong_http_requests_total{code=~\"2..\"}[1m])) or vector(0)",
+          "legendFormat": "2xx Thành công"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(kong_http_requests_total{code=~\"4..\"}[1m])) or vector(0)",
+          "legendFormat": "4xx Lỗi Client"
+        },
+        {
+          "refId": "C",
+          "expr": "sum(rate(kong_http_requests_total{code=~\"5..\"}[1m])) or vector(0)",
+          "legendFormat": "5xx Lỗi Server"
         }
       ]
     },
@@ -207,7 +282,8 @@
       "id": 9,
       "type": "timeseries",
       "title": "Lưu lượng API theo Microservice (Kong RPS)",
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
+      "description": "Biết được microservice nào đang nhận nhiều traffic nhất.",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 6 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": {
         "defaults": { "unit": "reqps" }
@@ -223,11 +299,25 @@
     {
       "id": 10,
       "type": "timeseries",
-      "title": "Độ trễ API p95 theo Microservice (ms)",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
+      "title": "Độ trễ API p95 Tổng thể theo Microservice (ms)",
+      "description": "Thời gian phản hồi của 95% request chậm nhất (tính cả Gateway + Backend). Lý tưởng < 300ms, chậm > 800ms.",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 14 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": {
-        "defaults": { "unit": "ms" }
+        "defaults": {
+          "unit": "ms",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 300 },
+              { "color": "red", "value": 800 }
+            ]
+          },
+          "custom": {
+            "thresholdsStyle": { "mode": "line" }
+          }
+        }
       },
       "targets": [
         {
@@ -238,10 +328,133 @@
       ]
     },
     {
+      "id": 16,
+      "type": "timeseries",
+      "title": "Độ trễ xử lý Backend (Upstream p95 ms)",
+      "description": "Thời gian riêng code NestJS/DB xử lý (không tính thời gian qua Kong). Giúp phân biệt chậm do code backend hay do mạng/gateway.",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 14 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 300 },
+              { "color": "red", "value": 800 }
+            ]
+          },
+          "custom": {
+            "thresholdsStyle": { "mode": "line" }
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, service) (rate(kong_upstream_latency_ms_bucket[5m])))",
+          "legendFormat": "{{service}}"
+        }
+      ]
+    },
+    {
+      "id": 102,
+      "type": "row",
+      "title": "🐳 Docker Containers & Tài nguyên VPS (Phát hiện rò rỉ RAM / tự Restart)",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 22 },
+      "collapsed": false
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "RAM theo từng Container",
+      "description": "Lượng RAM thực tế mỗi container đang dùng. Nếu một service tăng dốc liên tục không giảm là dấu hiệu rò rỉ bộ nhớ (memory leak).",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 23 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": { "unit": "bytes" }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "container_memory_working_set_bytes{name=~\".+\"}",
+          "legendFormat": "{{name}}"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "CPU (%) theo từng Container",
+      "description": "Mức sử dụng CPU của từng container (100% = 1 core CPU).",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 23 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": { "unit": "percent" }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(container_cpu_usage_seconds_total{name=~\".+\"}[1m]) * 100",
+          "legendFormat": "{{name}}"
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "Thời gian chạy liên tục của Container (Uptime)",
+      "description": "Nếu đường của một container đột ngột tụt xuống gần 0, nghĩa là container đó vừa bị crash hoặc vừa được deploy lại.",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 31 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": { "unit": "s" }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "time() - container_start_time_seconds{name=~\".+\"}",
+          "legendFormat": "{{name}}"
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "type": "timeseries",
+      "title": "Lưu lượng Mạng VPS (Network In / Out)",
+      "description": "Tốc độ dữ liệu tải vào (Inbound) và gửi ra (Outbound) của VPS.",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 31 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": { "unit": "Bps" }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(node_network_receive_bytes_total{device!=\"lo\"}[1m]))",
+          "legendFormat": "Tải vào (RX)"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(node_network_transmit_bytes_total{device!=\"lo\"}[1m]))",
+          "legendFormat": "Gửi ra (TX)"
+        }
+      ]
+    },
+    {
+      "id": 103,
+      "type": "row",
+      "title": "🗄️ Cơ sở dữ liệu (PostgreSQL) & Cache (Redis)",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 38 },
+      "collapsed": false
+    },
+    {
       "id": 11,
       "type": "timeseries",
-      "title": "PostgreSQL Active Connections",
-      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 20 },
+      "title": "PostgreSQL Connections (Đang dùng vs Giới hạn)",
+      "description": "Số kết nối từ các microservice tới PostgreSQL. Nếu tổng chạm ngưỡng Max Connections thì API sẽ lỗi timeout.",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 39 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": {
         "defaults": { "unit": "none" }
@@ -251,6 +464,38 @@
           "refId": "A",
           "expr": "sum by (state) (pg_stat_activity_count)",
           "legendFormat": "{{state}}"
+        },
+        {
+          "refId": "B",
+          "expr": "pg_settings_max_connections",
+          "legendFormat": "Max Connections"
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "type": "timeseries",
+      "title": "PostgreSQL Transactions (Commit vs Rollback / s)",
+      "description": "Số giao dịch DB thành công (Commit) vs bị hủy (Rollback) mỗi giây. Nếu Rollback tăng vọt sau deploy là code mới đang lỗi SQL/Prisma.",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 39 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": { "unit": "ops" },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "Commit / s" }, "properties": [{ "id": "color", "value": { "fixedColor": "green", "mode": "fixed" } }] },
+          { "matcher": { "id": "byName", "options": "Rollback / s" }, "properties": [{ "id": "color", "value": { "fixedColor": "red", "mode": "fixed" } }] }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(pg_stat_database_xact_commit[1m]))",
+          "legendFormat": "Commit / s"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(pg_stat_database_xact_rollback[1m]))",
+          "legendFormat": "Rollback / s"
         }
       ]
     },
@@ -258,7 +503,8 @@
       "id": 12,
       "type": "timeseries",
       "title": "Redis Memory Used (Bytes)",
-      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 20 },
+      "description": "Dung lượng RAM mà Redis đang chiếm giữ.",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 46 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": {
         "defaults": { "unit": "bytes" }
@@ -267,7 +513,29 @@
         {
           "refId": "A",
           "expr": "redis_memory_used_bytes",
-          "legendFormat": "redis_memory_used"
+          "legendFormat": "RAM Redis đang dùng"
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "type": "timeseries",
+      "title": "Redis Cache Hit Rate (%)",
+      "description": "Tỷ lệ tìm thấy dữ liệu ngay trong Cache (lý tưởng > 80-90%). Nếu thấp nghĩa là request đang chọc thẳng xuống DB.",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 46 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * rate(redis_keyspace_hits_total[5m]) / clamp_min(rate(redis_keyspace_hits_total[5m]) + rate(redis_keyspace_misses_total[5m]), 0.001)",
+          "legendFormat": "Cache Hit Rate (%)"
         }
       ]
     }

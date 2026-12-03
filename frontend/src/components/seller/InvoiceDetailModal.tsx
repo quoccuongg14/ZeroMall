@@ -53,7 +53,25 @@ export const InvoiceDetailModal: React.FC<InvoiceDetailModalProps> = ({
 
   const invoiceNo = `HD-${order.id.replace(/[^a-zA-Z0-9]/g, '').slice(-8).toUpperCase()}`
   const resolvedShopName = shopDetails?.name || shopName || 'Gian Hàng ZeroMall Chính Hãng'
-  const shopAddress = shopDetails?.pickupAddress || shopDetails?.address || shopDetails?.pickupProvince || 'Hệ thống kho vận ZeroMall Việt Nam'
+  const rawShopAddress = shopDetails?.pickupAddress || shopDetails?.address || shopDetails?.pickupProvince || ''
+  const formatShopAddress = (raw: any): string => {
+    if (!raw) return 'Hệ thống kho vận ZeroMall Việt Nam'
+    let parsed = raw
+    if (typeof raw === 'string' && raw.trim().startsWith('{')) {
+      try {
+        parsed = JSON.parse(raw)
+      } catch {
+        return raw
+      }
+    }
+    if (typeof parsed === 'object' && parsed !== null) {
+      if (parsed.detailAddress) return parsed.detailAddress
+      const parts = [parsed.ward, parsed.district, parsed.province].filter(Boolean)
+      return parts.length > 0 ? parts.join(', ') : 'Hệ thống kho vận ZeroMall Việt Nam'
+    }
+    return String(raw)
+  }
+  const shopAddress = formatShopAddress(rawShopAddress)
   const shopPhone = shopDetails?.phone || shopDetails?.pickupPhone || '1900 1234'
   const shopEmail = shopDetails?.email || 'seller-support@zeromall.vn'
 
