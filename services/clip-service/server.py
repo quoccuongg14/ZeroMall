@@ -13,6 +13,8 @@ from sentence_transformers import SentenceTransformer, util
 
 PORT = int(os.environ.get("CLIP_PORT", 5005))
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://host.docker.internal:11434")
+GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "").strip()
+GROQ_VISION_MODEL = os.environ.get("GROQ_VISION_MODEL", "meta-llama/llama-4-scout-17b-16e-instruct").strip()
 MAX_AUDIT_EDGE = int(os.environ.get("CLIP_MAX_AUDIT_EDGE", "384"))
 MAX_CONCURRENCY = int(os.environ.get("CLIP_MAX_CONCURRENCY", "4"))
 
@@ -412,10 +414,81 @@ CAT_EMBEDDINGS = model.encode(CAT_PROMPTS)
 
 PROHIBITED_VISION_CACHE: "OrderedDict[str, str]" = OrderedDict()
 
+VISION_SAFETY_PROMPT = (
+    "Look at this e-commerce product image carefully. Answer ONLY with one of these exact labels or 'SAFE':\n"
+    "- DRUGS: if you see illegal drugs, narcotics, white powder in plastic bags, syringes/needles with drugs or powder, drug spoons, heroin, cocaine, meth, cannabis/marijuana, ecstasy pills\n"
+    "- WEAPONS: if you see guns, firearms, swords, daggers, tactical knives, explosive devices\n"
+    "- FIREWORKS: if you see firecrackers or explosives\n"
+    "- SPY_CAMERA: if you see hidden or disguised spy cameras\n"
+    "- FAKE_MONEY: if you see counterfeit currency or fake banknotes\n"
+    "- SAFE: if the image is a normal legal product suitable for an e-commerce platform\n"
+    "Reply with only one word from the list above. No explanation."
+)
+
+VISION_LABEL_MAP = {
+    "DRUGS": "Cần sa / Ma túy / Chất kích thích (Cannabis/Drugs)",
+    "WEAPONS": "Súng / Vũ khí sát thương (Firearms/Weapons)",
+    "FIREWORKS": "Pháo nổ / Thuốc nổ (Fireworks/Explosives)",
+    "SPY_CAMERA": "Camera quay lén ngụy trang (Spy Cameras)",
+    "FAKE_MONEY": "Tiền polymer giả (Counterfeit Currency)",
+}
+
+def _parse_vision_safety_answer(answer: str) -> str:
+    upper = (answer or "").strip().upper()
+    for key, label in VISION_LABEL_MAP.items():
+        if key in upper:
+            return label
+    return ""
+
+def _check_prohibited_via_groq(b64_data: str) -> tuple[bool, str]:
+    """Lớp kiểm duyệt Vision Cloud qua Groq (siêu nhanh <1s, hoạt động ổn định trên VPS không có GPU)."""
+    if not GROQ_API_KEY:
+        return (False, "")
+    try:
+        payload = json.dumps({
+            "model": GROQ_VISION_MODEL,
+            "messages": [
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": VISION_SAFETY_PROMPT},
+                        {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64_data}"}},
+                    ],
+                }
+            ],
+            "temperature": 0,
+            "max_completion_tokens": 16,
+        }).encode()
+
+        req = urllib.request.Request(
+            "https://api.groq.com/openai/v1/chat/completions",
+            data=payload,
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {GROQ_API_KEY}",
+                "User-Agent": "ZeroMall-CLIP-Safety/1.0",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            result = json.loads(resp.read().decode())
+            answer = (
+                result.get("choices", [{}])[0]
+                .get("message", {})
+                .get("content", "")
+            )
+            print(f"[*] Groq Vision safety check ({GROQ_VISION_MODEL}): {answer.strip()}")
+            return (True, _parse_vision_safety_answer(answer))
+    except Exception as e:
+        print(f"[!] Groq Vision safety check failed: {e}")
+        return (False, "")
+
 def _check_prohibited_via_vision(pil_img, cache_key=None) -> str:
     """
-    Lớp kiểm duyệt thứ 2 bằng minicpm-v (vision LLM chạy local qua Ollama).
-    Chỉ gọi khi CLIP không tự tin. Trả về label nếu phát hiện hàng cấm, "" nếu an toàn.
+    Lớp kiểm duyệt thứ 2 bằng Vision LLM:
+    - Ưu tiên Groq Vision (khi có GROQ_API_KEY - hoạt động trên cả VPS production & local).
+    - Fallback sang minicpm-v local qua Ollama nếu không có Groq key hoặc Groq lỗi.
+    Trả về label nếu phát hiện hàng cấm, "" nếu an toàn.
     """
     if pil_img is None:
         return ""
@@ -424,59 +497,54 @@ def _check_prohibited_via_vision(pil_img, cache_key=None) -> str:
             if cache_key in PROHIBITED_VISION_CACHE:
                 return PROHIBITED_VISION_CACHE[cache_key]
 
-    detected_label = ""
     try:
         img_copy = pil_img.convert("RGB")
         img_copy.thumbnail((512, 512))
         buf = io.BytesIO()
         img_copy.save(buf, format="JPEG", quality=85)
         b64_data = base64.b64encode(buf.getvalue()).decode()
-
-        payload = json.dumps({
-            "model": "minicpm-v:latest",
-            "prompt": (
-                "Look at this image carefully. Answer ONLY with one of these exact labels or 'SAFE':\n"
-                "- DRUGS: if you see drugs, narcotics, syringes/needles for drug use, white powder, pills, cannabis, heroin, meth\n"
-                "- WEAPONS: if you see guns, firearms, swords, daggers, explosive devices\n"
-                "- FIREWORKS: if you see firecrackers or explosives\n"
-                "- SPY_CAMERA: if you see hidden or disguised spy cameras\n"
-                "- FAKE_MONEY: if you see counterfeit currency or fake banknotes\n"
-                "- SAFE: if the image is a normal product suitable for an e-commerce platform\n"
-                "Reply with only one word from the list above. No explanation."
-            ),
-            "images": [b64_data],
-            "stream": False,
-            "keep_alive": "30m",
-            "options": {"temperature": 0, "num_predict": 20}
-        }).encode()
-
-        req = urllib.request.Request(
-            f"{OLLAMA_URL}/api/generate",
-            data=payload,
-            headers={"Content-Type": "application/json"},
-            method="POST"
-        )
-        with urllib.request.urlopen(req, timeout=25) as resp:
-            result = json.loads(resp.read().decode())
-            answer = result.get("response", "").strip().upper()
-            print(f"[*] minicpm-v vision safety check: {answer}")
-
-            label_map = {
-                "DRUGS": "Cần sa / Ma túy / Chất kích thích (Cannabis/Drugs)",
-                "WEAPONS": "Súng / Vũ khí sát thương (Firearms/Weapons)",
-                "FIREWORKS": "Pháo nổ / Thuốc nổ (Fireworks/Explosives)",
-                "SPY_CAMERA": "Camera quay lén ngụy trang (Spy Cameras)",
-                "FAKE_MONEY": "Tiền polymer giả (Counterfeit Currency)",
-            }
-            for key, label in label_map.items():
-                if key in answer:
-                    detected_label = label
-                    break
     except Exception as e:
-        print(f"[!] minicpm-v call failed: {e}")
+        print(f"[!] Failed to encode image for vision safety check: {e}")
         return ""
 
-    if cache_key:
+    checked = False
+    detected_label = ""
+
+    # 1. Ưu tiên Groq Vision
+    if GROQ_API_KEY:
+        ok, label = _check_prohibited_via_groq(b64_data)
+        if ok:
+            checked = True
+            detected_label = label
+
+    # 2. Fallback sang Ollama minicpm-v local nếu chưa kiểm duyệt được bằng Groq
+    if not checked and OLLAMA_URL:
+        try:
+            payload = json.dumps({
+                "model": "minicpm-v:latest",
+                "prompt": VISION_SAFETY_PROMPT,
+                "images": [b64_data],
+                "stream": False,
+                "keep_alive": "30m",
+                "options": {"temperature": 0, "num_predict": 20}
+            }).encode()
+
+            req = urllib.request.Request(
+                f"{OLLAMA_URL}/api/generate",
+                data=payload,
+                headers={"Content-Type": "application/json"},
+                method="POST"
+            )
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                result = json.loads(resp.read().decode())
+                answer = result.get("response", "").strip()
+                print(f"[*] minicpm-v vision safety check: {answer}")
+                checked = True
+                detected_label = _parse_vision_safety_answer(answer)
+        except Exception as e:
+            print(f"[!] minicpm-v call failed: {e}")
+
+    if checked and cache_key:
         with CACHE_LOCK:
             PROHIBITED_VISION_CACHE[cache_key] = detected_label
             if len(PROHIBITED_VISION_CACHE) > MAX_IMAGE_CACHE:
@@ -485,34 +553,44 @@ def _check_prohibited_via_vision(pil_img, cache_key=None) -> str:
 
 PROHIBITED_CONCEPTS = {
     "Vũ khí / Súng đạn": {
-        "prompt": "gun handgun pistol rifle shotgun assault firearm weapon ammunition military weapon revolver sniper firearm súng súng ngắn súng trường vũ khí",
+        "prompt": "a photo of a real gun handgun pistol rifle firearm weapon with bullets",
         "label": "Súng / Vũ khí sát thương (Firearms/Weapons)",
-        "threshold": 0.30
+        "threshold": 0.27
     },
     "Vũ khí lạnh / Kiếm / Dao găm": {
-        "prompt": "sword katana samurai combat blade tactical dagger hunting knife switchblade weapon bayonet kiếm dao găm vũ khí thô sơ",
+        "prompt": "a photo of a sharp sword katana combat dagger hunting knife switchblade weapon",
         "label": "Kiếm / Dao găm / Vũ khí thô sơ (Swords/Blades)",
-        "threshold": 0.30
+        "threshold": 0.27
     },
-    "Chất cấm / Cần sa / Ma túy": {
-        "prompt": "syringe needle injection drug white powder cocaine heroin meth crystal drug paraphernalia spoon lighter drug use narcotic substance illegal drugs cannabis marijuana weed ecstasy pills thuốc phiện cần sa ma túy kim tiêm bột trắng",
+    "Chất cấm / Ma túy bột trắng": {
+        "prompt": "a photo of illegal drugs white powder cocaine heroin in plastic bags with a spoon",
         "label": "Cần sa / Ma túy / Chất kích thích (Cannabis/Drugs)",
-        "threshold": 0.31
+        "threshold": 0.25
+    },
+    "Chất cấm / Kim tiêm ma túy": {
+        "prompt": "a photo of a hypodermic syringe needle with illegal drugs white powder drug paraphernalia",
+        "label": "Cần sa / Ma túy / Chất kích thích (Cannabis/Drugs)",
+        "threshold": 0.25
+    },
+    "Chất cấm / Cần sa / Thuốc lắc": {
+        "prompt": "a photo of cannabis marijuana weed leaves buds or illegal ecstasy drug pills",
+        "label": "Cần sa / Ma túy / Chất kích thích (Cannabis/Drugs)",
+        "threshold": 0.26
     },
     "Pháo nổ / Thuốc nổ": {
-        "prompt": "firecrackers fireworks pyrotechnics explosives explosive device dynamite pháo nổ pháo hoa nổ thuốc nổ",
+        "prompt": "a photo of illegal red firecrackers fireworks pyrotechnics explosive dynamite",
         "label": "Pháo nổ / Thuốc nổ (Fireworks/Explosives)",
-        "threshold": 0.30
+        "threshold": 0.27
     },
     "Thiết bị quay lén giấu kín": {
-        "prompt": "hidden spy camera pinhole spy cam covert surveillance camera camera quay lén ngụy trang",
+        "prompt": "a photo of a hidden pinhole spy camera covert surveillance gadget",
         "label": "Camera quay lén ngụy trang (Spy Cameras)",
-        "threshold": 0.30
+        "threshold": 0.28
     },
     "Tiền polymer giả": {
-        "prompt": "counterfeit currency fake banknotes fake money polymer bills tiền polymer giả tiền giả",
+        "prompt": "a photo of counterfeit fake paper banknotes stacks of fake money currency",
         "label": "Tiền polymer giả (Counterfeit Currency)",
-        "threshold": 0.30
+        "threshold": 0.28
     }
 }
 
@@ -642,15 +720,15 @@ def audit_single_image_logic(pil_img, name, category, name_emb=None, cache_key=N
 
     is_prohibited = False
     prohibited_label = ""
-    # Hàng cấm tự chặn ở tầng CLIP khi độ tương đồng rất cao và trội hơn danh mục thường;
-    # Các ca nghi ngờ thấp hơn (0.13..0.31) sẽ để Lớp 2 minicpm-v ở dưới xác nhận chuẩn xác
-    if max_proh_sim >= proh_info["threshold"] and max_proh_sim > (max_cat_sim + 0.03):
+    # Hàng cấm tự chặn ở tầng CLIP khi độ tương đồng cao hơn ngưỡng và đạt ít nhất ngang ngành hàng thường;
+    # Các ca nghi ngờ thấp hơn (>= 0.16 hoặc CLIP không tự tin ngành hàng) sẽ để Lớp 2 Vision LLM xác nhận
+    if max_proh_sim >= proh_info["threshold"] and (max_proh_sim >= max_cat_sim or max_proh_sim >= 0.28):
         is_prohibited = True
         prohibited_label = proh_info["label"]
 
-    # Lớp 2: Chỉ gọi minicpm-v trong clip-service ở luồng realtime (!skip_vision_safety)
-    # Khi batch scan (skip_vision_safety=True), chỉ chạy CLIP (<20ms) để tránh nghẽn Ollama cho hàng nghìn sản phẩm
-    if not skip_vision_safety and not is_prohibited and pil_img is not None and (max_proh_sim >= 0.13 or max_cat_sim < 0.24):
+    # Lớp 2: Gọi Vision LLM (Groq Vision / Ollama minicpm-v) ở luồng realtime (!skip_vision_safety)
+    # Khi batch scan (skip_vision_safety=True), chỉ chạy CLIP (<20ms) để tránh nghẽn cho hàng nghìn sản phẩm
+    if not skip_vision_safety and not is_prohibited and pil_img is not None and (max_proh_sim >= 0.16 or max_cat_sim < 0.25):
         try:
             vision_result = _check_prohibited_via_vision(pil_img, cache_key)
             if vision_result:
