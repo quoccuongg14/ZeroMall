@@ -126,7 +126,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "count(time() - container_last_seen{name=~\".+\"} < 60)"
+          "expr": "count(time() - container_last_seen{id=~\"/system.slice/docker-.*|/docker/.*\"} < 60)"
         }
       ]
     },
@@ -378,8 +378,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "container_memory_working_set_bytes{name=~\".+\"}",
-          "legendFormat": "{{name}}"
+          "expr": "container_memory_working_set_bytes{id=~\"/system.slice/docker-.*|/docker/.*\"}",
+          "legendFormat": "{{id}}"
         }
       ]
     },
@@ -396,8 +396,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rate(container_cpu_usage_seconds_total{name=~\".+\"}[1m]) * 100",
-          "legendFormat": "{{name}}"
+          "expr": "rate(container_cpu_usage_seconds_total{id=~\"/system.slice/docker-.*|/docker/.*\"}[1m]) * 100",
+          "legendFormat": "{{id}}"
         }
       ]
     },
@@ -414,8 +414,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "time() - container_start_time_seconds{name=~\".+\"}",
-          "legendFormat": "{{name}}"
+          "expr": "time() - container_start_time_seconds{id=~\"/system.slice/docker-.*|/docker/.*\"}",
+          "legendFormat": "{{id}}"
         }
       ]
     },
