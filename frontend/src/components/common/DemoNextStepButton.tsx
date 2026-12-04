@@ -270,8 +270,14 @@ export const DemoNextStepButton: React.FC<DemoNextStepButtonProps> = ({
                 <button
                   type="button"
                   onClick={() => {
+                    const targetId = hint?.order?.id || identifier;
+                    const trackingNumber = hint?.shipment?.trackingNumber || '';
                     setIsOpen(false);
-                    window.dispatchEvent(new CustomEvent('zm:open-route-inspector'));
+                    window.dispatchEvent(
+                      new CustomEvent('zm:open-route-inspector', {
+                        detail: { identifier: targetId, trackingNumber },
+                      }),
+                    );
                   }}
                   className="hover:text-indigo-600 font-semibold cursor-pointer"
                 >

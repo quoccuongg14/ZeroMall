@@ -117,7 +117,7 @@ export const DemoRouteInspectorModal: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
-  const fetchOrders = useCallback(async (activePin: string, query = '') => {
+  const fetchOrders = useCallback(async (activePin: string, query = '', preferredIdentifier?: string) => {
     setLoadingOrders(true);
     setErrorMsg(null);
     try {
@@ -135,15 +135,25 @@ export const DemoRouteInspectorModal: React.FC = () => {
       setIsUnlocked(true);
       setDemoHelperPin(activePin);
       setOrders(data);
-      if (data.length > 0 && !selectedOrderId) {
-        setSelectedOrderId(data[0].id);
+
+      const target = (preferredIdentifier || '').trim();
+      if (target) {
+        const matched = data.find(
+          (o) =>
+            o.id === target ||
+            (o.trackingNumber && o.trackingNumber === target) ||
+            (o.invoiceNo && o.invoiceNo === target),
+        );
+        setSelectedOrderId(matched ? matched.id : target);
+      } else if (data.length > 0) {
+        setSelectedOrderId((prev) => prev || data[0].id);
       }
     } catch (e: any) {
       setErrorMsg(e.message || 'Lỗi kết nối.');
     } finally {
       setLoadingOrders(false);
     }
-  }, [selectedOrderId]);
+  }, []);
 
   const fetchTrace = useCallback(async (activePin: string, identifier: string) => {
     if (!identifier) return;
@@ -177,7 +187,20 @@ export const DemoRouteInspectorModal: React.FC = () => {
         setIsOpen(false);
       }
     };
-    const onCustomOpen = () => setIsOpen(true);
+    const onCustomOpen = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ identifier?: string; trackingNumber?: string }>).detail;
+      const targetId = (detail?.identifier || detail?.trackingNumber || '').trim();
+      if (targetId) {
+        setTrace(null);
+        setSearchTerm('');
+        setSelectedOrderId(targetId);
+        const activePin = pin || getDemoHelperPin();
+        if (activePin && !pin) {
+          setPin(activePin);
+        }
+      }
+      setIsOpen(true);
+    };
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('zm:open-route-inspector', onCustomOpen);
@@ -185,13 +208,13 @@ export const DemoRouteInspectorModal: React.FC = () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('zm:open-route-inspector', onCustomOpen);
     };
-  }, [isOpen]);
+  }, [isOpen, pin]);
 
   useEffect(() => {
-    if (isOpen && pin && !isUnlocked) {
-      fetchOrders(pin, searchTerm);
-    } else if (isOpen && isUnlocked) {
-      fetchOrders(pin, searchTerm);
+    const activePin = pin || getDemoHelperPin();
+    if (isOpen && activePin) {
+      if (!pin) setPin(activePin);
+      fetchOrders(activePin, searchTerm, selectedOrderId || undefined);
     }
   }, [isOpen]);
 
