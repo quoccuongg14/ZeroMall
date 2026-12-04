@@ -37,6 +37,7 @@ interface FinanceSummary {
     voucherSubsidy: number
     freeshipSubsidy: number
     totalSubsidy: number
+    fundTopupTotal?: number
     subsidyCount: number
     walletBalance: number
   }
@@ -139,11 +140,13 @@ export const PlatformVoucherFundPanel: React.FC<PlatformVoucherFundPanelProps> =
           <>
             <div className="grid grid-cols-3 gap-3">
               <div className="bg-slate-50 border border-slate-100 rounded-xl p-3">
-                <p className="text-[10px] font-bold text-slate-400 uppercase">Ngân sách cấp</p>
+                <p className="text-[10px] font-bold text-slate-400 uppercase">Ngân sách đã nạp</p>
                 <p className="text-sm font-black text-slate-800 mt-1">
-                  {(pf?.totalAllocated || 0).toLocaleString('vi-VN')}đ
+                  {Math.max(pf?.totalAllocated || 0, ps?.fundTopupTotal || 0).toLocaleString('vi-VN')}đ
                 </p>
-                <p className="text-[10px] text-slate-400 mt-0.5">{pf?.voucherCount || 0} mã quỹ sàn</p>
+                <p className="text-[10px] text-slate-400 mt-0.5">
+                  Ví quỹ: {(ps?.walletBalance || 0).toLocaleString('vi-VN')}đ
+                </p>
               </div>
 
               <div className="bg-amber-50/60 border border-amber-100 rounded-xl p-3">
@@ -159,10 +162,10 @@ export const PlatformVoucherFundPanel: React.FC<PlatformVoucherFundPanelProps> =
               <div className="bg-emerald-50/60 border border-emerald-100 rounded-xl p-3">
                 <p className="text-[10px] font-bold text-emerald-700 uppercase">Còn lại trong quỹ</p>
                 <p className="text-sm font-black text-emerald-700 mt-1">
-                  {(pf?.totalRemaining || 0).toLocaleString('vi-VN')}đ
+                  {((ps?.walletBalance || 0) > 0 ? ps!.walletBalance : (pf?.totalRemaining || 0)).toLocaleString('vi-VN')}đ
                 </p>
                 <p className="text-[10px] text-emerald-700/80 mt-0.5">
-                  Còn {remainingPct.toFixed(1)}% hạn mức
+                  Còn {remainingPct.toFixed(1)}% hạn mức ({pf?.voucherCount || 0} mã)
                 </p>
               </div>
             </div>

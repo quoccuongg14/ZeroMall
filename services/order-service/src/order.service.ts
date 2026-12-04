@@ -153,12 +153,14 @@ export class OrderService implements OnModuleInit {
     // Lấy tỉ lệ chiết khấu hiện tại từ payment-service và bảo lưu vào đơn hàng
     let commissionRate = 5;
     try {
-      const cfgRes = await fetch(
-        'http://payment-service:3005/payments/system-config/commission_rate',
-      );
+      const paymentUrl = process.env.PAYMENT_SERVICE_URL || 'http://payment-service:3005';
+      const cfgRes = await fetch(`${paymentUrl}/payments/commission-rate`);
       if (cfgRes.ok) {
         const cfgData = await cfgRes.json();
-        commissionRate = parseFloat(cfgData.value) || 5;
+        const parsedRate = Number(cfgData?.rate ?? cfgData?.commissionRate ?? cfgData?.value);
+        if (!isNaN(parsedRate) && parsedRate >= 0) {
+          commissionRate = parsedRate;
+        }
       }
     } catch (e) {
       console.warn('[Order] Could not fetch commission rate, using default 5%');

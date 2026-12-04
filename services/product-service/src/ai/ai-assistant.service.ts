@@ -16,6 +16,23 @@ export class AssistantChatDto {
   userGender?: string;
 }
 
+export class CskhSupportDto {
+  message: string;
+  history?: Array<{ role: 'user' | 'assistant'; content: string }>;
+  orderContext?: {
+    id: string;
+    status: string;
+    totalAmount?: number;
+    paymentMethod?: string;
+    firstItemName?: string;
+    itemsCount?: number;
+    trackingCode?: string;
+    shippingFee?: number;
+    createdAt?: string;
+  } | null;
+  buyerName?: string;
+}
+
 export interface AssistantChatResponse {
   reply: string;
   suggestedProducts: any[];
@@ -768,5 +785,41 @@ export class AiAssistantService {
       return ['Váy đầm đi chơi', 'Túi xách nữ thanh lịch', 'Kính mát thời trang'];
     }
     return ['Cái nào rẻ hơn?', '📏 Tư vấn chọn size', '🎫 Săn mã giảm giá'];
+  }
+
+  /**
+   * API riêng cho ZeroAI CSKH (Groq AI • Fast) trong khung chat Hỗ Trợ Sàn
+   */
+  async processCskhSupport(dto: CskhSupportDto) {
+    const rawMsg = (dto.message || '').trim();
+    if (!rawMsg) {
+      return {
+        reply: 'Chào bạn! Mình là ZeroAI CSKH. Bạn hãy chọn đơn hàng hoặc mô tả vấn đề cần Sàn hỗ trợ nhé!',
+        quickReplies: [
+          '📦 Chọn đơn hàng cần hỗ trợ',
+          '💸 Lỗi thanh toán SePay / Ví',
+          '🔄 Chính sách Trả hàng 7 ngày',
+          '👨‍💻 Gặp nhân viên CSKH',
+        ],
+        suggestHumanHandoff: false,
+        source: 'greeting',
+      };
+    }
+
+    if (/(gặp nhân viên|nhân viên thật|tư vấn viên|chuyển cskh|nói chuyện với người)/i.test(rawMsg)) {
+      return {
+        reply: '✅ Đã ghi nhận yêu cầu gặp Nhân viên CSKH trực tiếp! Mình đã chuyển hội thoại sang hàng chờ CSKH ZeroMall, nhân viên sẽ phản hồi bạn tại khung chat này trong giây lát ạ.',
+        quickReplies: ['📦 Chọn đơn hàng cần hỗ trợ'],
+        suggestHumanHandoff: true,
+        source: 'handoff',
+      };
+    }
+
+    return this.localAiService.generateCskhSupportReply({
+      userMessage: rawMsg,
+      history: Array.isArray(dto.history) ? dto.history : [],
+      orderContext: dto.orderContext || null,
+      buyerName: dto.buyerName,
+    });
   }
 }

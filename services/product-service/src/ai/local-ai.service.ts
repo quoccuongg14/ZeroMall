@@ -1197,4 +1197,190 @@ Ngành người bán chọn: "${currentCategory || '(chưa chọn)'}"`;
     }
     return null;
   }
+
+  /**
+   * Trợ lý ZeroAI CSKH (Groq AI • Fast) xử lý hỗ trợ đơn hàng, thanh toán SePay, vận chuyển ZMX & đổi trả chuẩn Shopee
+   */
+  async generateCskhSupportReply(params: {
+    userMessage: string;
+    history?: Array<{ role: 'user' | 'assistant'; content: string }>;
+    orderContext?: {
+      id: string;
+      status: string;
+      totalAmount?: number;
+      paymentMethod?: string;
+      firstItemName?: string;
+      itemsCount?: number;
+      trackingCode?: string;
+      shippingFee?: number;
+      createdAt?: string;
+    } | null;
+    buyerName?: string;
+  }): Promise<{
+    reply: string;
+    quickReplies: string[];
+    suggestHumanHandoff: boolean;
+    source: string;
+  }> {
+    const { userMessage, history = [], orderContext, buyerName } = params;
+
+    const statusViMap: Record<string, string> = {
+      PENDING_PAYMENT: 'Chờ thanh toán',
+      PENDING: 'Chờ Shop xác nhận',
+      PROCESSING: 'Đang chuẩn bị hàng',
+      SHIPPING: 'Đang giao hàng (ZMX Express)',
+      DELIVERED: 'Đã giao (đang bảo chứng Escrow 7 ngày)',
+      COMPLETED: 'Đã hoàn tất',
+      RETURN_REQUESTED: 'Đang yêu cầu Trả hàng / Hoàn tiền',
+      RETURN_APPROVED: 'Đã duyệt trả hàng',
+      RETURN_SHIPPED: 'Đang gửi hàng trả về',
+      REFUNDED: 'Đã hoàn tiền',
+      CANCELLED: 'Đã hủy',
+    };
+
+    const defaultQuickRepliesByStatus = (status?: string): string[] => {
+      if (status === 'PENDING_PAYMENT') {
+        return ['💸 Đã chuyển khoản SePay chưa lên đơn', '❌ Hướng dẫn hủy đơn', '👨‍💻 Gặp nhân viên CSKH'];
+      }
+      if (status === 'PENDING' || status === 'PROCESSING') {
+        return ['🚚 Khi nào shop giao hàng?', '📦 Chọn đơn hàng khác', '👨‍💻 Gặp nhân viên CSKH'];
+      }
+      if (status === 'SHIPPING') {
+        return ['📍 Kiểm tra hành trình ZMX', '⏰ Báo giao hàng trễ hẹn', '👨‍💻 Gặp nhân viên CSKH'];
+      }
+      if (status === 'DELIVERED' || status === 'COMPLETED') {
+        return ['🔄 Hướng dẫn Trả hàng & Hoàn tiền', '⚠️ Sản phẩm lỗi / giao sai mẫu', '👨‍💻 Gặp nhân viên CSKH'];
+      }
+      if (status === 'RETURN_REQUESTED' || status === 'RETURN_APPROVED' || status === 'RETURN_SHIPPED' || status === 'REFUNDED') {
+        return ['💰 Kiểm tra tiến độ hoàn tiền', '📦 Chọn đơn hàng khác', '👨‍💻 Gặp nhân viên CSKH'];
+      }
+      return [
+        '📦 Chọn đơn hàng cần hỗ trợ',
+        '💸 Lỗi thanh toán SePay / Ví',
+        '🔄 Chính sách Trả hàng 7 ngày',
+        '👨‍💻 Gặp nhân viên CSKH',
+      ];
+    };
+
+    const orderSummary = orderContext?.id
+      ? [
+          `- Mã đơn: #${orderContext.id}`,
+          `- Trạng thái hiện tại: ${statusViMap[orderContext.status] || orderContext.status} (${orderContext.status})`,
+          orderContext.firstItemName
+            ? `- Sản phẩm: ${orderContext.firstItemName}${Number(orderContext.itemsCount || 1) > 1 ? ` (+${Number(orderContext.itemsCount) - 1} sản phẩm khác)` : ''}`
+            : null,
+          orderContext.totalAmount !== undefined
+            ? `- Tổng thanh toán: ${Number(orderContext.totalAmount).toLocaleString('vi-VN')}đ`
+            : null,
+          orderContext.paymentMethod ? `- Phương thức thanh toán: ${String(orderContext.paymentMethod).toUpperCase()}` : null,
+          orderContext.trackingCode ? `- Mã vận đơn ZMX: ${orderContext.trackingCode}` : null,
+        ]
+          .filter(Boolean)
+          .join('\n')
+      : 'Khách hàng chưa chọn đơn hàng cụ thể.';
+
+    const systemPrompt = `Bạn là ZeroAI CSKH — Trợ lý Chăm sóc Khách hàng chính thức của sàn TMĐT ZeroMall (phong cách chuyên nghiệp, thân thiện như Shopee CSKH).
+Chính sách & quy trình chuẩn của ZeroMall:
+1. Thanh toán VietQR / SePay: Hệ thống tự động xác nhận qua webhook sau 5-30 giây. Nếu đã trừ tiền quá 2 phút chưa cập nhật, khuyên khách gửi mã đơn hoặc bấm Gặp nhân viên CSKH để đối soát sao kê.
+2. Vận chuyển ZMX Express: Quy trình Shipper lấy hàng -> Bưu cục Hub -> Trung tâm SOC -> Giao khách. Có thể xem hành trình chi tiết hoặc bản đồ trực tiếp trong Chi tiết đơn hàng.
+3. Bảo chứng Escrow & Trả hàng/Hoàn tiền: ZeroMall giữ tiền trong 7 ngày kể từ khi giao (DELIVERED). Khách có quyền bấm "Yêu Cầu Trả Hàng / Hoàn Tiền" kèm ảnh/lý do trong Chi tiết đơn hàng (không tự ý chuyển khoản ngoài sàn).
+4. Freeship Xtra & Voucher: Áp dụng theo điều kiện đơn tối thiểu và phạm vi Shop; nếu hủy đơn hệ thống tự động hoàn tiền ví (nếu đã trả online) và hoàn voucher.
+5. Nguyên tắc trung thực: TUYỆT ĐỐI không bịa mã đơn, không hứa chắc chắn hoàn tiền thay CSKH thật, không bịa số điện thoại giả. Nếu ca phức tạp (lỗi chuyển khoản chưa vào, tranh chấp nghiêm trọng, khóa tài khoản), gợi ý "suggestHumanHandoff": true để chuyển sang nhân viên CSKH thật.
+
+Ngữ cảnh đơn hàng hiện tại của khách${buyerName ? ` (${buyerName})` : ''}:
+${orderSummary}
+
+TRẢ VỀ ĐÚNG ĐỊNH DẠNG JSON (không bọc markdown):
+{
+  "reply": "Câu trả lời tiếng Việt ngắn gọn, rõ ràng (3-5 câu hoặc gạch đầu dòng dễ đọc), bám sát đúng trạng thái đơn hàng nếu có.",
+  "quickReplies": ["2 đến 3 nút gợi ý ngắn tiếng Việt phù hợp bước tiếp theo"],
+  "suggestHumanHandoff": false
+}`;
+
+    const chatMessages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [
+      { role: 'system', content: systemPrompt },
+      ...history
+        .slice(-6)
+        .filter((m) => (m.content || '').trim())
+        .map((m) => ({
+          role: m.role,
+          content: String(m.content).slice(0, 600),
+        })),
+      { role: 'user', content: userMessage },
+    ];
+
+    const fallbackReplies = defaultQuickRepliesByStatus(orderContext?.status);
+
+    const groqRes = await this.callGroqChat(chatMessages, {
+      temperature: 0.35,
+      maxTokens: 450,
+      timeoutMs: 12000,
+      jsonMode: true,
+    });
+
+    if (groqRes?.content) {
+      try {
+        const cleaned = groqRes.content
+          .trim()
+          .replace(/^```(?:json)?\s*/i, '')
+          .replace(/\s*```$/i, '')
+          .trim();
+        const parsed = JSON.parse(cleaned);
+        if (parsed && typeof parsed.reply === 'string' && parsed.reply.trim()) {
+          const validQuick = Array.isArray(parsed.quickReplies)
+            ? parsed.quickReplies.map((q: any) => String(q).trim()).filter(Boolean).slice(0, 4)
+            : [];
+          return {
+            reply: parsed.reply.trim(),
+            quickReplies: validQuick.length > 0 ? validQuick : fallbackReplies,
+            suggestHumanHandoff: Boolean(parsed.suggestHumanHandoff),
+            source: `groq:${groqRes.model}`,
+          };
+        }
+      } catch (e: any) {
+        this.logger.warn(`ZeroAI CSKH JSON parse fallback: ${e?.message}`);
+      }
+    }
+
+    // Fallback rule-based theo ngữ cảnh đơn hàng & từ khóa để CSKH không bao giờ im lặng
+    const lower = userMessage.toLowerCase();
+    let fallbackReply = '';
+    let suggestHumanHandoff = false;
+
+    if (orderContext?.id) {
+      const st = orderContext.status;
+      const stLabel = statusViMap[st] || st;
+      if (st === 'PENDING_PAYMENT') {
+        fallbackReply = `Đơn hàng #${orderContext.id} hiện đang ở trạng thái **${stLabel}**. Nếu bạn đã chuyển khoản VietQR/SePay thành công, hệ thống thường mất 5–30 giây để tự động xác nhận. Nếu quá 2 phút vẫn chưa đổi trạng thái, bạn bấm "Gặp nhân viên CSKH" để mình hỗ trợ đối soát ngay nhé!`;
+      } else if (st === 'PENDING' || st === 'PROCESSING') {
+        fallbackReply = `Đơn hàng #${orderContext.id} đang **${stLabel}**. Shop và bưu cục ZMX Express sẽ tiến hành đóng gói và lấy hàng theo quy trình. Bạn có thể bấm vào Chi tiết đơn để theo dõi tiến độ bàn giao vận chuyển.`;
+      } else if (st === 'SHIPPING') {
+        fallbackReply = `Đơn hàng #${orderContext.id} đang được **ZMX Express** vận chuyển${orderContext.trackingCode ? ` (Mã vận đơn: ${orderContext.trackingCode})` : ''}. Bạn có thể mở Chi tiết đơn hàng → "Xem Bản Đồ Trực Tiếp" để xem lộ trình Shipper/Hub hiện tại nhé.`;
+      } else if (st === 'DELIVERED' || st === 'COMPLETED') {
+        fallbackReply = `Đơn hàng #${orderContext.id} có trạng thái **${stLabel}**. Nếu sản phẩm bị lỗi, hư hỏng hoặc giao sai mẫu, bạn mở **Chi tiết đơn hàng → bấm "Yêu Cầu Trả Hàng / Hoàn Tiền"** (trong vòng 7 ngày) để được sàn bảo vệ quyền lợi qua quỹ Escrow nhé.`;
+      } else if (st === 'RETURN_REQUESTED' || st === 'RETURN_APPROVED' || st === 'RETURN_SHIPPED') {
+        fallbackReply = `Yêu cầu Trả hàng / Hoàn tiền cho đơn #${orderContext.id} đang được xử lý (${stLabel}). Khoản thanh toán của bạn đang được hệ thống bảo vệ; sau khi xác nhận hoàn hàng, tiền sẽ tự động hoàn về Ví ZeroPay của bạn.`;
+      } else {
+        fallbackReply = `Mình đã nhận thông tin đơn hàng #${orderContext.id} (Trạng thái: ${stLabel}). Bạn cho mình biết cụ thể vấn đề bạn đang gặp với đơn này để mình hỗ trợ nhanh nhất nhé!`;
+      }
+    } else if (/(sepay|chuyển khoản|thanh toán|ví|nạp tiền)/i.test(lower)) {
+      fallbackReply = 'Về thanh toán VietQR / SePay, hệ thống tự động xác nhận sau 5–30 giây kể từ khi ngân hàng báo biến động số dư. Bạn vui lòng bấm **"📦 Chọn đơn hàng cần hỗ trợ"** bên dưới để mình kiểm tra đúng đơn đang gặp sự cố nhé.';
+    } else if (/(trả hàng|hoàn tiền|lỗi|sai mẫu|vỡ|hỏng)/i.test(lower)) {
+      fallbackReply = 'ZeroMall hỗ trợ Trả hàng & Hoàn tiền trong 7 ngày với đơn đã giao (được bảo chứng Escrow). Bạn chọn đơn hàng cần hỗ trợ ở nút bên dưới, hoặc vào **Đơn mua → Chi tiết đơn → Yêu Cầu Trả Hàng / Hoàn Tiền** nhé.';
+    } else if (/(giao|ship|trễ|chưa nhận|zmx)/i.test(lower)) {
+      fallbackReply = 'Để kiểm tra đơn giao trễ hoặc chưa nhận được hàng qua ZMX Express, bạn bấm **"📦 Chọn đơn hàng cần hỗ trợ"** ngay bên dưới để mình kiểm tra trạng thái đơn và hỗ trợ thúc giục bưu cục nhé.';
+    } else if (/(khiếu nại|hàng giả|lừa đảo|khóa)/i.test(lower)) {
+      fallbackReply = 'Mình đã ghi nhận phản ánh của bạn. Bạn vui lòng chọn đơn hàng liên quan (nếu có) và mô tả ngắn gọn sự việc, hoặc bấm **"👨‍💻 Gặp nhân viên CSKH"** để đội ngũ Trust & Safety tiếp nhận xử lý ngay.';
+      suggestHumanHandoff = true;
+    } else {
+      fallbackReply = 'Chào bạn! Mình là **ZeroAI CSKH**. Bạn có thể bấm **"📦 Chọn đơn hàng cần hỗ trợ"** ngay bên dưới hoặc mô tả vấn đề (thanh toán SePay, giao hàng ZMX, trả hàng/hoàn tiền) để mình hỗ trợ ngay nhé!';
+    }
+
+    return {
+      reply: fallbackReply,
+      quickReplies: fallbackReplies,
+      suggestHumanHandoff,
+      source: 'rule-fallback',
+    };
+  }
 }

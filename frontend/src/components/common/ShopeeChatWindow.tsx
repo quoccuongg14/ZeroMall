@@ -11,6 +11,7 @@ import type { ChatConversation, ChatMessage } from '../../services/chat.service'
 import type { Socket } from 'socket.io-client';
 import { API_BASE_URL } from '../../config/api.config';
 import { toSlug } from '../../utils/slug';
+import { CskhOrderPicker } from './CskhOrderPicker';
 
 interface ProductContext {
   id: string;
@@ -93,6 +94,13 @@ export const ShopeeChatWindow: React.FC<ShopeeChatWindowProps> = ({
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState<'ALL' | 'UNREAD'>('ALL');
+
+  // ZeroAI CSKH (Groq AI • Fast) & Shopee-style Order Support Picker states
+  const [aiThinking, setAiThinking] = useState(false);
+  const [aiQuickReplies, setAiQuickReplies] = useState<string[]>([]);
+  const [humanHandoff, setHumanHandoff] = useState(false);
+  const [selectedSupportOrder, setSelectedSupportOrder] = useState<any | null>(null);
+  const [showOrderPicker, setShowOrderPicker] = useState(false);
 
   // Socket & Scroll Refs
   const socketRef = useRef<Socket | null>(null);
@@ -232,6 +240,9 @@ export const ShopeeChatWindow: React.FC<ShopeeChatWindowProps> = ({
       return;
     }
 
+    setAiQuickReplies([]);
+    setAiThinking(false);
+    setShowOrderPicker(false);
     setLoadingMsgs(true);
     fetchMessages(selectedConv.id)
       .then((res) => {
@@ -294,11 +305,92 @@ export const ShopeeChatWindow: React.FC<ShopeeChatWindowProps> = ({
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, partnerTyping]);
 
+  // Trigger ZeroAI CSKH (Groq AI • Fast) for Platform Support conversations
+  const triggerZeroAiCskhReply = async (userText: string, orderCtx?: any) => {
+    if (!selectedConv?.id || selectedConv.shopId !== 'PLATFORM_SUPPORT' || isSeller || humanHandoff) {
+      return;
+    }
+
+    const effectiveOrder = orderCtx || selectedSupportOrder;
+    const historyPayload = messages
+      .slice(-8)
+      .filter((m) => (m.content || '').trim())
+      .map((m) => ({
+        role: (m.senderType === 'BUYER' ? 'user' : 'assistant') as 'user' | 'assistant',
+        content: m.content,
+      }));
+
+    setAiThinking(true);
+    try {
+      const res = await fetch(`${API_BASE_URL}/products/ai/cskh-support`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: userText,
+          history: historyPayload,
+          orderContext: effectiveOrder || null,
+          buyerName: user?.name || user?.email,
+        }),
+      });
+      if (!res.ok) return;
+      const aiData = await res.json();
+      if (!aiData?.reply) return;
+
+      if (aiData.suggestHumanHandoff) {
+        setHumanHandoff(true);
+      }
+
+      const aiMsgPayload = {
+        conversationId: selectedConv.id,
+        senderId: 'ZERO_AI_CSKH',
+        senderType: 'SHOP' as const,
+        type: 'TEXT' as const,
+        content: aiData.reply,
+      };
+      const savedAiMsg = await sendChatMessage(aiMsgPayload);
+      setMessages((prev) => {
+        if (prev.some((m) => m.id === savedAiMsg.id)) return prev;
+        return [...prev, savedAiMsg];
+      });
+      setAiQuickReplies(Array.isArray(aiData.quickReplies) ? aiData.quickReplies : []);
+      loadConversationsList();
+    } catch (e) {
+      console.warn('[ZeroAI CSKH] Fallback due to error:', e);
+    } finally {
+      setAiThinking(false);
+    }
+  };
+
+  const handleRequestHumanAgent = async () => {
+    if (!selectedConv?.id) return;
+    setHumanHandoff(true);
+    setAiQuickReplies([]);
+    await handleSendMessage('👨‍💻 Tôi muốn gặp nhân viên CSKH trực tiếp', 'TEXT', undefined, { skipAi: true });
+    try {
+      const handoffReply = await sendChatMessage({
+        conversationId: selectedConv.id,
+        senderId: 'ZERO_AI_CSKH',
+        senderType: 'SHOP',
+        type: 'TEXT',
+        content:
+          '✅ Đã chuyển yêu cầu sang Nhân viên CSKH ZeroMall. Nhân viên sẽ kiểm tra và phản hồi bạn trực tiếp tại khung chat này trong giây lát!',
+      });
+      setMessages((prev) => {
+        if (prev.some((m) => m.id === handoffReply.id)) return prev;
+        return [...prev, handoffReply];
+      });
+      loadConversationsList();
+    } catch {
+      // ignore
+    }
+  };
+
   // Send Message Handler
   const handleSendMessage = async (
     customContent?: string,
     type: 'TEXT' | 'IMAGE' | 'PRODUCT_CARD' | 'ORDER_CARD' = 'TEXT',
-    metadata?: any
+    metadata?: any,
+    options?: { skipAi?: boolean; orderContext?: any }
   ) => {
     const text = (customContent !== undefined ? customContent : inputText).trim();
     if (!text || !selectedConv?.id) return;
@@ -318,6 +410,9 @@ export const ShopeeChatWindow: React.FC<ShopeeChatWindowProps> = ({
     if (customContent === undefined) {
       setInputText('');
     }
+    if (!isSeller) {
+      setAiQuickReplies([]);
+    }
 
     // Emit via WebSocket
     if (socketRef.current) {
@@ -332,6 +427,15 @@ export const ShopeeChatWindow: React.FC<ShopeeChatWindowProps> = ({
         return [...prev, savedMsg];
       });
       loadConversationsList();
+
+      if (
+        selectedConv.shopId === 'PLATFORM_SUPPORT' &&
+        !isSeller &&
+        !options?.skipAi &&
+        !humanHandoff
+      ) {
+        triggerZeroAiCskhReply(text, options?.orderContext);
+      }
     } catch (e) {
       console.error('Error sending chat message via API:', e);
     }
@@ -348,8 +452,12 @@ export const ShopeeChatWindow: React.FC<ShopeeChatWindowProps> = ({
   // Quick Send Order Card
   const handleSendOrderCard = () => {
     if (!activeOrder || !selectedConv?.id) return;
-    const content = `📦 Tôi cần hỗ trợ về đơn hàng #${activeOrder.id}`;
-    handleSendMessage(content, 'ORDER_CARD', activeOrder);
+    const orderCtx = activeOrder;
+    if (selectedConv.shopId === 'PLATFORM_SUPPORT') {
+      setSelectedSupportOrder(orderCtx);
+    }
+    const content = `📦 Tôi cần hỗ trợ về đơn hàng #${orderCtx.id}`;
+    handleSendMessage(content, 'ORDER_CARD', orderCtx, { orderContext: orderCtx });
     setActiveOrder(null);
   };
 
@@ -777,13 +885,51 @@ export const ShopeeChatWindow: React.FC<ShopeeChatWindowProps> = ({
                           CHÍNH THỨC
                         </span>
                       )}
+                      {isPlatformSupportConv && !isSeller && (
+                        <span
+                          className={`text-[9px] font-black px-2 py-0.5 rounded-full border ${
+                            humanHandoff
+                              ? 'bg-sky-50 text-sky-700 border-sky-200'
+                              : 'bg-violet-50 text-violet-700 border-violet-200'
+                          }`}
+                        >
+                          {humanHandoff ? '👨‍💻 Chế độ Nhân viên CSKH' : '🤖 ZeroAI • Groq Fast'}
+                        </span>
+                      )}
                     </h3>
                     <p className="text-[10px] text-emerald-600 font-bold flex items-center gap-1 mt-0.5">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                      <span>{isPlatformSupportConv ? 'CSKH Trực Tuyến 24/7' : 'Đang trực tuyến'}</span>
+                      <span>
+                        {isPlatformSupportConv
+                          ? humanHandoff
+                            ? 'Đã kết nối hàng chờ Nhân viên CSKH'
+                            : 'ZeroAI CSKH Trực Tuyến 24/7'
+                          : 'Đang trực tuyến'}
+                      </span>
                     </p>
                   </div>
                 </div>
+
+                {isPlatformSupportConv && !isSeller && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (humanHandoff) {
+                        setHumanHandoff(false);
+                      } else {
+                        handleRequestHumanAgent();
+                      }
+                    }}
+                    className={`px-3 py-1.5 text-[11px] font-bold rounded-lg border transition cursor-pointer flex items-center gap-1 shrink-0 ${
+                      humanHandoff
+                        ? 'border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100'
+                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    <span>{humanHandoff ? '🤖' : '👨‍💻'}</span>
+                    <span>{humanHandoff ? 'Bật lại ZeroAI' : 'Gặp nhân viên'}</span>
+                  </button>
+                )}
 
                 {!isSeller && !isPlatformSupportConv && selectedConv.shopId !== 'zeromall-official' && (
                   <button
@@ -828,7 +974,7 @@ export const ShopeeChatWindow: React.FC<ShopeeChatWindowProps> = ({
                 </div>
               )}
 
-              {activeOrder && !isSeller && !isPlatformSupportConv && (
+              {activeOrder && !isSeller && (
                 <div className="bg-amber-50/90 border-b border-amber-100 p-2.5 px-4 flex items-center justify-between gap-3 text-xs shrink-0 animate-in fade-in">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span className="text-xl">📦</span>
@@ -846,7 +992,7 @@ export const ShopeeChatWindow: React.FC<ShopeeChatWindowProps> = ({
                       onClick={handleSendOrderCard}
                       className="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white font-extrabold text-[11px] rounded-lg shadow-3xs cursor-pointer transition flex items-center gap-1"
                     >
-                      <span>📦</span> Gửi Cho Shop
+                      <span>📦</span> {isPlatformSupportConv ? 'Gửi Cho CSKH' : 'Gửi Cho Shop'}
                     </button>
                     <button
                       onClick={() => setActiveOrder(null)}
@@ -858,30 +1004,60 @@ export const ShopeeChatWindow: React.FC<ShopeeChatWindowProps> = ({
                 </div>
               )}
 
-              {/* CSKH Quick Topics if Platform Support & Empty Conversation */}
-              {isPlatformSupportConv && !isSeller && messages.length <= 2 && (
+              {/* CSKH Quick Topics + Shopee-style Order Support Picker */}
+              {isPlatformSupportConv && !isSeller && (
                 <div className="p-3 bg-rose-50/50 border-b border-rose-100 space-y-2 text-xs shrink-0">
-                  <span className="font-extrabold text-slate-700 text-[11px] flex items-center gap-1">
-                    <span>💡</span> Chọn nhanh chủ đề bạn cần Sàn can thiệp:
-                  </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {[
-                      '💸 Lỗi thanh toán SePay / Ví',
-                      '📦 Chưa nhận được hàng / Giao trễ',
-                      '🔄 Yêu cầu Trả hàng & Hoàn tiền',
-                      '⚖️ Khiếu nại Người bán / Hàng giả',
-                      '👤 Vấn đề tài khoản & bảo mật',
-                    ].map((topic, i) => (
-                      <button
-                        key={i}
-                        onClick={() => handleSendSupportIssue(topic)}
-                        className="bg-white hover:bg-rose-500 hover:text-white text-slate-700 font-bold text-[10px] px-2.5 py-1 rounded-full border border-slate-200 transition cursor-pointer shadow-3xs"
-                      >
-                        {topic}
-                      </button>
-                    ))}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-extrabold text-slate-700 text-[11px] flex items-center gap-1">
+                      <span>💡</span> Chọn nhanh chủ đề hoặc đơn hàng cần Sàn hỗ trợ:
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowOrderPicker((prev) => !prev)}
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white font-black text-[10px] px-2.5 py-1 rounded-full transition cursor-pointer shadow-3xs flex items-center gap-1 shrink-0"
+                    >
+                      <span>📦</span> {showOrderPicker ? 'Đóng chọn đơn' : 'Hỗ trợ về đơn hàng'}
+                    </button>
                   </div>
+                  {messages.length <= 2 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {[
+                        '💸 Lỗi thanh toán SePay / Ví',
+                        '📦 Chưa nhận được hàng / Giao trễ',
+                        '🔄 Yêu cầu Trả hàng & Hoàn tiền',
+                        '⚖️ Khiếu nại Người bán / Hàng giả',
+                        '👤 Vấn đề tài khoản & bảo mật',
+                      ].map((topic, i) => (
+                        <button
+                          key={i}
+                          onClick={() => handleSendSupportIssue(topic)}
+                          className="bg-white hover:bg-rose-500 hover:text-white text-slate-700 font-bold text-[10px] px-2.5 py-1 rounded-full border border-slate-200 transition cursor-pointer shadow-3xs"
+                        >
+                          {topic}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
+              )}
+
+              {/* SHOPEE-STYLE ORDER PICKER PANEL FOR CSKH */}
+              {isPlatformSupportConv && !isSeller && (
+                <CskhOrderPicker
+                  isOpen={showOrderPicker}
+                  buyerId={currentUserId}
+                  onClose={() => setShowOrderPicker(false)}
+                  onSelectOrder={(orderMeta) => {
+                    setShowOrderPicker(false);
+                    setSelectedSupportOrder(orderMeta);
+                    handleSendMessage(
+                      `📦 Tôi cần hỗ trợ về đơn hàng #${orderMeta.id}`,
+                      'ORDER_CARD',
+                      orderMeta,
+                      { orderContext: orderMeta },
+                    );
+                  }}
+                />
               )}
 
               {/* Messages Stream Container */}
@@ -964,14 +1140,23 @@ export const ShopeeChatWindow: React.FC<ShopeeChatWindowProps> = ({
                           </div>
                         ) : (
                           /* NORMAL TEXT MESSAGE */
-                          <div
-                            className={`max-w-[75%] px-4 py-2.5 rounded-2xl text-xs leading-relaxed shadow-3xs ${
-                              isMyMessage
-                                ? 'bg-emerald-600 text-white rounded-br-xs font-medium'
-                                : 'bg-white text-slate-800 border border-slate-200/80 rounded-bl-xs font-semibold'
-                            }`}
-                          >
-                            {msg.content}
+                          <div className="flex flex-col gap-1 max-w-[78%]">
+                            {!isMyMessage && msg.senderId === 'ZERO_AI_CSKH' && (
+                              <span className="text-[9px] font-black text-violet-700 bg-violet-50 border border-violet-200 px-2 py-0.5 rounded-full w-fit flex items-center gap-1">
+                                <span>🤖</span> ZeroAI CSKH • Groq Fast
+                              </span>
+                            )}
+                            <div
+                              className={`px-4 py-2.5 rounded-2xl text-xs leading-relaxed shadow-3xs whitespace-pre-line ${
+                                isMyMessage
+                                  ? 'bg-emerald-600 text-white rounded-br-xs font-medium'
+                                  : msg.senderId === 'ZERO_AI_CSKH'
+                                    ? 'bg-white text-slate-800 border border-violet-200 rounded-bl-xs font-medium'
+                                    : 'bg-white text-slate-800 border border-slate-200/80 rounded-bl-xs font-semibold'
+                              }`}
+                            >
+                              {msg.content}
+                            </div>
                           </div>
                         )}
 
@@ -981,6 +1166,38 @@ export const ShopeeChatWindow: React.FC<ShopeeChatWindowProps> = ({
                       </div>
                     );
                   })
+                )}
+
+                {/* ZeroAI CSKH Thinking Indicator */}
+                {aiThinking && (
+                  <div className="flex items-center gap-1.5 text-xs text-violet-700 bg-violet-50 border border-violet-200 rounded-full px-3.5 py-1.5 w-fit shadow-3xs animate-pulse">
+                    <span>🤖</span>
+                    <span className="font-bold">ZeroAI CSKH (Groq Fast) đang kiểm tra &amp; phản hồi...</span>
+                  </div>
+                )}
+
+                {/* ZeroAI CSKH Quick Replies */}
+                {!aiThinking && isPlatformSupportConv && !isSeller && aiQuickReplies.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {aiQuickReplies.map((qr, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => {
+                          if (qr.includes('Chọn đơn hàng')) {
+                            setShowOrderPicker(true);
+                          } else if (qr.includes('Gặp nhân viên')) {
+                            handleRequestHumanAgent();
+                          } else {
+                            handleSendMessage(qr);
+                          }
+                        }}
+                        className="px-2.5 py-1 rounded-full bg-white hover:bg-violet-600 hover:text-white text-violet-700 border border-violet-200 text-[10px] font-bold transition cursor-pointer shadow-3xs"
+                      >
+                        {qr}
+                      </button>
+                    ))}
+                  </div>
                 )}
 
                 {/* Partner Typing Indicator */}
@@ -999,6 +1216,15 @@ export const ShopeeChatWindow: React.FC<ShopeeChatWindowProps> = ({
                 <div className="flex items-center gap-3 text-slate-400 text-sm px-1">
                   <button className="hover:text-emerald-600 cursor-pointer bg-transparent border-none transition" title="Gửi hình ảnh">📷</button>
                   <button className="hover:text-emerald-600 cursor-pointer bg-transparent border-none transition" title="Biểu cảm">😊</button>
+                  {isPlatformSupportConv && !isSeller && (
+                    <button
+                      type="button"
+                      onClick={() => setShowOrderPicker((prev) => !prev)}
+                      className="text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2.5 py-0.5 rounded-full cursor-pointer transition flex items-center gap-1"
+                    >
+                      <span>📦</span> Chọn đơn hàng
+                    </button>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-2">

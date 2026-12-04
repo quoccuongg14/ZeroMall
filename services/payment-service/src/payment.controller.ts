@@ -121,7 +121,7 @@ export class PaymentController {
   @Get('commission-rate')
   async getCommissionRate() {
     const rate = await this.paymentService.getCommissionRate();
-    return { rate };
+    return { rate, commissionRate: rate, value: rate };
   }
 
   @Post('commission-rate')
@@ -167,6 +167,11 @@ export class PaymentController {
     @Query('to') to?: string,
   ) {
     return this.paymentService.getPlatformFinanceSummary(from, to);
+  }
+
+  @Post('platform/subsidy-fund/topup')
+  async topupSubsidyFund(@Body() body: { amount: number; note?: string }) {
+    return this.paymentService.topupSubsidyFund(body.amount, body.note);
   }
 
   @Post('escrow/:orderId/cancel')

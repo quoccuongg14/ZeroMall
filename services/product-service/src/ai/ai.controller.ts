@@ -2,7 +2,7 @@ import { Controller, Post, Get, Body, Query, Param } from '@nestjs/common';
 import { AiSearchService } from './ai-search.service';
 import { AiModerationService } from './ai-moderation.service';
 import { RecommendationService, TrackActionDto, MergeGuestDto } from './recommendation.service';
-import { AiAssistantService, AssistantChatDto } from './ai-assistant.service';
+import { AiAssistantService, AssistantChatDto, CskhSupportDto } from './ai-assistant.service';
 import { AiCategoryAuditorService, AuditProductDto } from './ai-category-auditor.service';
 import { AiSemanticSearchDto, AiVisualSearchDto, AiModerateDto } from './ai.types';
 
@@ -70,6 +70,11 @@ export class AiController {
   @Post('ai/assistant/chat')
   async assistantChat(@Body() dto: AssistantChatDto) {
     return this.aiAssistantService.processChat(dto);
+  }
+
+  @Post('ai/cskh-support')
+  async cskhSupport(@Body() dto: CskhSupportDto) {
+    return this.aiAssistantService.processCskhSupport(dto);
   }
 
   @Post('ai/audit-category')

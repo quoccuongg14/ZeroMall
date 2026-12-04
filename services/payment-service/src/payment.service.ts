@@ -1476,6 +1476,7 @@ export class PaymentService implements OnModuleInit {
     let voucherSubsidyTotal = 0;
     let freeshipSubsidyTotal = 0;
     let subsidyCount = 0;
+    let fundTopupTotal = 0;
     let shippingRevenueTotal = 0;
     let freeshipXtraFeeTotal = 0;
     let freeshipXtraSubsidyTotal = 0;
@@ -1491,6 +1492,8 @@ export class PaymentService implements OnModuleInit {
       } else if (tx.type === 'FREESHIP_SUBSIDY') {
         freeshipSubsidyTotal += amt;
         subsidyCount += 1;
+      } else if (tx.type === 'SUBSIDY_FUND_TOPUP') {
+        fundTopupTotal += amt;
       } else if (tx.type === 'SHIPPING_REVENUE') {
         shippingRevenueTotal += amt;
       } else if (tx.type === 'FREESHIP_XTRA_FEE') {
@@ -1510,6 +1513,7 @@ export class PaymentService implements OnModuleInit {
         voucherSubsidy: Math.round(voucherSubsidyTotal),
         freeshipSubsidy: Math.round(freeshipSubsidyTotal),
         totalSubsidy: Math.round(voucherSubsidyTotal + freeshipSubsidyTotal),
+        fundTopupTotal: Math.round(fundTopupTotal),
         subsidyCount,
         walletBalance: Math.round(Number(subsidyWallet?.balance || 0)),
       },
@@ -1521,5 +1525,42 @@ export class PaymentService implements OnModuleInit {
         walletBalance: Math.round(Number(zmxWallet?.balance || 0)),
       },
     };
+  }
+
+  async topupSubsidyFund(amount: number, note?: string) {
+    const numericAmount = Number(amount);
+    if (!numericAmount || numericAmount <= 0 || isNaN(numericAmount)) {
+      throw new BadRequestException('Số tiền nạp quỹ phải lớn hơn 0đ!');
+    }
+
+    return await this.prisma.$transaction(async (tx) => {
+      let subsidyWallet = await tx.wallet.findUnique({ where: { buyerId: 'PLATFORM_SUBSIDY' } });
+      if (!subsidyWallet) {
+        subsidyWallet = await tx.wallet.create({
+          data: { buyerId: 'PLATFORM_SUBSIDY', balance: 0, onHoldBalance: 0 },
+        });
+      }
+
+      const updated = await tx.wallet.update({
+        where: { id: subsidyWallet.id },
+        data: { balance: { increment: numericAmount } },
+      });
+
+      await tx.walletTransaction.create({
+        data: {
+          walletId: subsidyWallet.id,
+          amount: numericAmount,
+          type: 'SUBSIDY_FUND_TOPUP',
+          description: (note && note.trim()) || 'Admin nạp ngân sách Quỹ Voucher Sàn',
+          status: 'SUCCESS',
+        },
+      });
+
+      return {
+        success: true,
+        amount: numericAmount,
+        walletBalance: Math.round(updated.balance),
+      };
+    });
   }
 }

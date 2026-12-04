@@ -77,8 +77,9 @@ export const ShopRevenue: React.FC<ShopRevenueProps> = ({ user, token, shopDetai
           fetch(`${API_BASE_URL}/payments/commission-rate`).then(res => res.json()).catch(() => ({ commissionRate: 5 }))
         ])
         setOrders(ordersData || [])
-        if (commRes && typeof commRes.commissionRate === 'number') {
-          setCommissionRate(commRes.commissionRate)
+        const resolvedRate = Number(commRes?.rate ?? commRes?.commissionRate)
+        if (!isNaN(resolvedRate) && resolvedRate >= 0) {
+          setCommissionRate(resolvedRate)
         }
       } catch (err) {
         console.error('Error fetching shop revenue data:', err)
@@ -339,7 +340,7 @@ export const ShopRevenue: React.FC<ShopRevenueProps> = ({ user, token, shopDetai
           <div>
             <p className="text-xl font-black text-emerald-600 tracking-tight">{formatPrice(metrics.netEstimatedRevenue)}</p>
             <p className="text-[10px] text-emerald-700/80 font-bold mt-1">
-              Đã trừ {commissionRate}% chiết khấu (-{formatPrice(metrics.totalCommission)})
+              Đã trừ chiết khấu sàn theo từng đơn (-{formatPrice(metrics.totalCommission)})
             </p>
             <p className="text-[10px] text-slate-500 font-semibold mt-0.5">
               Đã giải ngân: {formatPrice(metrics.releasedRevenue)} · Tạm giữ: {formatPrice(metrics.heldRevenue)}
