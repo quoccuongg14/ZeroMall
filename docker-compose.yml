@@ -98,10 +98,14 @@ services:
       - '3003:3003'
     environment:
       - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/zeromall?schema=discount&options=-csearch_path=discount
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
       - TZ=Asia/Ho_Chi_Minh
     depends_on:
       postgres:
         condition: service_healthy
+      redis:
+        condition: service_started
     restart: always
 
   order-service:
@@ -248,6 +252,7 @@ services:
       KAFKA_INTER_BROKER_LISTENER_NAME: 'PLAINTEXT'
       KAFKA_CONTROLLER_LISTENER_NAMES: 'CONTROLLER'
       KAFKA_LOG_DIRS: '/tmp/kraft-combined-logs'
+      KAFKA_NUM_PARTITIONS: 3
       CLUSTER_ID: 'MkU3OEVBNTcwNTJENDM2Qk'
       TZ: Asia/Ho_Chi_Minh
     restart: always

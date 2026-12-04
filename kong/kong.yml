@@ -23,6 +23,12 @@ services:
         paths:
           - /discounts
         strip_path: false
+        plugins:
+          - name: rate-limiting
+            config:
+              minute: 60
+              policy: local
+              hide_client_headers: false
   - name: order-service
     url: http://order-service:3004
     routes:
@@ -30,6 +36,12 @@ services:
         paths:
           - /orders
         strip_path: false
+        plugins:
+          - name: rate-limiting
+            config:
+              minute: 30
+              policy: local
+              hide_client_headers: false
   - name: payment-service
     url: http://payment-service:3005
     routes:

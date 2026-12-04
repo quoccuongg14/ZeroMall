@@ -117,4 +117,62 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       this.logger.warn(`Lỗi xóa cache theo pattern "${pattern}": ${e.message}`);
     }
   }
+
+  /**
+   * Đồng bộ tồn kho hiện tại của sản phẩm lên Redis (key stock:avail:<id>)
+   */
+  async syncStock(productId: string, stock: number, ttlSeconds: number = 600): Promise<void> {
+    if (!this.isHealthy() || !this.client) return;
+    try {
+      const safeStock = Math.max(0, Math.floor(Number(stock) || 0));
+      await this.client.setex(`stock:avail:${productId}`, ttlSeconds, String(safeStock));
+    } catch (e: any) {
+      this.logger.warn(`Lỗi syncStock "${productId}": ${e.message}`);
+    }
+  }
+
+  /**
+   * Giữ chỗ tồn kho nguyên tử bằng Lua script (<1ms trên RAM)
+   * Trả về 'OK' | 'INSUFFICIENT' | 'MISS' (fail-open về DB nếu Redis miss hoặc lỗi)
+   */
+  async reserveStock(productId: string, quantity: number): Promise<'OK' | 'INSUFFICIENT' | 'MISS'> {
+    if (!this.isHealthy() || !this.client || quantity <= 0) return 'MISS';
+    try {
+      const luaScript = `
+        local cur = redis.call('GET', KEYS[1])
+        if not cur then return -1 end
+        local n = tonumber(cur)
+        local req = tonumber(ARGV[1])
+        if n < req then return 0 end
+        redis.call('DECRBY', KEYS[1], req)
+        return 1
+      `;
+      const res = await this.client.eval(luaScript, 1, `stock:avail:${productId}`, String(Math.floor(quantity)));
+      const code = Number(res);
+      if (code === 1) return 'OK';
+      if (code === 0) return 'INSUFFICIENT';
+      return 'MISS';
+    } catch (e: any) {
+      this.logger.warn(`Lỗi reserveStock "${productId}": ${e.message}`);
+      return 'MISS';
+    }
+  }
+
+  /**
+   * Hoàn trả tồn kho trên Redis bằng Lua script (chỉ cộng nếu key đang tồn tại)
+   */
+  async releaseStock(productId: string, quantity: number): Promise<void> {
+    if (!this.isHealthy() || !this.client || quantity <= 0) return;
+    try {
+      const luaScript = `
+        if redis.call('EXISTS', KEYS[1]) == 1 then
+          redis.call('INCRBY', KEYS[1], tonumber(ARGV[1]))
+        end
+        return 1
+      `;
+      await this.client.eval(luaScript, 1, `stock:avail:${productId}`, String(Math.floor(quantity)));
+    } catch (e: any) {
+      this.logger.warn(`Lỗi releaseStock "${productId}": ${e.message}`);
+    }
+  }
 }

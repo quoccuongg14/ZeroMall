@@ -1,10 +1,14 @@
 import { Injectable, BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from './prisma.service';
+import { RedisService } from './redis/redis.service';
 import { CreateVoucherDto } from './discount.dto';
 
 @Injectable()
 export class DiscountService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private redis: RedisService,
+  ) {}
 
   async createVoucher(shopId: string, dto: CreateVoucherDto) {
     const code = dto.code.toUpperCase().trim();
@@ -55,7 +59,7 @@ export class DiscountService {
       throw new ConflictException(`Mã giảm giá ${code} đã tồn tại trong cửa hàng của bạn!`);
     }
 
-    return this.prisma.voucher.create({
+    const created = await this.prisma.voucher.create({
       data: {
         shopId,
         name: dto.name.trim(),
@@ -80,6 +84,8 @@ export class DiscountService {
         endDate: end,
       },
     });
+    await this.redis.syncVoucher(created);
+    return created;
   }
 
   async getShopVouchers(shopId: string) {
@@ -117,9 +123,11 @@ export class DiscountService {
 
   async deleteVoucher(id: string) {
     try {
-      return await this.prisma.voucher.delete({
+      const deleted = await this.prisma.voucher.delete({
         where: { id },
       });
+      await this.redis.invalidateVoucher(id);
+      return deleted;
     } catch (e) {
       throw new BadRequestException('Không tìm thấy mã giảm giá để xóa.');
     }
@@ -137,106 +145,170 @@ export class DiscountService {
     const uniqueIds = Array.from(new Set(voucherIds.filter(Boolean))).sort();
     if (uniqueIds.length === 0) return { success: true };
 
-    const now = new Date();
-
-    return this.prisma.$transaction(async (tx) => {
+    // 1.5 Lá chắn Redis Lua (<1ms): kiểm tra & giữ lượt + ngân sách + chống trùng ngay trên RAM trước khi chạm DB
+    const reservedInRedis: { id: string; amount: number }[] = [];
+    const missIds = new Set<string>();
+    if (this.redis.isHealthy()) {
       for (const id of uniqueIds) {
-        // 2. Khóa dòng cấp CSDL (Pessimistic Row Lock: FOR UPDATE)
-        const lockedRows: any[] = await tx.$queryRaw`
-          SELECT id, name, code, "usageLimit", "usedCount", "budgetLimit", "budgetUsed", "startDate", "endDate", "targetUserId", "isClaimable"
-          FROM discount."Voucher"
-          WHERE id = ${id}
-          FOR UPDATE
-        `;
-
-        if (!lockedRows || lockedRows.length === 0) {
-          throw new BadRequestException(`Mã giảm giá không tồn tại (ID: ${id})`);
-        }
-
-        const voucher = lockedRows[0];
-
-        // 3. Kiểm tra thời hạn hiệu lực
-        if (new Date(voucher.startDate) > now) {
-          throw new BadRequestException(`Mã giảm giá "${voucher.code}" chưa đến thời gian áp dụng!`);
-        }
-        if (new Date(voucher.endDate) < now) {
-          throw new BadRequestException(`Mã giảm giá "${voucher.code}" đã hết hạn sử dụng!`);
-        }
-
-        // 4. Kiểm tra giới hạn số lượt sử dụng
-        if (voucher.usedCount >= voucher.usageLimit) {
-          throw new BadRequestException(
-            `Mã giảm giá "${voucher.code}" đã đạt giới hạn tối đa (${voucher.usageLimit} lượt) và không thể áp dụng thêm!`
-          );
-        }
-
-        // 4.1 Kiểm tra giới hạn ngân sách tiền (VNĐ) — vượt quỹ thì báo hết ngay
         const amountToSpend = Math.max(0, Number(voucherAmounts?.[id] || 0));
-        if (voucher.budgetLimit !== null && voucher.budgetLimit !== undefined && Number(voucher.budgetLimit) > 0) {
-          const remainingBudget = Number(voucher.budgetLimit) - Number(voucher.budgetUsed || 0);
-          if (remainingBudget <= 0 || (amountToSpend > 0 && remainingBudget < amountToSpend)) {
-            throw new BadRequestException(
-              `Mã giảm giá "${voucher.code}" đã hết ngân sách khuyến mãi và không thể áp dụng!`
-            );
+        const status = await this.redis.reserveVoucher(id, amountToSpend, userId);
+        if (status === 'ALREADY_USED') {
+          for (const prev of reservedInRedis) {
+            await this.redis.releaseVoucher(prev.id, prev.amount, userId);
           }
+          throw new BadRequestException('Bạn đã sử dụng mã giảm giá này trước đó!');
         }
-
-        // 5. Kiểm tra người dùng đích (nếu là voucher cấp riêng)
-        if (voucher.targetUserId && userId && voucher.targetUserId !== userId) {
-          throw new BadRequestException(`Mã giảm giá "${voucher.code}" không áp dụng cho tài khoản của bạn!`);
-        }
-
-        // 5.1 Kiểm tra voucher giờ vàng (isClaimable): Bắt buộc người dùng phải bấm Lưu vào Ví trước
-        if (voucher.isClaimable && userId) {
-          const claimed = await tx.userVoucherWallet.findUnique({
-            where: {
-              userId_voucherId: {
-                userId,
-                voucherId: id,
-              },
-            },
-          });
-          if (!claimed) {
-            throw new BadRequestException(
-              `Mã giảm giá "${voucher.code}" là mã Khung Giờ Vàng FCFS. Bạn cần bấm "Lưu Vào Ví" trước khi thanh toán!`
-            );
+        if (status === 'EXHAUSTED_USES') {
+          for (const prev of reservedInRedis) {
+            await this.redis.releaseVoucher(prev.id, prev.amount, userId);
           }
+          throw new BadRequestException('Mã giảm giá đã đạt giới hạn tối đa và không thể áp dụng thêm!');
         }
-
-        // 6. Kiểm tra xem người dùng đã từng sử dụng voucher này chưa (nếu có userId)
-        if (userId) {
-          const prevUsage = await tx.voucherUsage.findFirst({
-            where: { voucherId: id, userId },
-          });
-          if (prevUsage) {
-            throw new BadRequestException(`Bạn đã sử dụng mã giảm giá "${voucher.code}" trước đó!`);
+        if (status === 'EXHAUSTED_BUDGET') {
+          for (const prev of reservedInRedis) {
+            await this.redis.releaseVoucher(prev.id, prev.amount, userId);
           }
+          throw new BadRequestException('Mã giảm giá đã hết ngân sách khuyến mãi và không thể áp dụng!');
         }
-
-        // 7. Cập nhật số lượt sử dụng & ngân sách đã chi nguyên tử
-        await tx.$executeRaw`
-          UPDATE discount."Voucher"
-          SET "usedCount" = "usedCount" + 1,
-              "budgetUsed" = "budgetUsed" + ${amountToSpend},
-              "updatedAt" = NOW()
-          WHERE id = ${id}
-        `;
-
-        // 8. Ghi nhận sổ kiểm toán VoucherUsage (Ledger Audit Record)
-        if (userId) {
-          await tx.voucherUsage.create({
-            data: {
-              voucherId: id,
-              userId: userId,
-              orderId: orderId || null,
-              discountAmount: amountToSpend,
-            },
-          });
+        if (status === 'OK') {
+          reservedInRedis.push({ id, amount: amountToSpend });
+        } else {
+          missIds.add(id);
         }
       }
+    }
 
-      return { success: true };
-    });
+    const now = new Date();
+    const postStates: Array<{
+      id: string;
+      usageLimit: number;
+      usedCount: number;
+      budgetLimit: number | null;
+      budgetUsed: number;
+    }> = [];
+
+    let txResult: { success: boolean };
+    try {
+      txResult = await this.prisma.$transaction(async (tx) => {
+        for (const id of uniqueIds) {
+          // 2. Khóa dòng cấp CSDL (Pessimistic Row Lock: FOR UPDATE)
+          const lockedRows: any[] = await tx.$queryRaw`
+            SELECT id, name, code, "usageLimit", "usedCount", "budgetLimit", "budgetUsed", "startDate", "endDate", "targetUserId", "isClaimable"
+            FROM discount."Voucher"
+            WHERE id = ${id}
+            FOR UPDATE
+          `;
+
+          if (!lockedRows || lockedRows.length === 0) {
+            throw new BadRequestException(`Mã giảm giá không tồn tại (ID: ${id})`);
+          }
+
+          const voucher = lockedRows[0];
+
+          // 3. Kiểm tra thời hạn hiệu lực
+          if (new Date(voucher.startDate) > now) {
+            throw new BadRequestException(`Mã giảm giá "${voucher.code}" chưa đến thời gian áp dụng!`);
+          }
+          if (new Date(voucher.endDate) < now) {
+            throw new BadRequestException(`Mã giảm giá "${voucher.code}" đã hết hạn sử dụng!`);
+          }
+
+          // 4. Kiểm tra giới hạn số lượt sử dụng
+          if (voucher.usedCount >= voucher.usageLimit) {
+            throw new BadRequestException(
+              `Mã giảm giá "${voucher.code}" đã đạt giới hạn tối đa (${voucher.usageLimit} lượt) và không thể áp dụng thêm!`,
+            );
+          }
+
+          // 4.1 Kiểm tra giới hạn ngân sách tiền (VNĐ) — vượt quỹ thì báo hết ngay
+          const amountToSpend = Math.max(0, Number(voucherAmounts?.[id] || 0));
+          if (voucher.budgetLimit !== null && voucher.budgetLimit !== undefined && Number(voucher.budgetLimit) > 0) {
+            const remainingBudget = Number(voucher.budgetLimit) - Number(voucher.budgetUsed || 0);
+            if (remainingBudget <= 0 || (amountToSpend > 0 && remainingBudget < amountToSpend)) {
+              throw new BadRequestException(
+                `Mã giảm giá "${voucher.code}" đã hết ngân sách khuyến mãi và không thể áp dụng!`,
+              );
+            }
+          }
+
+          // 5. Kiểm tra người dùng đích (nếu là voucher cấp riêng)
+          if (voucher.targetUserId && userId && voucher.targetUserId !== userId) {
+            throw new BadRequestException(`Mã giảm giá "${voucher.code}" không áp dụng cho tài khoản của bạn!`);
+          }
+
+          // 5.1 Kiểm tra voucher giờ vàng (isClaimable): Bắt buộc người dùng phải bấm Lưu vào Ví trước
+          if (voucher.isClaimable && userId) {
+            const claimed = await tx.userVoucherWallet.findUnique({
+              where: {
+                userId_voucherId: {
+                  userId,
+                  voucherId: id,
+                },
+              },
+            });
+            if (!claimed) {
+              throw new BadRequestException(
+                `Mã giảm giá "${voucher.code}" là mã Khung Giờ Vàng FCFS. Bạn cần bấm "Lưu Vào Ví" trước khi thanh toán!`,
+              );
+            }
+          }
+
+          // 6. Kiểm tra xem người dùng đã từng sử dụng voucher này chưa (nếu có userId)
+          if (userId) {
+            const prevUsage = await tx.voucherUsage.findFirst({
+              where: { voucherId: id, userId },
+            });
+            if (prevUsage) {
+              throw new BadRequestException(`Bạn đã sử dụng mã giảm giá "${voucher.code}" trước đó!`);
+            }
+          }
+
+          // 7. Cập nhật số lượt sử dụng & ngân sách đã chi nguyên tử
+          await tx.$executeRaw`
+            UPDATE discount."Voucher"
+            SET "usedCount" = "usedCount" + 1,
+                "budgetUsed" = "budgetUsed" + ${amountToSpend},
+                "updatedAt" = NOW()
+            WHERE id = ${id}
+          `;
+
+          postStates.push({
+            id,
+            usageLimit: Number(voucher.usageLimit),
+            usedCount: Number(voucher.usedCount) + 1,
+            budgetLimit: voucher.budgetLimit !== null && voucher.budgetLimit !== undefined ? Number(voucher.budgetLimit) : null,
+            budgetUsed: Number(voucher.budgetUsed || 0) + amountToSpend,
+          });
+
+          // 8. Ghi nhận sổ kiểm toán VoucherUsage (Ledger Audit Record)
+          if (userId) {
+            await tx.voucherUsage.create({
+              data: {
+                voucherId: id,
+                userId: userId,
+                orderId: orderId || null,
+                discountAmount: amountToSpend,
+              },
+            });
+          }
+        }
+
+        return { success: true };
+      });
+    } catch (err) {
+      for (const prev of reservedInRedis) {
+        await this.redis.releaseVoucher(prev.id, prev.amount, userId);
+      }
+      throw err;
+    }
+
+    for (const state of postStates) {
+      if (missIds.has(state.id) || !this.redis.isHealthy()) {
+        await this.redis.syncVoucher(state);
+      }
+    }
+
+    return txResult;
   }
 
   async rollbackVouchers(voucherIds: string[], userId?: string, orderId?: string) {
@@ -245,6 +317,7 @@ export class DiscountService {
     const uniqueIds = Array.from(new Set(voucherIds.filter(Boolean))).sort();
     if (uniqueIds.length === 0) return { success: true };
 
+    const refundedItems: { id: string; amount: number }[] = [];
     try {
       await this.prisma.$transaction(async (tx) => {
         for (const id of uniqueIds) {
@@ -276,8 +349,17 @@ export class DiscountService {
                 "updatedAt" = NOW()
             WHERE id = ${id}
           `;
+          refundedItems.push({ id, amount: amountToRefund });
         }
       });
+
+      for (const item of refundedItems) {
+        if (userId) {
+          await this.redis.releaseVoucher(item.id, item.amount, userId);
+        } else {
+          await this.redis.invalidateVoucher(item.id);
+        }
+      }
       return { success: true };
     } catch (e) {
       console.error('[DiscountService] Error rolling back vouchers:', e);
@@ -309,6 +391,16 @@ export class DiscountService {
       throw new BadRequestException('Mã giảm giá này đã hết ngân sách khuyến mãi!');
     }
 
+    // Fast-path trên Redis Set để giảm tải DB khi nhiều user bấm Lưu Vào Ví liên tục
+    if (await this.redis.isUserClaimed(voucherId, userId)) {
+      return {
+        success: true,
+        message: 'Voucher này đã có trong ví của bạn!',
+        alreadyClaimed: true,
+        voucher,
+      };
+    }
+
     // Check if user already claimed
     const existingClaim = await this.prisma.userVoucherWallet.findUnique({
       where: {
@@ -320,6 +412,7 @@ export class DiscountService {
     });
 
     if (existingClaim) {
+      await this.redis.markUserClaimed(voucherId, userId);
       return {
         success: true,
         message: 'Voucher này đã có trong ví của bạn!',
@@ -328,22 +421,36 @@ export class DiscountService {
       };
     }
 
-    const claim = await this.prisma.userVoucherWallet.create({
-      data: {
-        userId,
-        voucherId,
-      },
-      include: {
-        voucher: true,
-      },
-    });
+    try {
+      const claim = await this.prisma.userVoucherWallet.create({
+        data: {
+          userId,
+          voucherId,
+        },
+        include: {
+          voucher: true,
+        },
+      });
+      await this.redis.markUserClaimed(voucherId, userId);
 
-    return {
-      success: true,
-      message: 'Đã lưu voucher vào ví thành công!',
-      alreadyClaimed: false,
-      voucher: claim.voucher,
-    };
+      return {
+        success: true,
+        message: 'Đã lưu voucher vào ví thành công!',
+        alreadyClaimed: false,
+        voucher: claim.voucher,
+      };
+    } catch (e: any) {
+      if (e?.code === 'P2002') {
+        await this.redis.markUserClaimed(voucherId, userId);
+        return {
+          success: true,
+          message: 'Voucher này đã có trong ví của bạn!',
+          alreadyClaimed: true,
+          voucher,
+        };
+      }
+      throw e;
+    }
   }
 
   async getMyWallet(userId: string) {

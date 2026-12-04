@@ -534,48 +534,80 @@ export class ProductService {
       .map(([productId, quantity]) => ({ productId, quantity }))
       .sort((a, b) => a.productId.localeCompare(b.productId));
 
-    // 2. Thực hiện giao dịch với Row-Level Locking (Pessimistic Lock: SELECT ... FOR UPDATE)
-    const result = await this.prisma.$transaction(async (tx) => {
+    // 1.5 Lá chắn Redis Lua (<1ms): chặn ngay từ RAM nếu hết tồn kho, không làm nghẽn PostgreSQL
+    const reservedInRedis: { productId: string; quantity: number }[] = [];
+    if (this.redis.isHealthy()) {
       for (const item of sortedItems) {
-        // Khóa dòng cấp cơ sở dữ liệu ngăn chặn hoàn toàn Race Condition / Overselling
-        const lockedRows: any[] = await tx.$queryRaw`
-          SELECT id, name, stock, status, "isViolated"
-          FROM product."Product"
-          WHERE id = ${item.productId}
-          FOR UPDATE
-        `;
-
-        if (!lockedRows || lockedRows.length === 0) {
-          throw new BadRequestException(`Sản phẩm không tồn tại (ID: ${item.productId})`);
-        }
-
-        const prod = lockedRows[0];
-        if (prod.status !== 'active' || prod.isViolated) {
+        const status = await this.redis.reserveStock(item.productId, item.quantity);
+        if (status === 'INSUFFICIENT') {
+          for (const prev of reservedInRedis) {
+            await this.redis.releaseStock(prev.productId, prev.quantity);
+          }
           throw new BadRequestException(
-            `Sản phẩm "${prod.name}" hiện đang tạm ẩn hoặc bị khóa do vi phạm quy chuẩn sàn, không thể đặt hàng.`,
+            'Sản phẩm đã hết hàng hoặc không đủ số lượng trong kho!',
           );
         }
-        if (prod.stock < item.quantity) {
-          throw new BadRequestException(
-            `Sản phẩm "${prod.name}" không đủ số lượng trong kho (Còn: ${prod.stock}, Yêu cầu: ${item.quantity})`,
-          );
+        if (status === 'OK') {
+          reservedInRedis.push(item);
         }
-
-        // Cập nhật nguyên tử ngay trong phiên giữ khóa
-        await tx.$executeRaw`
-          UPDATE product."Product"
-          SET stock = stock - ${item.quantity},
-              sales = sales + ${item.quantity}
-          WHERE id = ${item.productId}
-        `;
       }
-      return { success: true };
-    });
+    }
+
+    // 2. Thực hiện giao dịch với Row-Level Locking (Pessimistic Lock: SELECT ... FOR UPDATE)
+    const updatedStockMap = new Map<string, number>();
+    let result: { success: boolean };
+    try {
+      result = await this.prisma.$transaction(async (tx) => {
+        for (const item of sortedItems) {
+          // Khóa dòng cấp cơ sở dữ liệu ngăn chặn hoàn toàn Race Condition / Overselling
+          const lockedRows: any[] = await tx.$queryRaw`
+            SELECT id, name, stock, status, "isViolated"
+            FROM product."Product"
+            WHERE id = ${item.productId}
+            FOR UPDATE
+          `;
+
+          if (!lockedRows || lockedRows.length === 0) {
+            throw new BadRequestException(`Sản phẩm không tồn tại (ID: ${item.productId})`);
+          }
+
+          const prod = lockedRows[0];
+          if (prod.status !== 'active' || prod.isViolated) {
+            throw new BadRequestException(
+              `Sản phẩm "${prod.name}" hiện đang tạm ẩn hoặc bị khóa do vi phạm quy chuẩn sàn, không thể đặt hàng.`,
+            );
+          }
+          if (prod.stock < item.quantity) {
+            throw new BadRequestException(
+              `Sản phẩm "${prod.name}" không đủ số lượng trong kho (Còn: ${prod.stock}, Yêu cầu: ${item.quantity})`,
+            );
+          }
+
+          // Cập nhật nguyên tử ngay trong phiên giữ khóa
+          await tx.$executeRaw`
+            UPDATE product."Product"
+            SET stock = stock - ${item.quantity},
+                sales = sales + ${item.quantity}
+            WHERE id = ${item.productId}
+          `;
+          updatedStockMap.set(item.productId, Number(prod.stock) - item.quantity);
+        }
+        return { success: true };
+      });
+    } catch (err) {
+      for (const prev of reservedInRedis) {
+        await this.redis.releaseStock(prev.productId, prev.quantity);
+      }
+      throw err;
+    }
 
     for (const item of sortedItems) {
       await this.redis.del(`product:detail:${item.productId}`);
+      const nextStock = updatedStockMap.get(item.productId);
+      if (nextStock !== undefined) {
+        await this.redis.syncStock(item.productId, nextStock);
+      }
     }
-    await this.redis.delByPattern('products:*');
 
     return result;
   }
@@ -608,8 +640,8 @@ export class ProductService {
 
     for (const item of sortedItems) {
       await this.redis.del(`product:detail:${item.productId}`);
+      await this.redis.releaseStock(item.productId, item.quantity);
     }
-    await this.redis.delByPattern('products:*');
 
     return result;
   }
@@ -796,6 +828,7 @@ export class ProductService {
     }
 
     await this.redis.del(`product:detail:${id}`);
+    await this.redis.syncStock(id, updatedProduct.stock);
     await this.redis.delByPattern('products:*');
 
     return updatedProduct;
@@ -2032,6 +2065,9 @@ export class ProductService {
       where: { id },
       data: updateData,
     });
+
+    await this.redis.del(`product:detail:${id}`);
+    await this.redis.syncStock(id, updatedProduct.stock);
 
     return {
       success: true,

@@ -5,7 +5,7 @@
   "tags": ["zeromall", "production", "deploy", "vps", "kong", "postgres", "redis"],
   "timezone": "Asia/Ho_Chi_Minh",
   "schemaVersion": 39,
-  "version": 2,
+  "version": 3,
   "refresh": "15s",
   "time": {
     "from": "now-1h",
@@ -248,8 +248,8 @@
     {
       "id": 15,
       "type": "timeseries",
-      "title": "Phân bổ HTTP Status (2xx / 4xx / 5xx theo thời gian)",
-      "description": "Theo dõi ngay tại thời điểm deploy xem request thành công (2xx) có bị chuyển thành lỗi (4xx/5xx) hay không.",
+      "title": "Phân bổ HTTP Status (2xx / 4xx / 429 / 5xx theo thời gian)",
+      "description": "Theo dõi ngay tại thời điểm deploy xem request thành công (2xx) có bị chuyển thành lỗi (4xx/5xx) hay bị Kong Rate-Limit (429) hay không.",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": {
@@ -257,6 +257,7 @@
         "overrides": [
           { "matcher": { "id": "byName", "options": "2xx Thành công" }, "properties": [{ "id": "color", "value": { "fixedColor": "green", "mode": "fixed" } }] },
           { "matcher": { "id": "byName", "options": "4xx Lỗi Client" }, "properties": [{ "id": "color", "value": { "fixedColor": "yellow", "mode": "fixed" } }] },
+          { "matcher": { "id": "byName", "options": "429 Bị Rate-Limit" }, "properties": [{ "id": "color", "value": { "fixedColor": "purple", "mode": "fixed" } }] },
           { "matcher": { "id": "byName", "options": "5xx Lỗi Server" }, "properties": [{ "id": "color", "value": { "fixedColor": "red", "mode": "fixed" } }] }
         ]
       },
@@ -270,6 +271,11 @@
           "refId": "B",
           "expr": "sum(rate(kong_http_requests_total{code=~\"4..\"}[1m])) or vector(0)",
           "legendFormat": "4xx Lỗi Client"
+        },
+        {
+          "refId": "D",
+          "expr": "sum(rate(kong_http_requests_total{code=\"429\"}[1m])) or vector(0)",
+          "legendFormat": "429 Bị Rate-Limit"
         },
         {
           "refId": "C",
@@ -379,7 +385,7 @@
         {
           "refId": "A",
           "expr": "container_memory_working_set_bytes{id=~\"/system.slice/docker-.*|/docker/.*\"}",
-          "legendFormat": "{{id}}"
+          "legendFormat": "{{name}}"
         }
       ]
     },
@@ -397,7 +403,7 @@
         {
           "refId": "A",
           "expr": "rate(container_cpu_usage_seconds_total{id=~\"/system.slice/docker-.*|/docker/.*\"}[1m]) * 100",
-          "legendFormat": "{{id}}"
+          "legendFormat": "{{name}}"
         }
       ]
     },
@@ -415,7 +421,7 @@
         {
           "refId": "A",
           "expr": "time() - container_start_time_seconds{id=~\"/system.slice/docker-.*|/docker/.*\"}",
-          "legendFormat": "{{id}}"
+          "legendFormat": "{{name}}"
         }
       ]
     },
@@ -443,10 +449,61 @@
       ]
     },
     {
+      "id": 21,
+      "type": "timeseries",
+      "title": "VPS Load Average (1m / 5m) & CPU I/O Wait (%)",
+      "description": "Tải hệ thống trung bình (Load 1m/5m) và % CPU phải chờ ổ cứng (I/O Wait). Nếu I/O Wait cao (>10-20%), VPS đang bị nghẽn ổ cứng.",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 38 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": { "unit": "none" }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "node_load1",
+          "legendFormat": "Load 1m"
+        },
+        {
+          "refId": "B",
+          "expr": "node_load5",
+          "legendFormat": "Load 5m"
+        },
+        {
+          "refId": "C",
+          "expr": "avg(irate(node_cpu_seconds_total{mode=\"iowait\"}[5m])) * 100",
+          "legendFormat": "CPU I/O Wait (%)"
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "type": "timeseries",
+      "title": "VPS Disk I/O (Đọc / Ghi ổ cứng)",
+      "description": "Tốc độ đọc và ghi dữ liệu xuống ổ cứng VPS (PostgreSQL, Kafka, Docker logs).",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 38 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": { "unit": "Bps" }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(node_disk_read_bytes_total[1m]))",
+          "legendFormat": "Đọc ổ cứng (Read)"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(node_disk_written_bytes_total[1m]))",
+          "legendFormat": "Ghi ổ cứng (Write)"
+        }
+      ]
+    },
+    {
       "id": 103,
       "type": "row",
       "title": "🗄️ Cơ sở dữ liệu (PostgreSQL) & Cache (Redis)",
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 38 },
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 45 },
       "collapsed": false
     },
     {
@@ -454,7 +511,7 @@
       "type": "timeseries",
       "title": "PostgreSQL Connections (Đang dùng vs Giới hạn)",
       "description": "Số kết nối từ các microservice tới PostgreSQL. Nếu tổng chạm ngưỡng Max Connections thì API sẽ lỗi timeout.",
-      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 39 },
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 46 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": {
         "defaults": { "unit": "none" }
@@ -477,7 +534,7 @@
       "type": "timeseries",
       "title": "PostgreSQL Transactions (Commit vs Rollback / s)",
       "description": "Số giao dịch DB thành công (Commit) vs bị hủy (Rollback) mỗi giây. Nếu Rollback tăng vọt sau deploy là code mới đang lỗi SQL/Prisma.",
-      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 39 },
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 46 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": {
         "defaults": { "unit": "ops" },
@@ -504,7 +561,7 @@
       "type": "timeseries",
       "title": "Redis Memory Used (Bytes)",
       "description": "Dung lượng RAM mà Redis đang chiếm giữ.",
-      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 46 },
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 53 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": {
         "defaults": { "unit": "bytes" }
@@ -522,7 +579,7 @@
       "type": "timeseries",
       "title": "Redis Cache Hit Rate (%)",
       "description": "Tỷ lệ tìm thấy dữ liệu ngay trong Cache (lý tưởng > 80-90%). Nếu thấp nghĩa là request đang chọc thẳng xuống DB.",
-      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 46 },
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 53 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": {
         "defaults": {
@@ -536,6 +593,51 @@
           "refId": "A",
           "expr": "100 * rate(redis_keyspace_hits_total[5m]) / clamp_min(rate(redis_keyspace_hits_total[5m]) + rate(redis_keyspace_misses_total[5m]), 0.001)",
           "legendFormat": "Cache Hit Rate (%)"
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "type": "timeseries",
+      "title": "PostgreSQL Cache Hit Ratio (%)",
+      "description": "Tỷ lệ PostgreSQL đọc dữ liệu trực tiếp từ RAM thay vì ổ cứng (chuẩn production nên > 99%).",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 60 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * sum(pg_stat_database_blks_hit) / clamp_min(sum(pg_stat_database_blks_hit) + sum(pg_stat_database_blks_read), 1)",
+          "legendFormat": "DB Cache Hit (%)"
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "type": "timeseries",
+      "title": "Redis Clients & Evicted Keys",
+      "description": "Số kết nối vào Redis và số key bị đẩy ra do đầy RAM (Evicted Keys lý tưởng = 0).",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 60 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": { "unit": "none" }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "redis_connected_clients",
+          "legendFormat": "Connected Clients"
+        },
+        {
+          "refId": "B",
+          "expr": "rate(redis_evicted_keys_total[5m])",
+          "legendFormat": "Evicted Keys / s"
         }
       ]
     }
