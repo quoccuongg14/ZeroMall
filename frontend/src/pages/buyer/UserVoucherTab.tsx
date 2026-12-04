@@ -11,6 +11,7 @@ interface Voucher {
   shopId: string
   name: string
   code: string
+  category?: 'ORDER_DISCOUNT' | 'FREESHIP'
   type: 'percentage' | 'fixed'
   value: number
   minSpend: number
@@ -19,39 +20,31 @@ interface Voucher {
   usedCount: number
   startDate: string
   endDate: string
+  isClaimable?: boolean
+  isClaimed?: boolean
+  isExhausted?: boolean
 }
 
-export const UserVoucherTab: React.FC<UserVoucherTabProps> = () => {
+export const UserVoucherTab: React.FC<UserVoucherTabProps> = ({ user }) => {
   const navigate = useNavigate()
   const [activeTab, setActiveTab] = useState<'ALL' | 'SHIPPING' | 'SHOP' | 'PLATFORM'>('ALL')
   const [inputCode, setInputCode] = useState('')
   const [vouchers, setVouchers] = useState<Voucher[]>([])
-  const [savedVoucherIds, setSavedVoucherIds] = useState<string[]>([])
+  const [claimingId, setClaimingId] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [saveMessage, setSaveMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null)
 
-  // Load saved voucher IDs from localStorage
-  const loadSavedVouchers = () => {
-    try {
-      const stored = localStorage.getItem('zm_saved_vouchers')
-      if (stored) {
-        setSavedVoucherIds(JSON.parse(stored))
-      } else {
-        setSavedVoucherIds([])
-      }
-    } catch (e) {
-      console.error('Error reading saved vouchers', e)
-    }
-  }
-
-  // Load active real vouchers from Database via discount-service
+  // Load active real vouchers + trạng thái isClaimed thật từ Database via discount-service
   const fetchActiveVouchers = async () => {
     setIsLoading(true)
     try {
-      const res = await fetch(`${API_BASE_URL}/discounts/all-active`)
+      const url = user?.id
+        ? `${API_BASE_URL}/discounts/all-active?userId=${user.id}`
+        : `${API_BASE_URL}/discounts/all-active`
+      const res = await fetch(url)
       if (res.ok) {
         const data = await res.json()
-        setVouchers(data)
+        setVouchers(Array.isArray(data) ? data : [])
       }
     } catch (err) {
       console.error('Error fetching real active vouchers:', err)
@@ -61,11 +54,50 @@ export const UserVoucherTab: React.FC<UserVoucherTabProps> = () => {
   }
 
   useEffect(() => {
-    loadSavedVouchers()
     fetchActiveVouchers()
-  }, [])
+  }, [user?.id])
 
-  const handleSaveVoucher = (e: React.FormEvent) => {
+  const claimVoucherToWallet = async (voucher: Voucher) => {
+    if (!user?.id) {
+      setSaveMessage({ text: 'Vui lòng đăng nhập để lưu voucher vào ví!', type: 'error' })
+      return false
+    }
+
+    setClaimingId(voucher.id)
+    setSaveMessage(null)
+    try {
+      const res = await fetch(`${API_BASE_URL}/discounts/claim`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: user.id, voucherId: voucher.id }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setSaveMessage({
+          text: data?.message || 'Không thể lưu mã giảm giá vào ví lúc này!',
+          type: 'error',
+        })
+        return false
+      }
+
+      setVouchers((prev) =>
+        prev.map((item) => (item.id === voucher.id ? { ...item, isClaimed: true } : item)),
+      )
+      setSaveMessage({
+        text: data?.message || `Đã lưu thành công mã ${voucher.code} vào ví voucher của bạn!`,
+        type: 'success',
+      })
+      return true
+    } catch (err) {
+      console.error('Error claiming voucher:', err)
+      setSaveMessage({ text: 'Lỗi kết nối khi lưu voucher vào ví!', type: 'error' })
+      return false
+    } finally {
+      setClaimingId(null)
+    }
+  }
+
+  const handleSaveVoucher = async (e: React.FormEvent) => {
     e.preventDefault()
     setSaveMessage(null)
 
@@ -74,52 +106,42 @@ export const UserVoucherTab: React.FC<UserVoucherTabProps> = () => {
     const uppercaseCode = inputCode.trim().toUpperCase()
 
     // Find the voucher in real active database list
-    const realVoucher = vouchers.find(v => v.code === uppercaseCode)
-    
+    const realVoucher = vouchers.find((v) => String(v.code || '').toUpperCase() === uppercaseCode)
+
     if (!realVoucher) {
       setSaveMessage({ text: 'Mã voucher này không tồn tại hoặc đã hết hạn sử dụng!', type: 'error' })
       return
     }
 
-    // Check if already saved in wallet
-    if (savedVoucherIds.includes(realVoucher.id)) {
+    if (realVoucher.isClaimed) {
       setSaveMessage({ text: 'Voucher này đã có sẵn trong ví của bạn rồi!', type: 'success' })
+      setInputCode('')
       return
     }
 
-    // Save to localStorage
-    const newSavedIds = [...savedVoucherIds, realVoucher.id]
-    localStorage.setItem('zm_saved_vouchers', JSON.stringify(newSavedIds))
-    setSavedVoucherIds(newSavedIds)
-    
-    setInputCode('')
-    setSaveMessage({ text: `Đã lưu thành công mã ${realVoucher.code} vào ví voucher của bạn!`, type: 'success' })
+    const ok = await claimVoucherToWallet(realVoucher)
+    if (ok) {
+      setInputCode('')
+    }
   }
 
-  const handleToggleSave = (voucherId: string) => {
-    let newSavedIds: string[]
-    if (savedVoucherIds.includes(voucherId)) {
-      // If already saved, we navigate them to shop or home to use it
-      navigate('/')
+  const handleToggleSave = async (voucher: Voucher) => {
+    if (voucher.isClaimed) {
+      navigate('/cart')
       return
-    } else {
-      newSavedIds = [...savedVoucherIds, voucherId]
-      setSaveMessage({ text: 'Đã lưu voucher vào ví thành công!', type: 'success' })
     }
-
-    localStorage.setItem('zm_saved_vouchers', JSON.stringify(newSavedIds))
-    setSavedVoucherIds(newSavedIds)
+    await claimVoucherToWallet(voucher)
   }
 
   // Filter vouchers based on tab selected
-  const filteredVouchers = vouchers.filter(v => {
-    // In our simplified setup, shipping offers have code starting with 'FREE' or 'SHIP'
-    const isShipType = v.code.startsWith('FREE') || v.code.startsWith('SHIP')
-    
+  const filteredVouchers = vouchers.filter((v) => {
+    const isShipType = v.category === 'FREESHIP' || v.code.startsWith('FREE') || v.code.startsWith('SHIP')
+
     if (activeTab === 'ALL') return true
     if (activeTab === 'SHIPPING') return isShipType
-    if (activeTab === 'SHOP') return !isShipType // All real vouchers belong to shops
-    return false
+    if (activeTab === 'PLATFORM') return v.shopId === 'PLATFORM'
+    if (activeTab === 'SHOP') return v.shopId !== 'PLATFORM'
+    return true
   })
 
   // Format currency
@@ -179,6 +201,7 @@ export const UserVoucherTab: React.FC<UserVoucherTabProps> = () => {
       <div className="flex border-b border-slate-200 text-xs font-semibold text-slate-600 bg-white">
         {[
           { label: 'Tất cả', id: 'ALL' },
+          { label: 'Voucher Toàn Sàn', id: 'PLATFORM' },
           { label: 'Miễn Phí Vận Chuyển', id: 'SHIPPING' },
           { label: 'Voucher từ Shop', id: 'SHOP' }
         ].map(tab => (
@@ -210,8 +233,10 @@ export const UserVoucherTab: React.FC<UserVoucherTabProps> = () => {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filteredVouchers.map(v => {
-            const isShipping = v.code.startsWith('FREE') || v.code.startsWith('SHIP')
-            const isSaved = savedVoucherIds.includes(v.id)
+            const isShipping = v.category === 'FREESHIP' || v.code.startsWith('FREE') || v.code.startsWith('SHIP')
+            const isSaved = Boolean(v.isClaimed)
+            const isClaiming = claimingId === v.id
+            const isExhausted = Boolean(v.isExhausted) || v.usedCount >= v.usageLimit
             const discountValue = v.type === 'percentage' ? `${v.value}%` : formatMoney(v.value)
             
             return (
@@ -254,14 +279,17 @@ export const UserVoucherTab: React.FC<UserVoucherTabProps> = () => {
                 {/* Right Action side */}
                 <div className="w-[85px] flex flex-col items-center justify-center p-2 shrink-0">
                   <button 
-                    onClick={() => handleToggleSave(v.id)}
-                    className={`px-3 py-1.5 rounded-sm text-[10px] font-bold transition duration-150 cursor-pointer shadow-3xs ${
+                    onClick={() => handleToggleSave(v)}
+                    disabled={isClaiming || (!isSaved && isExhausted)}
+                    className={`px-3 py-1.5 rounded-sm text-[10px] font-bold transition duration-150 shadow-3xs ${
                       isSaved 
-                        ? 'bg-[#ee4d2d] text-white hover:bg-[#d03d20]' 
-                        : 'border border-[#ee4d2d] text-[#ee4d2d] bg-white hover:bg-orange-50'
+                        ? 'bg-[#ee4d2d] text-white hover:bg-[#d03d20] cursor-pointer' 
+                        : isExhausted
+                          ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
+                          : 'border border-[#ee4d2d] text-[#ee4d2d] bg-white hover:bg-orange-50 cursor-pointer disabled:opacity-60'
                     }`}
                   >
-                    {isSaved ? 'Dùng ngay' : 'Lưu'}
+                    {isClaiming ? 'Đang lưu...' : isSaved ? 'Dùng ngay' : isExhausted ? 'Đã hết' : 'Lưu'}
                   </button>
                 </div>
 

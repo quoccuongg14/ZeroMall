@@ -428,25 +428,32 @@ export const CartPage: React.FC<CartPageProps> = ({
     }
   }, [cart])
 
-  // Load active shop and platform vouchers from backend API (ONCE on mount)
-  useEffect(() => {
-    const fetchActiveVouchers = async () => {
-      try {
-        const url = user?.id
-          ? `${API_BASE_URL}/discounts/all-active?userId=${user.id}`
-          : `${API_BASE_URL}/discounts/all-active`
-        const res = await fetch(url)
-        if (res.ok) {
-          const data = await res.json()
-          setAllShopVouchers(data)
-        }
-      } catch (err) {
-        console.error('Error fetching active vouchers:', err)
+  // Load active shop and platform vouchers from backend API (truyền userId để lấy đúng trạng thái isClaimed)
+  const fetchActiveVouchers = async () => {
+    try {
+      const url = user?.id
+        ? `${API_BASE_URL}/discounts/all-active?userId=${user.id}`
+        : `${API_BASE_URL}/discounts/all-active`
+      const res = await fetch(url)
+      if (res.ok) {
+        const data = await res.json()
+        setAllShopVouchers(Array.isArray(data) ? data : [])
       }
+    } catch (err) {
+      console.error('Error fetching active vouchers:', err)
     }
-    
+  }
+
+  useEffect(() => {
     fetchActiveVouchers()
   }, [user?.id])
+
+  // Làm mới trạng thái ví voucher mỗi khi mở Modal chọn ZeroMall Voucher
+  useEffect(() => {
+    if (showVoucherModal) {
+      fetchActiveVouchers()
+    }
+  }, [showVoucherModal])
 
   // Tự động tải thông số kích thước & cân nặng chuẩn từ CSDL cho các sản phẩm trong giỏ hàng (Cached)
   useEffect(() => {
@@ -1170,6 +1177,12 @@ export const CartPage: React.FC<CartPageProps> = ({
       <PlatformVoucherModal
         isOpen={showVoucherModal}
         onClose={() => setShowVoucherModal(false)}
+        userId={user?.id}
+        onVoucherClaimed={(voucherId) => {
+          setAllShopVouchers((prev) =>
+            prev.map((v) => (v.id === voucherId ? { ...v, isClaimed: true } : v)),
+          )
+        }}
         selectedShippingVoucher={selectedShippingVoucher}
         selectedOrderVoucher={selectedOrderVoucher}
         onSelectVouchers={(shippingV, orderV) => {

@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react'
+import { API_BASE_URL } from '../../config/api.config'
 
 interface PlatformVoucherModalProps {
   isOpen: boolean
   onClose: () => void
+  userId?: string
+  onVoucherClaimed?: (voucherId: string) => void
   selectedShippingVoucher?: string
   selectedOrderVoucher?: string
   onSelectVouchers?: (shippingVoucher: string, orderVoucher: string) => void
@@ -65,6 +68,8 @@ const getVoucherBudgetState = (v: any, estimatedDiscount: number) => {
 export const PlatformVoucherModal: React.FC<PlatformVoucherModalProps> = ({
   isOpen,
   onClose,
+  userId,
+  onVoucherClaimed,
   selectedShippingVoucher,
   selectedOrderVoucher,
   onSelectVouchers,
@@ -78,6 +83,8 @@ export const PlatformVoucherModal: React.FC<PlatformVoucherModalProps> = ({
 }) => {
   const [inputCode, setInputCode] = useState('')
   const [codeError, setCodeError] = useState<string | null>(null)
+  const [claimingId, setClaimingId] = useState<string | null>(null)
+  const [locallyClaimedIds, setLocallyClaimedIds] = useState<string[]>([])
 
   const [tempShipping, setTempShipping] = useState<string>('none')
   const [tempOrder, setTempOrder] = useState<string>('none')
@@ -99,7 +106,44 @@ export const PlatformVoucherModal: React.FC<PlatformVoucherModalProps> = ({
   const shippingVouchers = platformVouchers.filter((v) => v.category === 'FREESHIP')
   const orderVouchers = platformVouchers.filter((v) => v.category !== 'FREESHIP')
 
-  const handleApplyCode = () => {
+  const claimVoucherNow = async (v: any, isShipping: boolean, autoSelect: boolean) => {
+    if (!userId) {
+      setCodeError('Vui lòng đăng nhập để lưu và sử dụng mã giảm giá này!')
+      return false
+    }
+    setClaimingId(v.id)
+    setCodeError(null)
+    try {
+      const res = await fetch(`${API_BASE_URL}/discounts/claim`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, voucherId: v.id }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setCodeError(data?.message || `Không thể lưu mã "${v.code}" vào ví!`)
+        return false
+      }
+      setLocallyClaimedIds((prev) => (prev.includes(v.id) ? prev : [...prev, v.id]))
+      onVoucherClaimed?.(v.id)
+      if (autoSelect) {
+        if (isShipping) {
+          setTempShipping(v.code)
+        } else {
+          setTempOrder(v.code)
+        }
+      }
+      return true
+    } catch (err) {
+      console.error('Error claiming voucher in modal:', err)
+      setCodeError('Lỗi kết nối khi lưu voucher vào ví!')
+      return false
+    } finally {
+      setClaimingId(null)
+    }
+  }
+
+  const handleApplyCode = async () => {
     setCodeError(null)
     const code = inputCode.trim().toUpperCase()
     if (!code) return
@@ -130,8 +174,10 @@ export const PlatformVoucherModal: React.FC<PlatformVoucherModalProps> = ({
       )
       return
     }
-    if (matched.isClaimable && !matched.isClaimed) {
-      setCodeError(`Mã "${matched.code}" là mã Giờ Vàng FCFS. Bạn cần bấm "Lưu Vào Ví" trước!`)
+    const isAlreadyClaimed = Boolean(matched.isClaimed) || locallyClaimedIds.includes(matched.id)
+    if (matched.isClaimable && !isAlreadyClaimed) {
+      const ok = await claimVoucherNow(matched, isFreeship, true)
+      if (ok) setInputCode('')
       return
     }
 
@@ -164,12 +210,14 @@ export const PlatformVoucherModal: React.FC<PlatformVoucherModalProps> = ({
     const isMinSpendMet = itemsTotal >= (v.minSpend || 0)
     const isScopeMet = !isShipping || !isXtraOnly || hasFreeshipXtraEligible
     const isClaimable = Boolean(v.isClaimable)
-    const isClaimed = Boolean(v.isClaimed)
+    const isClaimed = Boolean(v.isClaimed) || locallyClaimedIds.includes(v.id)
+    const isClaimingThis = claimingId === v.id
 
     const estDisc = computeEstimatedDiscount(v, isShipping ? baseShippingFee : itemsTotal)
     const { hasBudgetLimit, percentUsed, isBudgetShort, isExhausted, isLowBudget } =
       getVoucherBudgetState(v, estDisc)
 
+    const needsClaim = isClaimable && !isClaimed && !isExhausted
     const isEligible = isMinSpendMet && isScopeMet && !isExhausted && (!isClaimable || isClaimed)
 
     const accentBorder = isShipping
@@ -198,7 +246,9 @@ export const PlatformVoucherModal: React.FC<PlatformVoucherModalProps> = ({
             ? `${accentBorder} shadow-2xs cursor-pointer`
             : isEligible
               ? 'border-slate-200 hover:border-slate-300 bg-white cursor-pointer'
-              : 'border-slate-100 bg-slate-50/80 opacity-60 cursor-not-allowed'
+              : needsClaim && userId
+                ? 'border-amber-200 bg-white'
+                : 'border-slate-100 bg-slate-50/80 opacity-60 cursor-not-allowed'
         }`}
       >
         <div className="flex items-start gap-3 min-w-0 flex-1">
@@ -307,21 +357,35 @@ export const PlatformVoucherModal: React.FC<PlatformVoucherModalProps> = ({
                 ❌ {isBudgetShort ? 'Voucher đã hết ngân sách khuyến mãi' : 'Voucher đã hết lượt sử dụng'}
               </p>
             )}
-            {isClaimable && !isClaimed && !isExhausted && (
+            {needsClaim && !userId && (
               <p className="text-[10px] text-amber-700 font-bold pt-0.5">
-                ⚠️ Bạn chưa bấm "Lưu Vào Ví" tại banner Giờ Vàng!
+                ⚠️ Vui lòng đăng nhập để bấm "Lưu Vào Ví" và sử dụng mã này!
               </p>
             )}
           </div>
         </div>
-        {isEligible && (
-          <div
-            className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition ${
-              isSelected ? accentRadio : 'border-slate-300 bg-white'
-            }`}
+        {needsClaim && userId ? (
+          <button
+            type="button"
+            disabled={isClaimingThis}
+            onClick={(e) => {
+              e.stopPropagation()
+              claimVoucherNow(v, isShipping, isMinSpendMet && isScopeMet)
+            }}
+            className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-white text-[11px] font-extrabold shrink-0 transition cursor-pointer shadow-2xs"
           >
-            {isSelected && <span className="text-[10px] font-bold">✓</span>}
-          </div>
+            {isClaimingThis ? 'Đang lưu...' : isMinSpendMet && isScopeMet ? 'Lưu & Dùng' : 'Lưu vào ví'}
+          </button>
+        ) : (
+          isEligible && (
+            <div
+              className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition ${
+                isSelected ? accentRadio : 'border-slate-300 bg-white'
+              }`}
+            >
+              {isSelected && <span className="text-[10px] font-bold">✓</span>}
+            </div>
+          )
         )}
       </div>
     )
