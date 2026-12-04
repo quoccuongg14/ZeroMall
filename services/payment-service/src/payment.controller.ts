@@ -149,9 +149,24 @@ export class PaymentController {
   @Post('escrow/:orderId/release')
   async releaseEscrow(
     @Param('orderId') orderId: string,
-    @Body() body?: { shippingFee?: number; platformDiscountAmount?: number; freeshipFee?: number },
+    @Body()
+    body?: {
+      shippingFee?: number;
+      platformDiscountAmount?: number;
+      platformShippingDiscount?: number;
+      isFreeshipXtraVoucher?: boolean;
+      freeshipFee?: number;
+    },
   ) {
     return this.paymentService.releaseEscrow(orderId, body);
+  }
+
+  @Get('platform/finance-summary')
+  async getPlatformFinanceSummary(
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    return this.paymentService.getPlatformFinanceSummary(from, to);
   }
 
   @Post('escrow/:orderId/cancel')

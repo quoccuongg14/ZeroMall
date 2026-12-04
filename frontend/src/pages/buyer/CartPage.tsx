@@ -650,36 +650,99 @@ export const CartPage: React.FC<CartPageProps> = ({
     })
   }, [uniqueSelectedShops, shopsInfo])
 
-  // Shipping discount and vouchers (Chuẩn Shopee: Phân định Freeship Xtra 35k vs Freeship Toàn Sàn 20k)
+  // Tổng phí ship của riêng các Shop đã đăng ký Freeship Xtra
+  const freeshipXtraBaseShippingFee = useMemo(() => {
+    return uniqueSelectedShops.reduce((acc, shopId) => {
+      const settings = shopsInfo[shopId]?.shippingSettings
+      if (!settings?.hasFreeshipXtra) return acc
+      return acc + (shopShippingFees[shopId] || 0)
+    }, 0)
+  }, [uniqueSelectedShops, shopsInfo, shopShippingFees])
+
+  // Shipping voucher calculation (100% DB: phân biệt Freeship Xtra vs Freeship Toàn Sàn + kiểm tra ngân sách)
+  const selectedShippingVoucherObj = useMemo(() => {
+    if (!selectedShippingVoucher || selectedShippingVoucher === 'none') return null
+    return (
+      allShopVouchers.find(
+        v =>
+          v.shopId === 'PLATFORM' &&
+          v.category === 'FREESHIP' &&
+          (v.code === selectedShippingVoucher || v.id === selectedShippingVoucher)
+      ) || null
+    )
+  }, [allShopVouchers, selectedShippingVoucher])
+
+  const isFreeshipXtraVoucher = Boolean(
+    selectedShippingVoucherObj && selectedShippingVoucherObj.applyScope === 'FREESHIP_XTRA_ONLY'
+  )
+
   let shippingDiscount = 0
-  if (selectedShippingVoucher === 'freeship_xtra' || selectedShippingVoucher === 'freeship') {
-    shippingDiscount = Math.min(baseShippingFee, 35000)
-  } else if (selectedShippingVoucher === 'freeship_all') {
-    shippingDiscount = Math.min(baseShippingFee, 20000)
+  if (selectedShippingVoucherObj && itemsTotal >= (selectedShippingVoucherObj.minSpend || 0)) {
+    const eligibleShipBase = isFreeshipXtraVoucher ? freeshipXtraBaseShippingFee : baseShippingFee
+    if (eligibleShipBase > 0 && (!isFreeshipXtraVoucher || hasFreeshipXtraEligible)) {
+      let rawShipDisc =
+        selectedShippingVoucherObj.type === 'percentage'
+          ? Math.round(eligibleShipBase * (Number(selectedShippingVoucherObj.value || 0) / 100))
+          : Number(selectedShippingVoucherObj.value || 0)
+      if (selectedShippingVoucherObj.maxDiscount && Number(selectedShippingVoucherObj.maxDiscount) > 0) {
+        rawShipDisc = Math.min(rawShipDisc, Number(selectedShippingVoucherObj.maxDiscount))
+      }
+      rawShipDisc = Math.min(eligibleShipBase, Math.max(0, rawShipDisc))
+      const hasBudgetCap =
+        selectedShippingVoucherObj.budgetLimit !== null &&
+        selectedShippingVoucherObj.budgetLimit !== undefined &&
+        Number(selectedShippingVoucherObj.budgetLimit) > 0
+      const budgetRemaining = hasBudgetCap
+        ? Math.max(0, Number(selectedShippingVoucherObj.budgetLimit) - Number(selectedShippingVoucherObj.budgetUsed || 0))
+        : Infinity
+      const usageOk = Number(selectedShippingVoucherObj.usedCount || 0) < Number(selectedShippingVoucherObj.usageLimit || 1)
+      if (usageOk && budgetRemaining >= rawShipDisc) {
+        shippingDiscount = rawShipDisc
+      }
+    }
   }
   const finalShippingFee = Math.max(0, baseShippingFee - shippingDiscount)
 
-  // Platform voucher discount calculation (Tính trên mã giảm giá đơn hàng)
-  const effectiveOrderVoucher = selectedOrderVoucher !== 'none' 
-    ? selectedOrderVoucher 
-    : (selectedVoucher && selectedVoucher !== 'freeship' ? selectedVoucher : 'none')
+  // Platform order voucher discount calculation (100% DB + kiểm tra ngân sách)
+  const effectiveOrderVoucher =
+    selectedOrderVoucher !== 'none'
+      ? selectedOrderVoucher
+      : selectedVoucher && selectedVoucher !== 'none'
+        ? selectedVoucher
+        : 'none'
+
+  const selectedOrderVoucherObj = useMemo(() => {
+    if (!effectiveOrderVoucher || effectiveOrderVoucher === 'none') return null
+    return (
+      allShopVouchers.find(
+        v =>
+          v.shopId === 'PLATFORM' &&
+          v.category !== 'FREESHIP' &&
+          (v.code === effectiveOrderVoucher || v.id === effectiveOrderVoucher)
+      ) || null
+    )
+  }, [allShopVouchers, effectiveOrderVoucher])
 
   let voucherDiscount = 0
-  if (effectiveOrderVoucher === 'discount10') {
-    voucherDiscount = Math.round(itemsTotal * 0.1)
-  } else if (effectiveOrderVoucher === 'discount50k') {
-    voucherDiscount = Math.min(itemsTotal, 50000)
-  } else if (effectiveOrderVoucher !== 'none') {
-    const dbPlatVoucher = allShopVouchers.find(
-      v => (v.code === effectiveOrderVoucher || v.id === effectiveOrderVoucher) && v.shopId === 'PLATFORM'
-    )
-    if (dbPlatVoucher && itemsTotal >= (dbPlatVoucher.minSpend || 0)) {
-      if (dbPlatVoucher.type === 'percentage') {
-        const disc = Math.round(itemsTotal * (dbPlatVoucher.value / 100))
-        voucherDiscount = dbPlatVoucher.maxDiscount ? Math.min(disc, dbPlatVoucher.maxDiscount) : disc
-      } else {
-        voucherDiscount = Math.min(itemsTotal, dbPlatVoucher.value)
-      }
+  if (selectedOrderVoucherObj && itemsTotal >= (selectedOrderVoucherObj.minSpend || 0)) {
+    let rawOrderDisc =
+      selectedOrderVoucherObj.type === 'percentage'
+        ? Math.round(itemsTotal * (Number(selectedOrderVoucherObj.value || 0) / 100))
+        : Math.min(itemsTotal, Number(selectedOrderVoucherObj.value || 0))
+    if (selectedOrderVoucherObj.maxDiscount && Number(selectedOrderVoucherObj.maxDiscount) > 0) {
+      rawOrderDisc = Math.min(rawOrderDisc, Number(selectedOrderVoucherObj.maxDiscount))
+    }
+    rawOrderDisc = Math.min(itemsTotal, Math.max(0, rawOrderDisc))
+    const hasBudgetCap =
+      selectedOrderVoucherObj.budgetLimit !== null &&
+      selectedOrderVoucherObj.budgetLimit !== undefined &&
+      Number(selectedOrderVoucherObj.budgetLimit) > 0
+    const budgetRemaining = hasBudgetCap
+      ? Math.max(0, Number(selectedOrderVoucherObj.budgetLimit) - Number(selectedOrderVoucherObj.budgetUsed || 0))
+      : Infinity
+    const usageOk = Number(selectedOrderVoucherObj.usedCount || 0) < Number(selectedOrderVoucherObj.usageLimit || 1)
+    if (usageOk && budgetRemaining >= rawOrderDisc) {
+      voucherDiscount = rawOrderDisc
     }
   }
 
@@ -751,17 +814,33 @@ export const CartPage: React.FC<CartPageProps> = ({
         quantity: item.quantity
       }))
 
-      const appliedVoucherIds = Object.values(selectedShopVouchers).filter(Boolean)
+      const appliedVoucherIds: string[] = [...Object.values(selectedShopVouchers).filter(Boolean)]
+      const voucherAmounts: Record<string, number> = {}
+
       const shopDiscounts = uniqueSelectedShops.reduce((acc, sId) => {
         const sItems = selectedCartItems.filter(item => item.product.shopId === sId)
         const sTotal = sItems.reduce((sum, item) => sum + parsePrice(item.product.flashPrice || item.product.price || 0) * item.quantity, 0)
-        acc[sId] = getShopVoucherDiscount(sId, sTotal)
+        const disc = getShopVoucherDiscount(sId, sTotal)
+        acc[sId] = disc
+        const vId = selectedShopVouchers[sId]
+        if (vId && disc > 0) {
+          voucherAmounts[vId] = disc
+        }
         return acc
       }, {} as Record<string, number>)
 
+      if (selectedShippingVoucherObj && shippingDiscount > 0) {
+        appliedVoucherIds.push(selectedShippingVoucherObj.id)
+        voucherAmounts[selectedShippingVoucherObj.id] = shippingDiscount
+      }
+      if (selectedOrderVoucherObj && voucherDiscount > 0) {
+        appliedVoucherIds.push(selectedOrderVoucherObj.id)
+        voucherAmounts[selectedOrderVoucherObj.id] = voucherDiscount
+      }
+
       const appliedPlatformCodes = [
-        selectedShippingVoucher !== 'none' ? selectedShippingVoucher.toUpperCase() : null,
-        effectiveOrderVoucher !== 'none' ? effectiveOrderVoucher.toUpperCase() : null
+        selectedShippingVoucherObj && shippingDiscount > 0 ? selectedShippingVoucherObj.code : null,
+        selectedOrderVoucherObj && voucherDiscount > 0 ? selectedOrderVoucherObj.code : null,
       ].filter(Boolean)
 
       const clientCheckoutKey = `chk_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`
@@ -777,8 +856,11 @@ export const CartPage: React.FC<CartPageProps> = ({
         paymentMethod: paymentMethod,
         shopDiscountAmount: shopVoucherDiscountTotal || 0,
         platformDiscountAmount: voucherDiscount || 0,
+        platformShippingDiscount: shippingDiscount || 0,
+        isFreeshipXtraVoucher,
         platformVoucherCode: appliedPlatformCodes.length > 0 ? appliedPlatformCodes.join(', ') : null,
         appliedVoucherIds: appliedVoucherIds.length > 0 ? JSON.stringify(appliedVoucherIds) : null,
+        voucherAmounts,
         shopShippingFees: shopShippingFees,
         shopDiscounts: shopDiscounts,
         items: orderItems,
@@ -1096,6 +1178,7 @@ export const CartPage: React.FC<CartPageProps> = ({
           setSelectedVoucher(orderV !== 'none' ? orderV : shippingV)
         }}
         hasFreeshipXtraEligible={hasFreeshipXtraEligible}
+        baseShippingFee={baseShippingFee}
         itemsTotal={itemsTotal}
         platformVouchers={allShopVouchers.filter(v => v.shopId === 'PLATFORM')}
         formatPrice={formatPrice}

@@ -52,9 +52,19 @@ export class DiscountController {
     return this.discountService.getMyWallet(userId);
   }
 
+  @Get('platform/budget-summary')
+  async getPlatformBudgetSummary() {
+    return this.discountService.getPlatformBudgetSummary();
+  }
+
   @Post('use')
   async useVouchers(@Body() dto: UseVouchersDto) {
-    return this.discountService.useVouchers(dto.voucherIds, dto.userId, dto.orderId);
+    return this.discountService.useVouchers(
+      dto.voucherIds,
+      dto.userId,
+      dto.orderId,
+      dto.voucherAmounts,
+    );
   }
 
   @Post('rollback')

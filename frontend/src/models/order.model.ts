@@ -26,6 +26,8 @@ export interface Order {
   checkoutGroupId?: string | null
   shopDiscountAmount?: number
   platformDiscountAmount?: number
+  platformShippingDiscount?: number
+  isFreeshipXtraVoucher?: boolean
   shopVoucherCode?: string | null
   platformVoucherCode?: string | null
   appliedVoucherIds?: string | null

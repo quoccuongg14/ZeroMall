@@ -21,6 +21,9 @@ export class CreateOrderDto {
   paymentMethod: string;
   shopDiscountAmount?: number;
   platformDiscountAmount?: number;
+  platformShippingDiscount?: number;
+  isFreeshipXtraVoucher?: boolean;
+  voucherAmounts?: Record<string, number>;
   shopVoucherCode?: string;
   platformVoucherCode?: string;
   appliedVoucherIds?: string;

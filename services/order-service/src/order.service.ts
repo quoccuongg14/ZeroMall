@@ -84,7 +84,11 @@ export class OrderService implements OnModuleInit {
         data: { status: 'CANCELLED' },
       });
       if (order.appliedVoucherIds) {
-        this.rollbackVouchers(order.appliedVoucherIds);
+        this.rollbackVouchers(
+          order.appliedVoucherIds,
+          order.checkoutGroupId || order.id,
+          order.buyerId,
+        );
       }
       if (order.items && order.items.length > 0) {
         await this.rollbackProductStock(order.items);
@@ -183,7 +187,12 @@ export class OrderService implements OnModuleInit {
     // Ghi nhận và kiểm tra hiệu lực sử dụng Voucher (chống mua vượt hạn mức)
     if (dto.appliedVoucherIds) {
       try {
-        await this.consumeVouchers(dto.appliedVoucherIds, dto.buyerId, checkoutGroupId);
+        await this.consumeVouchers(
+          dto.appliedVoucherIds,
+          dto.buyerId,
+          checkoutGroupId,
+          dto.voucherAmounts,
+        );
       } catch (voucherErr) {
         await this.rollbackProductStock(dto.items);
         throw voucherErr;
@@ -228,6 +237,9 @@ export class OrderService implements OnModuleInit {
         const allocatedPlatformDiscount = Math.round(
           (dto.platformDiscountAmount || 0) * itemRatio,
         );
+        const allocatedShippingDiscount = Math.round(
+          (dto.platformShippingDiscount || 0) * shipRatio,
+        );
         const allocatedShopDiscount =
           dto.shopDiscounts && dto.shopDiscounts[shopId] !== undefined
             ? dto.shopDiscounts[shopId]
@@ -264,6 +276,8 @@ export class OrderService implements OnModuleInit {
               status: dto.paymentMethod === 'cod' ? 'PENDING' : 'PENDING_PAYMENT',
               shopDiscountAmount: allocatedShopDiscount,
               platformDiscountAmount: allocatedPlatformDiscount,
+              platformShippingDiscount: allocatedShippingDiscount,
+              isFreeshipXtraVoucher: Boolean(dto.isFreeshipXtraVoucher),
               shopVoucherCode: dto.shopVoucherCode || null,
               platformVoucherCode: dto.platformVoucherCode || null,
               appliedVoucherIds: dto.appliedVoucherIds || null,
@@ -514,7 +528,11 @@ export class OrderService implements OnModuleInit {
     // When order is CANCELLED, restore product stock & rollback vouchers
     if (dto.status === 'CANCELLED' && exists.status !== 'CANCELLED') {
       if (exists.appliedVoucherIds) {
-        this.rollbackVouchers(exists.appliedVoucherIds);
+        this.rollbackVouchers(
+          exists.appliedVoucherIds,
+          exists.checkoutGroupId || exists.id,
+          exists.buyerId,
+        );
       }
       if (exists.items && exists.items.length > 0) {
         await this.rollbackProductStock(exists.items);
@@ -678,12 +696,14 @@ export class OrderService implements OnModuleInit {
               body: JSON.stringify({
                 shippingFee: exists.shippingFee || 0,
                 platformDiscountAmount: exists.platformDiscountAmount || 0,
+                platformShippingDiscount: exists.platformShippingDiscount || 0,
+                isFreeshipXtraVoucher: Boolean(exists.isFreeshipXtraVoucher),
                 freeshipFee,
               }),
             },
           );
           console.log(
-            `[Order] Escrow released immediately for COMPLETED order ${exists.id} (ship=${exists.shippingFee}, platformDiscount=${exists.platformDiscountAmount}, freeshipFee=${freeshipFee})`,
+            `[Order] Escrow released immediately for COMPLETED order ${exists.id} (ship=${exists.shippingFee}, platformDiscount=${exists.platformDiscountAmount}, shipDiscount=${exists.platformShippingDiscount}, isFSX=${exists.isFreeshipXtraVoucher}, freeshipFee=${freeshipFee})`,
           );
         }
       } catch (err) {
@@ -698,6 +718,7 @@ export class OrderService implements OnModuleInit {
     appliedVoucherIdsJson: string,
     userId?: string,
     orderId?: string,
+    voucherAmounts?: Record<string, number>,
   ) {
     if (!appliedVoucherIdsJson) return;
     let voucherIds: string[] = [];
@@ -719,7 +740,7 @@ export class OrderService implements OnModuleInit {
     const res = await fetch(`${discountServiceUrl}/discounts/use`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ voucherIds, userId, orderId }),
+      body: JSON.stringify({ voucherIds, userId, orderId, voucherAmounts }),
     });
 
     if (!res.ok) {

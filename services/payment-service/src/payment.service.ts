@@ -953,13 +953,27 @@ export class PaymentService implements OnModuleInit {
 
   async releaseEscrow(
     orderId: string,
-    meta?: { shippingFee?: number; platformDiscountAmount?: number; freeshipFee?: number },
+    meta?: {
+      shippingFee?: number;
+      platformDiscountAmount?: number;
+      platformShippingDiscount?: number;
+      isFreeshipXtraVoucher?: boolean;
+      freeshipFee?: number;
+    },
   ) {
     let escrow = await this.prisma.escrowTransaction.findFirst({ where: { orderId } });
     let resolvedShippingFee = meta?.shippingFee;
     let resolvedPlatformDiscount = meta?.platformDiscountAmount;
+    let resolvedShippingDiscount = meta?.platformShippingDiscount;
+    let resolvedIsFreeshipXtraVoucher = meta?.isFreeshipXtraVoucher;
 
-    if (!escrow || resolvedShippingFee === undefined || resolvedPlatformDiscount === undefined) {
+    if (
+      !escrow ||
+      resolvedShippingFee === undefined ||
+      resolvedPlatformDiscount === undefined ||
+      resolvedShippingDiscount === undefined ||
+      resolvedIsFreeshipXtraVoucher === undefined
+    ) {
       try {
         const orderRes = await fetch(`${this.getOrderServiceUrl()}/orders/${orderId}`);
         if (orderRes.ok) {
@@ -969,6 +983,12 @@ export class PaymentService implements OnModuleInit {
           }
           if (resolvedPlatformDiscount === undefined) {
             resolvedPlatformDiscount = Number(orderData.platformDiscountAmount || 0);
+          }
+          if (resolvedShippingDiscount === undefined) {
+            resolvedShippingDiscount = Number(orderData.platformShippingDiscount || 0);
+          }
+          if (resolvedIsFreeshipXtraVoucher === undefined) {
+            resolvedIsFreeshipXtraVoucher = Boolean(orderData.isFreeshipXtraVoucher);
           }
           if (!escrow) {
             console.log(`[Escrow] Escrow record not found for order ${orderId}, auto-creating from order-service...`);
@@ -1001,6 +1021,14 @@ export class PaymentService implements OnModuleInit {
     const netRevenue = grossAfterCommission - freeshipFee;
     const shippingFee = Math.max(0, Number(resolvedShippingFee || 0));
     const platformSubsidy = Math.max(0, Number(resolvedPlatformDiscount || 0));
+    const shippingSubsidy = Math.max(0, Number(resolvedShippingDiscount || 0));
+    const isFreeshipXtraVoucher = Boolean(resolvedIsFreeshipXtraVoucher);
+
+    // Nếu là Freeship Xtra: ZMX Express chịu phần giảm ship (đã bù bằng phí Freeship Xtra từ shop).
+    // Nếu là Freeship Toàn Sàn thường: Sàn (PLATFORM_SUBSIDY) chịu, ZMX vẫn nhận đủ cước gốc.
+    const zmxShippingRevenue = isFreeshipXtraVoucher ? shippingFee : shippingFee + shippingSubsidy;
+    const platformFreeshipSubsidy = isFreeshipXtraVoucher ? 0 : shippingSubsidy;
+    const zmxFreeshipXtraSubsidy = isFreeshipXtraVoucher ? shippingSubsidy : 0;
 
     return await this.prisma.$transaction(async (tx) => {
       // 1. Cập nhật trạng thái escrow
@@ -1035,14 +1063,14 @@ export class PaymentService implements OnModuleInit {
         },
       });
 
-      // 3. Cộng chiết khấu & phí dịch vụ Freeship Xtra vào ví sàn (PLATFORM)
+      // 3. Cộng chiết khấu sàn vào ví sàn (PLATFORM) — tách riêng với phí Freeship Xtra của ZMX Express
       let platformWallet = await tx.wallet.findUnique({ where: { buyerId: 'PLATFORM' } });
       if (!platformWallet) {
         platformWallet = await tx.wallet.create({ data: { buyerId: 'PLATFORM', balance: 0, onHoldBalance: 0 } });
       }
       await tx.wallet.update({
         where: { id: platformWallet.id },
-        data: { balance: { increment: commission + freeshipFee } }
+        data: { balance: { increment: commission } }
       });
       await tx.walletTransaction.create({
         data: {
@@ -1053,43 +1081,60 @@ export class PaymentService implements OnModuleInit {
           status: 'SUCCESS'
         }
       });
-      if (freeshipFee > 0) {
-        await tx.walletTransaction.create({
-          data: {
-            walletId: platformWallet.id,
-            amount: freeshipFee,
-            type: 'FREESHIP_XTRA_FEE',
-            description: `Phí dịch vụ Freeship Xtra đơn hàng #${orderId} từ Shop ${escrow.shopId}`,
-            status: 'SUCCESS',
-          },
-        });
-      }
 
-      // 4. Hạch toán phí vận chuyển thực tế sang Ví Giao hàng (ZMX_LOGISTICS)
-      if (shippingFee > 0) {
+      // 4. Hạch toán doanh thu vận chuyển & Phí dịch vụ Freeship Xtra vào ví ZMX Express (ZMX_LOGISTICS)
+      if (zmxShippingRevenue > 0 || freeshipFee > 0 || zmxFreeshipXtraSubsidy > 0) {
         let logisticsWallet = await tx.wallet.findUnique({ where: { buyerId: 'ZMX_LOGISTICS' } });
         if (!logisticsWallet) {
           logisticsWallet = await tx.wallet.create({
             data: { buyerId: 'ZMX_LOGISTICS', balance: 0, onHoldBalance: 0 },
           });
         }
-        await tx.wallet.update({
-          where: { id: logisticsWallet.id },
-          data: { balance: { increment: shippingFee } },
-        });
-        await tx.walletTransaction.create({
-          data: {
-            walletId: logisticsWallet.id,
-            amount: shippingFee,
-            type: 'SHIPPING_REVENUE',
-            description: `Doanh thu cước vận chuyển ZMX đơn hàng #${orderId}`,
-            status: 'SUCCESS',
-          },
-        });
+        const totalZmxCredit = zmxShippingRevenue + freeshipFee;
+        if (totalZmxCredit > 0) {
+          await tx.wallet.update({
+            where: { id: logisticsWallet.id },
+            data: { balance: { increment: totalZmxCredit } },
+          });
+        }
+        if (zmxShippingRevenue > 0) {
+          await tx.walletTransaction.create({
+            data: {
+              walletId: logisticsWallet.id,
+              amount: zmxShippingRevenue,
+              type: 'SHIPPING_REVENUE',
+              description: `Doanh thu cước vận chuyển ZMX đơn hàng #${orderId}`,
+              status: 'SUCCESS',
+            },
+          });
+        }
+        if (freeshipFee > 0) {
+          await tx.walletTransaction.create({
+            data: {
+              walletId: logisticsWallet.id,
+              amount: freeshipFee,
+              type: 'FREESHIP_XTRA_FEE',
+              description: `Phí dịch vụ Freeship Xtra đơn hàng #${orderId} từ Shop ${escrow.shopId}`,
+              status: 'SUCCESS',
+            },
+          });
+        }
+        if (zmxFreeshipXtraSubsidy > 0) {
+          await tx.walletTransaction.create({
+            data: {
+              walletId: logisticsWallet.id,
+              amount: zmxFreeshipXtraSubsidy,
+              type: 'FREESHIP_XTRA_SUBSIDY',
+              description: `ZMX Express tài trợ mã Freeship Xtra đơn hàng #${orderId}`,
+              status: 'INFO',
+            },
+          });
+        }
       }
 
-      // 5. Ghi nhận chi phí trợ giá Voucher Toàn Sàn (PLATFORM_SUBSIDY) để cân đối sổ cái
-      if (platformSubsidy > 0) {
+      // 5. Ghi nhận chi phí Quỹ Voucher Toàn Sàn (PLATFORM_SUBSIDY)
+      const totalPlatformFundSpent = platformSubsidy + platformFreeshipSubsidy;
+      if (totalPlatformFundSpent > 0) {
         let subsidyWallet = await tx.wallet.findUnique({ where: { buyerId: 'PLATFORM_SUBSIDY' } });
         if (!subsidyWallet) {
           subsidyWallet = await tx.wallet.create({
@@ -1098,23 +1143,43 @@ export class PaymentService implements OnModuleInit {
         }
         await tx.wallet.update({
           where: { id: subsidyWallet.id },
-          data: { balance: { decrement: platformSubsidy } },
+          data: { balance: { decrement: totalPlatformFundSpent } },
         });
-        await tx.walletTransaction.create({
-          data: {
-            walletId: subsidyWallet.id,
-            amount: platformSubsidy,
-            type: 'VOUCHER_SUBSIDY',
-            description: `Sàn trợ giá Voucher/Freeship đơn hàng #${orderId}`,
-            status: 'SUCCESS',
-          },
-        });
+        if (platformSubsidy > 0) {
+          await tx.walletTransaction.create({
+            data: {
+              walletId: subsidyWallet.id,
+              amount: platformSubsidy,
+              type: 'VOUCHER_SUBSIDY',
+              description: `Quỹ Voucher Sàn trợ giá đơn hàng #${orderId}`,
+              status: 'SUCCESS',
+            },
+          });
+        }
+        if (platformFreeshipSubsidy > 0) {
+          await tx.walletTransaction.create({
+            data: {
+              walletId: subsidyWallet.id,
+              amount: platformFreeshipSubsidy,
+              type: 'FREESHIP_SUBSIDY',
+              description: `Quỹ Voucher Sàn trợ giá vận chuyển đơn hàng #${orderId}`,
+              status: 'SUCCESS',
+            },
+          });
+        }
       }
 
       console.log(
-        `[Escrow] Released order ${orderId}: shopNet=${netRevenue}đ, commission=${commission}đ, shippingZMX=${shippingFee}đ, subsidy=${platformSubsidy}đ`,
+        `[Escrow] Released order ${orderId}: shopNet=${netRevenue}đ, commission=${commission}đ, zmxShip=${zmxShippingRevenue}đ, fsxFee=${freeshipFee}đ, fsxSubsidy=${zmxFreeshipXtraSubsidy}đ, platformSubsidy=${totalPlatformFundSpent}đ`,
       );
-      return { success: true, netRevenue, commission, shippingFee, platformSubsidy };
+      return {
+        success: true,
+        netRevenue,
+        commission,
+        shippingFee: zmxShippingRevenue,
+        freeshipFee,
+        platformSubsidy: totalPlatformFundSpent,
+      };
     });
   }
 
@@ -1369,5 +1434,92 @@ export class PaymentService implements OnModuleInit {
         buyerBalance: updatedBuyerWallet.balance,
       };
     });
+  }
+
+  async getPlatformFinanceSummary(from?: string, to?: string) {
+    const wallets = await this.prisma.wallet.findMany({
+      where: {
+        buyerId: { in: ['PLATFORM', 'PLATFORM_SUBSIDY', 'ZMX_LOGISTICS'] },
+      },
+    });
+
+    const walletByKey = new Map(wallets.map((w) => [w.buyerId, w]));
+    const walletIds = wallets.map((w) => w.id);
+
+    const dateFilter: any = {};
+    if (from) {
+      const fromDate = new Date(from);
+      if (!isNaN(fromDate.getTime())) dateFilter.gte = fromDate;
+    }
+    if (to) {
+      const toDate = new Date(to);
+      if (!isNaN(toDate.getTime())) dateFilter.lte = toDate;
+    }
+
+    const transactions =
+      walletIds.length > 0
+        ? await this.prisma.walletTransaction.findMany({
+            where: {
+              walletId: { in: walletIds },
+              ...(Object.keys(dateFilter).length > 0 ? { createdAt: dateFilter } : {}),
+            },
+            orderBy: { createdAt: 'desc' },
+          })
+        : [];
+
+    const platformWallet = walletByKey.get('PLATFORM');
+    const subsidyWallet = walletByKey.get('PLATFORM_SUBSIDY');
+    const zmxWallet = walletByKey.get('ZMX_LOGISTICS');
+
+    let commissionTotal = 0;
+    let commissionCount = 0;
+    let voucherSubsidyTotal = 0;
+    let freeshipSubsidyTotal = 0;
+    let subsidyCount = 0;
+    let shippingRevenueTotal = 0;
+    let freeshipXtraFeeTotal = 0;
+    let freeshipXtraSubsidyTotal = 0;
+
+    for (const tx of transactions) {
+      const amt = Number(tx.amount || 0);
+      if (tx.type === 'COMMISSION') {
+        commissionTotal += amt;
+        commissionCount += 1;
+      } else if (tx.type === 'VOUCHER_SUBSIDY') {
+        voucherSubsidyTotal += amt;
+        subsidyCount += 1;
+      } else if (tx.type === 'FREESHIP_SUBSIDY') {
+        freeshipSubsidyTotal += amt;
+        subsidyCount += 1;
+      } else if (tx.type === 'SHIPPING_REVENUE') {
+        shippingRevenueTotal += amt;
+      } else if (tx.type === 'FREESHIP_XTRA_FEE') {
+        freeshipXtraFeeTotal += amt;
+      } else if (tx.type === 'FREESHIP_XTRA_SUBSIDY') {
+        freeshipXtraSubsidyTotal += amt;
+      }
+    }
+
+    return {
+      platformRevenue: {
+        commission: Math.round(commissionTotal),
+        commissionCount,
+        walletBalance: Math.round(Number(platformWallet?.balance || 0)),
+      },
+      platformSubsidy: {
+        voucherSubsidy: Math.round(voucherSubsidyTotal),
+        freeshipSubsidy: Math.round(freeshipSubsidyTotal),
+        totalSubsidy: Math.round(voucherSubsidyTotal + freeshipSubsidyTotal),
+        subsidyCount,
+        walletBalance: Math.round(Number(subsidyWallet?.balance || 0)),
+      },
+      zmxLogistics: {
+        shippingRevenue: Math.round(shippingRevenueTotal),
+        freeshipXtraFee: Math.round(freeshipXtraFeeTotal),
+        freeshipXtraSubsidy: Math.round(freeshipXtraSubsidyTotal),
+        totalRevenue: Math.round(shippingRevenueTotal + freeshipXtraFeeTotal),
+        walletBalance: Math.round(Number(zmxWallet?.balance || 0)),
+      },
+    };
   }
 }

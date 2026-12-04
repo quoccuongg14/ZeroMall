@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react'
 import { SystemRevenueComparisonChart } from './analytics/SystemRevenueComparisonChart'
 import { FinancialDetailModal } from './analytics/FinancialDetailModal'
+import { PlatformVoucherFundPanel } from './analytics/PlatformVoucherFundPanel'
 
 interface SystemReportsTabProps {
   allOrders: any[]
@@ -430,6 +431,13 @@ export const SystemReportsTab: React.FC<SystemReportsTabProps> = ({
           <span className="text-[9px] text-sky-600 font-bold block mt-1 group-hover:underline">🔍 Xem phân bổ đơn →</span>
         </div>
       </div>
+
+      {/* 1.5 QUỸ NGÂN SÁCH VOUCHER SÀN & DOANH THU ZMX EXPRESS (TÁCH BIỆT, KHÔNG GHI LỖ) */}
+      <PlatformVoucherFundPanel
+        totalGMV={totalGMV}
+        filteredOrders={filteredOrders}
+        filterLabel={getFilterLabel()}
+      />
 
       {/* 2. BIỂU ĐỒ TRỰC QUAN HÓA SO SÁNH DOANH THU & THU NHẬP SÀN THEO THÁNG / NĂM */}
       <SystemRevenueComparisonChart allOrders={allOrders} commissionRate={commissionRate} />

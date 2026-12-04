@@ -13,11 +13,15 @@ model Voucher {
   name         String
   code         String
   type         String   // "percentage" | "fixed"
+  category     String   @default("DISCOUNT") // "DISCOUNT" | "FREESHIP"
+  applyScope   String   @default("ALL_SHOPS") // "ALL_SHOPS" | "FREESHIP_XTRA_ONLY"
   value        Float
   minSpend     Float
   maxDiscount  Float?
   usageLimit   Int
   usedCount    Int      @default(0)
+  budgetLimit  Float?   // Ngân sách tối đa (VNĐ), null = không giới hạn theo tiền
+  budgetUsed   Float    @default(0) // Tổng số tiền đã chi thực tế (VNĐ)
   targetUserId String?  // ID của user được cấp riêng (Goodwill Compensation Voucher CSKH)
   isClaimable  Boolean  @default(false) // Voucher khung giờ vàng cần bấm Lưu vào ví (Claimable)
   startDate    DateTime
@@ -34,9 +38,10 @@ model VoucherUsage {
   id        String   @id @default(uuid())
   voucherId String
   voucher   Voucher  @relation(fields: [voucherId], references: [id], onDelete: Cascade)
-  userId    String
-  orderId   String?
-  usedAt    DateTime @default(now())
+  userId         String
+  orderId        String?
+  discountAmount Float    @default(0)
+  usedAt         DateTime @default(now())
 
   @@index([voucherId, userId])
   @@index([userId])

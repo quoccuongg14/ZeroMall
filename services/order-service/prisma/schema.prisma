@@ -21,8 +21,10 @@ model Order {
   status                String      @default("PENDING_PAYMENT") // "PENDING_PAYMENT" | "PROCESSING" | "SHIPPING" | "COMPLETED" | "CANCELLED"
   shopId                String?     // Shop sở hữu đơn hàng (1 Order = 1 Shop)
   checkoutGroupId       String?     // Nhóm các đơn cùng 1 lần checkout
-  shopDiscountAmount    Float       @default(0)
-  platformDiscountAmount Float      @default(0)
+  shopDiscountAmount       Float       @default(0)
+  platformDiscountAmount   Float       @default(0)
+  platformShippingDiscount Float       @default(0)
+  isFreeshipXtraVoucher    Boolean     @default(false)
   shopVoucherCode       String?
   platformVoucherCode   String?
   appliedVoucherIds     String?     // JSON array các voucher IDs đã áp dụng
