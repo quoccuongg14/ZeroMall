@@ -1,11 +1,34 @@
-import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { PrismaService } from './prisma.service';
+import { normalizeLocationText, resolveSocCodeForProvince } from './vietnam-regions';
 
 @Injectable()
-export class DeliveryService {
+export class DeliveryService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(DeliveryService.name);
+  private eodTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(private readonly prisma: PrismaService) {}
+
+  onModuleInit() {
+    setTimeout(() => {
+      this.autoEndOfDayCodSettlement(false).catch((err) =>
+        this.logger.warn(`Auto EOD COD startup check error: ${(err as Error).message}`),
+      );
+    }, 3000);
+
+    this.eodTimer = setInterval(() => {
+      this.autoEndOfDayCodSettlement(false).catch((err) =>
+        this.logger.warn(`Auto EOD COD interval error: ${(err as Error).message}`),
+      );
+    }, 15 * 60 * 1000);
+  }
+
+  onModuleDestroy() {
+    if (this.eodTimer) {
+      clearInterval(this.eodTimer);
+      this.eodTimer = null;
+    }
+  }
 
   // 1. Tạo Shipment (Vận đơn SPX) độc lập khi Seller xác nhận giao hàng
   async createShipment(dto: {
@@ -53,7 +76,26 @@ export class DeliveryService {
     const codAmount = dto.codAmount !== undefined 
       ? dto.codAmount 
       : (dto.paymentMethod === 'cod' ? (dto.totalAmount || 0) : 0);
-    const shippingFee = dto.shippingFee || 25000;
+
+    let shippingFee =
+      dto.shippingFee !== undefined && dto.shippingFee !== null
+        ? Number(dto.shippingFee)
+        : NaN;
+    if (isNaN(shippingFee) || shippingFee === 0) {
+      try {
+        const orderServiceUrl = process.env.ORDER_SERVICE_URL || 'http://order-service:3004';
+        const ordRes = await fetch(`${orderServiceUrl}/orders/${encodeURIComponent(dto.orderId)}`);
+        if (ordRes.ok) {
+          const ordData: any = await ordRes.json();
+          shippingFee = this.resolveCarrierShippingFeeFromOrder(ordData);
+        }
+      } catch (ordErr) {
+        this.logger.warn(`Could not resolve shippingFee from order-service for ${dto.orderId}: ${(ordErr as Error).message}`);
+      }
+    }
+    if (isNaN(shippingFee) || shippingFee < 0) {
+      shippingFee = 0;
+    }
 
     // Tự động tìm hoặc đồng bộ địa chỉ lấy hàng của Shop từ auth-service nếu chưa có
     let pickupAddressId = dto.pickupAddressId;
@@ -114,39 +156,31 @@ export class DeliveryService {
     const rand = Math.floor(1000 + Math.random() * 9000);
     const trackingNumber = `ZMX${yy}${mm}${dd}${rand}`;
 
-    // Tìm Hub gốc tương ứng với địa chỉ lấy hàng của Shop (Ưu tiên Quận/Huyện trước, sau đó Tỉnh/Thành)
+    // Tìm Hub gốc tương ứng với địa chỉ lấy hàng của Shop (Ưu tiên Bưu cục phát địa phương -> Quận/Huyện -> Tỉnh/Thành)
     let originHub: any = null;
-    const cleanAdminName = (str?: string | null) => {
-      if (!str) return '';
-      return str
-        .toLowerCase()
-        .replace(/^(thành phố|tỉnh|tp\.?)\s+/i, '')
-        .replace(/^(quận|huyện|thị xã|tx\.?)\s+/i, '')
-        .replace(/^(phường|xã|thị trấn)\s+/i, '')
-        .trim();
-    };
-
     if (pickupAddressId) {
       const pAddr = await this.prisma.sellerAddress.findUnique({ where: { id: pickupAddressId } });
       if (pAddr) {
-        const sellerProvince = (pAddr.province || '').toLowerCase().trim();
-        const sellerDistrict = (pAddr.district || '').toLowerCase().trim();
-        const cleanSellerProv = cleanAdminName(sellerProvince);
-        const cleanSellerDist = cleanAdminName(sellerDistrict);
-        const sellerFullAddr = [pAddr.address, pAddr.ward, pAddr.district, pAddr.province]
-          .filter(Boolean)
-          .join(', ')
-          .toLowerCase();
+        const cleanSellerProv = normalizeLocationText(pAddr.province);
+        const cleanSellerDist = normalizeLocationText(pAddr.district);
+        const sellerFullAddr = normalizeLocationText(
+          [pAddr.address, pAddr.ward, pAddr.district, pAddr.province].filter(Boolean).join(', '),
+        );
 
         const allHubs = await this.prisma.hub.findMany({ where: { status: 'ACTIVE' } });
+        const orderedHubs = [...allHubs].sort((a, b) => {
+          const aIsSoc = a.type === 'SORTING_CENTER' ? 1 : 0;
+          const bIsSoc = b.type === 'SORTING_CENTER' ? 1 : 0;
+          return aIsSoc - bIsSoc;
+        });
 
         // 1. Ưu tiên 1: Khớp chính xác Quận/Huyện (District Geofencing)
         if (cleanSellerDist || sellerFullAddr) {
-          originHub = allHubs.find((h) => {
-            const cleanHubDist = cleanAdminName(h.district);
-            const cleanHubProv = cleanAdminName(h.province);
-            const hubName = (h.name || '').toLowerCase();
-            const hubAddr = (h.address || '').toLowerCase();
+          originHub = orderedHubs.find((h) => {
+            const cleanHubDist = normalizeLocationText(h.district);
+            const cleanHubProv = normalizeLocationText(h.province);
+            const hubName = normalizeLocationText(h.name);
+            const hubAddr = normalizeLocationText(h.address);
 
             const provinceMatch =
               !cleanSellerProv ||
@@ -176,16 +210,19 @@ export class DeliveryService {
 
         // 2. Ưu tiên 2: Khớp theo Tỉnh/Thành (nếu Quận chưa có Bưu cục riêng)
         if (!originHub && cleanSellerProv) {
-          originHub = allHubs.find((h) => {
-            const cleanHubProv = cleanAdminName(h.province);
+          originHub = orderedHubs.find((h) => {
+            const cleanHubProv = normalizeLocationText(h.province);
             return cleanHubProv && (cleanHubProv.includes(cleanSellerProv) || cleanSellerProv.includes(cleanHubProv));
           });
         }
       }
     }
     if (!originHub) {
-      // Fallback: chọn Hub active đầu tiên
-      originHub = await this.prisma.hub.findFirst({ where: { status: 'ACTIVE' } });
+      // Fallback: ưu tiên Bưu cục phát active đầu tiên trước khi fallback sang SOC
+      originHub =
+        (await this.prisma.hub.findFirst({
+          where: { status: 'ACTIVE', type: { not: 'SORTING_CENTER' } },
+        })) || (await this.prisma.hub.findFirst({ where: { status: 'ACTIVE' } }));
     }
 
     const shipment = await this.prisma.$transaction(async (tx) => {
@@ -371,6 +408,9 @@ export class DeliveryService {
           orderBy: { timestamp: 'desc' },
         },
         codTransaction: true,
+        attempts: {
+          orderBy: { attemptNumber: 'asc' },
+        },
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -483,6 +523,7 @@ export class DeliveryService {
             deliveryAddress: ord.shippingAddress,
             codAmount: ord.paymentMethod === 'cod' ? ord.totalAmount : 0,
             declaredValue: ord.totalAmount,
+            shippingFee: this.resolveCarrierShippingFeeFromOrder(ord),
             itemsSummary,
           });
         }
@@ -533,9 +574,9 @@ export class DeliveryService {
       console.warn(`[SPX-Logistics] autoDispatch: Shipment ${shipmentId} has no address info for ${type}`);
     }
 
-    const lowerProvince = targetProvince.toLowerCase();
-    const lowerDistrict = targetDistrict.toLowerCase();
-    const lowerFullAddr = targetFullAddress.toLowerCase();
+    const lowerProvince = normalizeLocationText(targetProvince);
+    const lowerDistrict = normalizeLocationText(targetDistrict);
+    const lowerFullAddr = normalizeLocationText(targetFullAddress);
 
     // Tìm Driver khả dụng: CHỈ CHỌN TÀI XẾ ĐANG ONLINE / AVAILABLE (ĐÃ ĐIỂM DANH VÀO CA)
     // Tuyệt đối không chọn tài xế OFFLINE hoặc chưa vào ca làm việc
@@ -616,13 +657,18 @@ export class DeliveryService {
       // Priority 1: Khớp chính xác theo Quận/Huyện (district có cấu trúc)
       if (lowerDistrict) {
         matchedDriver = sortedDrivers.find((d) => {
-          const driverDistrict = (d.assignedDistrict || '').toLowerCase();
+          const driverDistrict = normalizeLocationText(d.assignedDistrict);
           if (driverDistrict && (lowerDistrict.includes(driverDistrict) || driverDistrict.includes(lowerDistrict))) {
             return true;
           }
           if (d.operatingArea) {
-            const areas = d.operatingArea.toLowerCase().split(',');
-            if (areas.some((a) => lowerDistrict.includes(a.trim()) || a.trim().includes(lowerDistrict))) {
+            const areas = d.operatingArea.split(',');
+            if (
+              areas.some((a) => {
+                const areaNorm = normalizeLocationText(a);
+                return areaNorm && (lowerDistrict.includes(areaNorm) || areaNorm.includes(lowerDistrict));
+              })
+            ) {
               return true;
             }
           }
@@ -633,34 +679,41 @@ export class DeliveryService {
       // Priority 2: Khớp theo chuỗi địa chỉ đầy đủ (fullAddress text search)
       if (!matchedDriver && lowerFullAddr) {
         matchedDriver = sortedDrivers.find((d) => {
-          if (d.assignedDistrict && lowerFullAddr.includes(d.assignedDistrict.toLowerCase())) return true;
+          const driverDistrict = normalizeLocationText(d.assignedDistrict);
+          if (driverDistrict && lowerFullAddr.includes(driverDistrict)) return true;
           if (d.operatingArea) {
-            const areas = d.operatingArea.toLowerCase().split(',');
-            if (areas.some((a) => lowerFullAddr.includes(a.trim()))) return true;
+            const areas = d.operatingArea.split(',');
+            if (
+              areas.some((a) => {
+                const areaNorm = normalizeLocationText(a);
+                return areaNorm && lowerFullAddr.includes(areaNorm);
+              })
+            ) {
+              return true;
+            }
           }
           return false;
         });
       }
 
-      // Priority 3: Khớp theo Tỉnh/Thành (province có cấu trúc)
-      if (!matchedDriver && lowerProvince) {
+      // Priority 3: Khớp theo Tỉnh/Thành (province có cấu trúc hoặc trong fullAddress)
+      const provTarget = lowerProvince || lowerFullAddr;
+      if (!matchedDriver && provTarget) {
         matchedDriver = sortedDrivers.find((d) => {
-          const driverProvince = (d.assignedProvince || '').toLowerCase();
-          const hubProvince = (d.hub?.province || '').toLowerCase();
+          const driverProvince = normalizeLocationText(d.assignedProvince);
+          const hubProvince = normalizeLocationText(d.hub?.province);
           return (
-            (driverProvince && lowerProvince.includes(driverProvince)) ||
-            (driverProvince && driverProvince.includes(lowerProvince)) ||
-            (hubProvince && lowerProvince.includes(hubProvince)) ||
-            (hubProvince && hubProvince.includes(lowerProvince))
+            (driverProvince && (provTarget.includes(driverProvince) || (lowerProvince && driverProvince.includes(lowerProvince)))) ||
+            (hubProvince && (provTarget.includes(hubProvince) || (lowerProvince && hubProvince.includes(lowerProvince))))
           );
         });
       }
 
       // Priority 4: Khớp Hub cùng tỉnh/thành
-      if (!matchedDriver && lowerProvince) {
+      if (!matchedDriver && provTarget) {
         matchedDriver = sortedDrivers.find((d) => {
-          const hubProvince = (d.hub?.province || '').toLowerCase();
-          return hubProvince && hubProvince === lowerProvince;
+          const hubProvince = normalizeLocationText(d.hub?.province);
+          return hubProvince && (hubProvince === lowerProvince || provTarget.includes(hubProvince));
         });
       }
     }
@@ -796,6 +849,164 @@ export class DeliveryService {
     };
   }
 
+  // 4.1.4. Tự động bàn giao COD cuối ngày: Shipper (COLLECTED) -> Hub (HUB_HOLDING) -> Sàn (SETTLED)
+  async autoEndOfDayCodSettlement(includeToday = false) {
+    const now = new Date();
+    let cutoffDate: Date;
+
+    if (includeToday) {
+      cutoffDate = new Date(now.getTime() + 1000);
+    } else {
+      const vnOffsetMs = 7 * 60 * 60 * 1000;
+      const vnNow = new Date(now.getTime() + vnOffsetMs);
+      cutoffDate = new Date(
+        Date.UTC(vnNow.getUTCFullYear(), vnNow.getUTCMonth(), vnNow.getUTCDate()) - vnOffsetMs,
+      );
+    }
+
+    const toHubTxs = await this.prisma.codTransaction.findMany({
+      where: {
+        status: 'COLLECTED',
+        OR: [
+          { collectedAt: { lt: cutoffDate } },
+          { collectedAt: null, createdAt: { lt: cutoffDate } },
+        ],
+      },
+    });
+
+    let remittedAmount = 0;
+    if (toHubTxs.length > 0) {
+      remittedAmount = toHubTxs.reduce(
+        (sum, t) => sum + Number(t.collectedAmount || t.codAmount || 0),
+        0,
+      );
+      await this.prisma.codTransaction.updateMany({
+        where: { id: { in: toHubTxs.map((t) => t.id) } },
+        data: { status: 'HUB_HOLDING' },
+      });
+      for (const tx of toHubTxs.filter((t) => !t.collectedAt)) {
+        await this.prisma.codTransaction.update({
+          where: { id: tx.id },
+          data: { collectedAt: tx.createdAt },
+        });
+      }
+      this.logger.log(
+        `[Auto-EOD COD] Đã tự động bàn giao ${toHubTxs.length} đơn COD (${remittedAmount.toLocaleString('vi-VN')}đ) từ Shipper về két Hub.`,
+      );
+    }
+
+    const toPlatformTxs = await this.prisma.codTransaction.findMany({
+      where: {
+        status: 'HUB_HOLDING',
+        OR: [
+          { collectedAt: { lt: cutoffDate } },
+          { collectedAt: null, createdAt: { lt: cutoffDate } },
+        ],
+      },
+    });
+
+    let settledAmount = 0;
+    if (toPlatformTxs.length > 0) {
+      settledAmount = toPlatformTxs.reduce(
+        (sum, t) => sum + Number(t.collectedAmount || t.codAmount || 0),
+        0,
+      );
+      await this.prisma.codTransaction.updateMany({
+        where: { id: { in: toPlatformTxs.map((t) => t.id) } },
+        data: {
+          status: 'SETTLED',
+          settledAt: now,
+        },
+      });
+      this.logger.log(
+        `[Auto-EOD COD] Đã tự động chốt két ${toPlatformTxs.length} đơn COD (${settledAmount.toLocaleString('vi-VN')}đ) từ Hub về Sàn.`,
+      );
+    }
+
+    return {
+      success: true,
+      includeToday,
+      cutoffDate,
+      remittedToHubCount: toHubTxs.length,
+      remittedAmount,
+      settledToPlatformCount: toPlatformTxs.length,
+      settledAmount,
+      executedAt: now,
+    };
+  }
+
+  /**
+   * Thống kê tổng hợp trạng thái tiền thu hộ COD trên toàn hệ thống (dùng cho Đối soát Thanh khoản Admin).
+   */
+  async getCodSummary() {
+    const groups = await this.prisma.codTransaction.groupBy({
+      by: ['status'],
+      _sum: {
+        codAmount: true,
+        collectedAmount: true,
+      },
+      _count: {
+        _all: true,
+      },
+    });
+
+    let driverHoldingCod = 0;
+    let driverHoldingCount = 0;
+    let hubHoldingCod = 0;
+    let hubHoldingCount = 0;
+    let settledCodTotal = 0;
+    let settledCount = 0;
+    let pendingCodTotal = 0;
+    let pendingCount = 0;
+    let cancelledCodTotal = 0;
+    let cancelledCount = 0;
+
+    for (const g of groups) {
+      const codSum = Number(g._sum?.codAmount || 0);
+      const collectedSum = Number(g._sum?.collectedAmount || 0);
+      const effectiveCollected = collectedSum > 0 ? collectedSum : codSum;
+      const cnt = Number(g._count?._all || 0);
+
+      switch (g.status) {
+        case 'COLLECTED':
+          driverHoldingCod += effectiveCollected;
+          driverHoldingCount += cnt;
+          break;
+        case 'HUB_HOLDING':
+          hubHoldingCod += effectiveCollected;
+          hubHoldingCount += cnt;
+          break;
+        case 'SETTLED':
+          settledCodTotal += effectiveCollected;
+          settledCount += cnt;
+          break;
+        case 'PENDING':
+          pendingCodTotal += codSum;
+          pendingCount += cnt;
+          break;
+        case 'CANCELLED':
+          cancelledCodTotal += codSum;
+          cancelledCount += cnt;
+          break;
+      }
+    }
+
+    return {
+      driverHoldingCod: Math.round(driverHoldingCod),
+      driverHoldingCount,
+      hubHoldingCod: Math.round(hubHoldingCod),
+      hubHoldingCount,
+      unsettledCodTotal: Math.round(driverHoldingCod + hubHoldingCod),
+      settledCodTotal: Math.round(settledCodTotal),
+      settledCount,
+      pendingCodTotal: Math.round(pendingCodTotal),
+      pendingCount,
+      cancelledCodTotal: Math.round(cancelledCodTotal),
+      cancelledCount,
+      updatedAt: new Date().toISOString(),
+    };
+  }
+
   // 4. Gán Tài xế (Driver Assignment: PICKUP hoặc DELIVERY)
   async assignDriver(shipmentId: string, driverId: string, type: 'PICKUP' | 'DELIVERY') {
     const shipment = await this.prisma.shipment.findUnique({ where: { id: shipmentId } });
@@ -871,14 +1082,40 @@ export class DeliveryService {
     sealNumber?: string;
     targetHubId?: string;
   }) {
+    const MAX_DELIVERY_ATTEMPTS = 3;
     const shipment = await this.prisma.shipment.findUnique({
       where: { id: shipmentId },
-      include: { currentHub: true },
+      include: {
+        currentHub: true,
+        pickupAddress: true,
+        assignments: { orderBy: { assignedAt: 'desc' } },
+      },
     });
 
     if (!shipment) {
       throw new NotFoundException('Không tìm thấy vận đơn');
     }
+
+    if (
+      dto.status === 'DELIVERY_FAILED' &&
+      ['DELIVERED', 'RETURNED', 'CANCELLED'].includes(shipment.status)
+    ) {
+      throw new BadRequestException(
+        'Vận đơn đã kết thúc, không thể ghi nhận giao thất bại',
+      );
+    }
+
+    const isLinehaulDiscrepancy = Boolean(
+      dto.note && dto.note.includes('BẤT THƯỜNG ĐỐI SOÁT CHUYẾN XE'),
+    );
+    const isDeliveryFailAttempt =
+      dto.status === 'DELIVERY_FAILED' && !isLinehaulDiscrepancy;
+    const prevAttemptsCount = await this.prisma.deliveryAttempt.count({
+      where: { shipmentId },
+    });
+    const nextAttemptNumber = prevAttemptsCount + 1;
+    const shouldTriggerAutoRto =
+      isDeliveryFailAttempt && nextAttemptNumber >= MAX_DELIVERY_ATTEMPTS;
 
     let title = '';
     let desc = '';
@@ -926,8 +1163,13 @@ export class DeliveryService {
         desc = `Bưu kiện đã được phân tuyến cho Shipper phụ trách tại bưu cục. Bưu kiện đang chờ Shipper quét nhận lên xe để xuất kho đi phát.`;
         break;
       case 'OUT_FOR_DELIVERY':
-        title = 'Shipper đã quét xuất kho & đang giao đến bạn';
-        desc = `Shipper đã nhận bưu kiện rời bưu cục và đang di chuyển đến địa chỉ của bạn. Vui lòng chú ý điện thoại.`;
+        if (shipment.status === 'DELIVERY_FAILED' && prevAttemptsCount > 0) {
+          title = `Shipper xuất kho giao lại (Lần ${prevAttemptsCount + 1}/${MAX_DELIVERY_ATTEMPTS})`;
+          desc = `Shipper đã nhận lại bưu kiện tại bưu cục để phát lại lần ${prevAttemptsCount + 1}/${MAX_DELIVERY_ATTEMPTS}. Vui lòng chú ý điện thoại.`;
+        } else {
+          title = 'Shipper đã quét xuất kho & đang giao đến bạn';
+          desc = `Shipper đã nhận bưu kiện rời bưu cục và đang di chuyển đến địa chỉ của bạn. Vui lòng chú ý điện thoại.`;
+        }
         break;
       case 'DELIVERED':
         title = 'Giao hàng thành công';
@@ -937,26 +1179,63 @@ export class DeliveryService {
         location = shipment.deliveryAddress;
         break;
       case 'DELIVERY_FAILED':
-        title = 'Giao hàng không thành công';
-        desc = `Lý do: ${dto.failureReason || 'Người nhận hẹn giao lại thời gian khác'}. SPX sẽ điều phối phát lại vào ngày làm việc tiếp theo.`;
+        if (isLinehaulDiscrepancy) {
+          title = 'Ghi nhận bất thường đối soát tuyến Linehaul';
+          desc = dto.note || dto.failureReason || 'Bất thường đối soát chuyến xe trung chuyển.';
+        } else {
+          const failReasonText = dto.failureReason || 'Khách không nghe máy';
+          title = `Giao hàng không thành công (Lần ${nextAttemptNumber}/${MAX_DELIVERY_ATTEMPTS})`;
+          desc = shouldTriggerAutoRto
+            ? `Lý do: ${failReasonText}. Đã đạt giới hạn ${MAX_DELIVERY_ATTEMPTS}/${MAX_DELIVERY_ATTEMPTS} lần giao thất bại — hệ thống kích hoạt tự động chuyển hoàn về kho Người bán (RTO).`
+            : `Lý do: ${failReasonText}. Bưu kiện lưu tại bưu cục, còn ${MAX_DELIVERY_ATTEMPTS - nextAttemptNumber} lần phát lại trước khi tự động chuyển hoàn về Shop.`;
+        }
         break;
       case 'RETURNING':
         title = 'Đơn hàng đang chuyển hoàn về Người Bán';
-        desc = `Sau 3 lần phát không thành công hoặc người mua từ chối nhận, bưu kiện đang được chuyển hoàn về kho người bán.`;
+        desc = dto.note || `Sau ${MAX_DELIVERY_ATTEMPTS} lần phát không thành công hoặc người mua từ chối nhận, bưu kiện đang được chuyển hoàn về kho người bán.`;
         break;
-      case 'RETURNED':
+      case 'RETURNED': {
         title = 'Đã hoàn trả thành công về Người Bán';
         desc = `Người bán đã nhận lại bưu phẩm hoàn. Đơn hàng kết thúc quy trình vận chuyển.`;
-        location = 'Kho người bán';
+        const shopLocParts = shipment.pickupAddress
+          ? [
+              shipment.pickupAddress.name,
+              shipment.pickupAddress.address,
+              shipment.pickupAddress.district,
+              shipment.pickupAddress.province,
+            ]
+              .filter(Boolean)
+              .map((v) => String(v).trim())
+              .filter(Boolean)
+          : [];
+        location = shopLocParts.length > 0 ? shopLocParts.join(' - ') : 'Kho Người Bán';
         break;
+      }
       default:
         title = dto.note || 'Cập nhật trạng thái vận đơn';
         desc = dto.note || 'Trạng thái bưu kiện đã được ghi nhận trên hệ thống SPX.';
     }
 
     const updatedShipment = await this.prisma.$transaction(async (tx) => {
+      // Xác định driverId thực tế từ DTO hoặc DeliveryAssignment (tuyệt đối không gán cứng ID giả)
+      let resolvedDriverId: string | null = null;
+      if (dto.driverId) {
+        const driverExists = await tx.driver.findUnique({
+          where: { id: dto.driverId },
+          select: { id: true },
+        });
+        if (driverExists) {
+          resolvedDriverId = driverExists.id;
+        }
+      }
+      if (!resolvedDriverId) {
+        const deliveryAsn = shipment.assignments?.find((a) => a.type === 'DELIVERY' && a.driverId);
+        const fallbackAsn = shipment.assignments?.find((a) => Boolean(a.driverId));
+        resolvedDriverId = deliveryAsn?.driverId || fallbackAsn?.driverId || null;
+      }
+
       // 1. Cập nhật Shipment
-      const updated = await tx.shipment.update({
+      await tx.shipment.update({
         where: { id: shipmentId },
         data: {
           status: dto.status,
@@ -967,7 +1246,7 @@ export class DeliveryService {
             create: {
               status: dto.status,
               hubId: dto.hubId || shipment.currentHubId,
-              driverId: dto.driverId,
+              driverId: resolvedDriverId || undefined,
               title,
               description: desc,
               location,
@@ -975,12 +1254,19 @@ export class DeliveryService {
             },
           },
         },
-        include: {
-          trackingLogs: { orderBy: { timestamp: 'desc' } },
-          codTransaction: true,
-          package: true,
-        },
       });
+
+      // Nếu xuất kho giao hàng -> cập nhật assignment DELIVERY sang IN_PROGRESS
+      if (dto.status === 'OUT_FOR_DELIVERY') {
+        await tx.deliveryAssignment.updateMany({
+          where: {
+            shipmentId,
+            type: 'DELIVERY',
+            status: { in: ['ASSIGNED', 'ACCEPTED'] },
+          },
+          data: { status: 'IN_PROGRESS' },
+        });
+      }
 
       // Nếu là Lấy Hàng Thành Công (PICKED_UP) -> Hoàn thành DeliveryAssignment và lưu proofImage
       if (dto.status === 'PICKED_UP') {
@@ -1081,10 +1367,15 @@ export class DeliveryService {
         }
       }
 
-      // 2.1 Đồng bộ trạng thái đơn hàng hoàn (Return) nếu shipment này gắn với yêu cầu trả hàng
+      // 2.1 Đồng bộ trạng thái đơn hàng hoàn (Return) nếu shipment này gắn với yêu cầu trả hàng đang mở
       const linkedReturn = await tx.return.findFirst({
-        where: { shipmentId },
+        where: {
+          shipmentId,
+          status: { notIn: ['CANCELLED', 'REJECTED', 'COMPLETED'] },
+        },
+        orderBy: { createdAt: 'desc' },
       });
+      let activeReturnStatus: string | null = linkedReturn ? linkedReturn.status : null;
       if (linkedReturn) {
         let newReturnStatus: string | null = null;
         if (dto.status === 'IN_TRANSIT') {
@@ -1105,27 +1396,100 @@ export class DeliveryService {
                 : linkedReturn.sellerInspectDeadline,
             },
           });
+          activeReturnStatus = newReturnStatus;
         }
       }
 
-      // 3. Nếu giao thất bại -> ghi DeliveryAttempt
-      if (dto.status === 'DELIVERY_FAILED') {
-        const attemptsCount = await tx.deliveryAttempt.count({ where: { shipmentId } });
-        const driverId = dto.driverId || 'driver-01';
-        await tx.deliveryAttempt.create({
-          data: {
+      // 3. Nếu giao thất bại -> ghi DeliveryAttempt & kiểm tra ngưỡng 3 lần để tự động chuyển hoàn RTO
+      let autoRtoTriggered = false;
+      if (isDeliveryFailAttempt) {
+        const txAttemptsCount = await tx.deliveryAttempt.count({ where: { shipmentId } });
+        const attemptNum = txAttemptsCount + 1;
+        const failReasonText = dto.failureReason || 'Khách không nghe máy';
+
+        if (resolvedDriverId) {
+          await tx.deliveryAttempt.create({
+            data: {
+              shipmentId,
+              driverId: resolvedDriverId,
+              attemptNumber: attemptNum,
+              failureReason: failReasonText,
+              note: dto.note,
+              proofImage: dto.proofImage,
+            },
+          });
+        } else {
+          this.logger.warn(
+            `Shipment ${shipmentId}: No valid driverId resolved for DeliveryAttempt #${attemptNum}`,
+          );
+        }
+
+        if (attemptNum >= MAX_DELIVERY_ATTEMPTS) {
+          autoRtoTriggered = true;
+          await tx.shipment.update({
+            where: { id: shipmentId },
+            data: { status: 'RETURNING' },
+          });
+
+          await tx.shipmentTracking.create({
+            data: {
+              shipmentId,
+              status: 'RETURNING',
+              hubId: dto.hubId || shipment.currentHubId,
+              driverId: resolvedDriverId || undefined,
+              title: 'Tự động chuyển hoàn về Shop (RTO) sau 3 lần giao thất bại',
+              description: `Kiện hàng đã giao không thành công đủ ${attemptNum}/${MAX_DELIVERY_ATTEMPTS} lần (Lý do gần nhất: ${failReasonText}). Hệ thống tự động hoàn trả về kho Người bán${
+                shipment.codAmount > 0
+                  ? ` và hủy thu hộ COD ${shipment.codAmount.toLocaleString('vi-VN')}đ`
+                  : ''
+              }.`,
+              location: shipment.currentHub?.name || 'Bưu cục phát địa phương',
+            },
+          });
+
+          await tx.deliveryAssignment.updateMany({
+            where: {
+              shipmentId,
+              type: 'DELIVERY',
+              status: { in: ['ASSIGNED', 'ACCEPTED', 'IN_PROGRESS'] },
+            },
+            data: {
+              status: 'CANCELLED',
+              completedAt: new Date(),
+              note: `Tự động chuyển hoàn RTO sau ${attemptNum} lần giao thất bại`,
+            },
+          });
+
+          await tx.codTransaction.updateMany({
+            where: { shipmentId, status: { not: 'SETTLED' } },
+            data: { status: 'CANCELLED', collectedAmount: 0 },
+          });
+        }
+      }
+
+      // 3.1 Nếu chuyển hoàn thủ công hoặc hoàn tất trả Shop -> đóng phân công & hủy thu hộ COD
+      if (dto.status === 'RETURNING' || dto.status === 'RETURNED') {
+        await tx.deliveryAssignment.updateMany({
+          where: {
             shipmentId,
-            driverId,
-            attemptNumber: attemptsCount + 1,
-            failureReason: dto.failureReason || 'Khách không nghe máy',
-            note: dto.note,
-            proofImage: dto.proofImage,
+            type: 'DELIVERY',
+            status: { in: ['ASSIGNED', 'ACCEPTED', 'IN_PROGRESS'] },
           },
+          data: {
+            status: dto.status === 'RETURNED' ? 'COMPLETED' : 'CANCELLED',
+            completedAt: new Date(),
+            note: dto.note || 'Chuyển hoàn về Người bán (RTO)',
+          },
+        });
+
+        await tx.codTransaction.updateMany({
+          where: { shipmentId, status: { not: 'SETTLED' } },
+          data: { status: 'CANCELLED', collectedAmount: 0 },
         });
       }
 
-      // 4. Nếu giao thành công & có COD -> Cập nhật CodTransaction
-      if (dto.status === 'DELIVERED' && shipment.codAmount > 0) {
+      // 4. Nếu giao thành công & có COD (và không phải kiện hoàn) -> Cập nhật CodTransaction
+      if (!activeReturnStatus && dto.status === 'DELIVERED' && shipment.codAmount > 0) {
         await tx.codTransaction.updateMany({
           where: { shipmentId },
           data: {
@@ -1136,14 +1500,85 @@ export class DeliveryService {
         });
       }
 
+      const finalShipment = await tx.shipment.findUnique({
+        where: { id: shipmentId },
+        include: {
+          package: true,
+          pickupAddress: true,
+          currentHub: true,
+          assignments: {
+            include: { driver: true },
+            orderBy: { assignedAt: 'desc' },
+          },
+          trackingLogs: { orderBy: { timestamp: 'desc' } },
+          codTransaction: true,
+          attempts: { orderBy: { attemptNumber: 'asc' } },
+        },
+      });
+
       return {
-        ...updated,
+        ...finalShipment,
         autoAssignedDriver,
+        activeReturnStatus,
+        effectiveStatus: finalShipment?.status || dto.status,
+        attemptsCount: finalShipment?.attempts?.length || 0,
+        autoRtoTriggered,
       };
     });
 
-    // Đồng bộ trạng thái đơn hàng sang order-service & payment-service
-    if (dto.status === 'DELIVERED') {
+    const effectiveStatus =
+      (updatedShipment as any).effectiveStatus || updatedShipment.status;
+    const autoRtoTriggered = Boolean((updatedShipment as any).autoRtoTriggered);
+    let codStrikeResult: any = null;
+
+    // Đồng bộ trạng thái đơn hàng sang order-service, auth-service & payment-service
+    const activeReturnStatus = (updatedShipment as any).activeReturnStatus;
+    if (activeReturnStatus) {
+      if (activeReturnStatus === 'DELIVERED_TO_SELLER') {
+        await this.syncOrderStatus(shipment.orderId, 'DELIVERED_TO_SELLER');
+      } else {
+        await this.syncOrderStatus(shipment.orderId, 'RETURN_SHIPPING');
+      }
+    } else if (effectiveStatus === 'RETURNING') {
+      await this.syncOrderStatus(shipment.orderId, 'RETURNING');
+
+      // Nếu là đơn COD bị hoàn RTO tự động sau 3 lần giao thất bại -> ghi nhận 1 strike bom COD vào auth-service
+      if (autoRtoTriggered && shipment.codAmount > 0 && shipment.buyerId) {
+        try {
+          const authUrl = process.env.AUTH_SERVICE_URL || 'http://auth-service:3001';
+          const strikeRes = await fetch(
+            `${authUrl}/auth/users/${encodeURIComponent(shipment.buyerId)}/cod-strike`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                orderId: shipment.orderId,
+                trackingNumber: shipment.trackingNumber,
+                reason:
+                  dto.failureReason ||
+                  'Giao COD thất bại 3 lần (Tự động chuyển hoàn RTO)',
+              }),
+            },
+          );
+          if (strikeRes.ok) {
+            codStrikeResult = await strikeRes.json().catch(() => null);
+            this.logger.log(
+              `Recorded COD strike for buyer ${shipment.buyerId} on order ${shipment.orderId}: ${JSON.stringify(codStrikeResult)}`,
+            );
+          } else {
+            this.logger.warn(
+              `auth-service returned HTTP ${strikeRes.status} for COD strike on buyer ${shipment.buyerId}`,
+            );
+          }
+        } catch (e) {
+          this.logger.error(
+            `Failed to record COD strike to auth-service: ${(e as Error).message}`,
+          );
+        }
+      }
+    } else if (effectiveStatus === 'RETURNED') {
+      await this.syncOrderStatus(shipment.orderId, 'RETURNED');
+    } else if (effectiveStatus === 'DELIVERED') {
       await this.syncOrderStatus(shipment.orderId, 'DELIVERED');
       
       // Nếu là đơn thanh toán COD -> Cập nhật trạng thái giao dịch trong payment-service thành SUCCESS
@@ -1165,11 +1600,14 @@ export class DeliveryService {
           this.logger.error(`Failed to sync COD payment to payment-service: ${(e as Error).message}`);
         }
       }
-    } else if (['PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY'].includes(dto.status)) {
+    } else if (['PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY'].includes(effectiveStatus)) {
       await this.syncOrderStatus(shipment.orderId, 'SHIPPED');
     }
 
-    return updatedShipment;
+    return {
+      ...updatedShipment,
+      codStrikeResult,
+    };
   }
 
   // 6. Quản lý Hubs
@@ -1214,21 +1652,9 @@ export class DeliveryService {
     const hubType = data.type || 'DESTINATION_HUB';
     let parentSocId = hubType === 'SORTING_CENTER' ? null : (data.parentSocId || null);
 
-    // Tự động tìm SOC chủ quản nếu là Hub con và chưa gán parentSocId
+    // Tự động tìm SOC chủ quản cho đủ 63/63 tỉnh thành nếu là Hub con và chưa gán parentSocId
     if (hubType !== 'SORTING_CENTER' && !parentSocId) {
-      const p = (data.province || '').toLowerCase();
-      let socCode = 'HCM01';
-      if (p.includes('hồ chí minh') || p.includes('đồng nai') || p.includes('bình dương') || p.includes('tây ninh') || p.includes('bà rịa')) {
-        socCode = 'HCM01';
-      } else if (p.includes('hải phòng') || p.includes('quảng ninh')) {
-        socCode = 'HUB692'; // SOC HẢI PHÒNG
-      } else if (p.includes('hà nội') || p.includes('hòa bình') || p.includes('hoà bình') || p.includes('bắc ninh') || p.includes('vĩnh phúc') || p.includes('hưng yên') || p.includes('hải dương')) {
-        socCode = 'HN01';
-      } else if (p.includes('đà nẵng') || p.includes('quảng nam') || p.includes('huế') || p.includes('quảng ngãi')) {
-        socCode = 'DNG01';
-      } else if (p.includes('cần thơ') || p.includes('hậu giang') || p.includes('vĩnh long') || p.includes('sóc trăng') || p.includes('an giang') || p.includes('kiên giang')) {
-        socCode = 'CT01';
-      }
+      const socCode = resolveSocCodeForProvince(data.province);
       const matchedSoc = await this.prisma.hub.findFirst({
         where: { code: socCode, type: 'SORTING_CENTER' },
       });
@@ -1970,6 +2396,14 @@ export class DeliveryService {
       },
       orderBy: { createdAt: 'desc' },
     });
+  }
+
+  // Helper tính đúng cước vận chuyển thuộc ZeroExpress (không rơi fallback 25.000đ)
+  private resolveCarrierShippingFeeFromOrder(ord: any): number {
+    if (!ord) return 0;
+    const paidShip = Number(ord.shippingFee || 0);
+    if (ord.isFreeshipXtraVoucher) return Math.max(0, paidShip);
+    return Math.max(0, paidShip + Number(ord.platformShippingDiscount || 0));
   }
 
   // Helper gọi sync order-service

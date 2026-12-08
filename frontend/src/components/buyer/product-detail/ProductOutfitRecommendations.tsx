@@ -2,7 +2,13 @@ import React, { useState, useEffect } from 'react'
 import { TRYON_SERVICE_URL } from '../../../config/api.config'
 import type { Product } from '../FlashSale'
 import { ProductOutfitModal, type ScoredOutfitBundle, type OutfitItem } from './ProductOutfitModal'
+import { BodyProfileSetupModal } from './BodyProfileSetupModal'
 import { isFashionProduct } from '../ai/tryon/tryonUtils'
+import {
+  type BodyProfile,
+  getSavedBodyProfileOrNull,
+  saveBodyProfile,
+} from '../../../utils/sizePredictor'
 
 // Re-export types for backward compatibility
 export type { ScoredOutfitBundle, OutfitItem }
@@ -20,17 +26,24 @@ export const ProductOutfitRecommendations: React.FC<ProductOutfitRecommendations
   user,
   onRequireLogin,
   onAddToCart,
-  onOpenTryOnModal
+  onOpenTryOnModal,
 }) => {
   const [outfits, setOutfits] = useState<ScoredOutfitBundle[]>([])
-  const [isLoading, setIsLoading] = useState<boolean>(true)
+  const [isLoading, setIsLoading] = useState<boolean>(false)
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false)
+  const [isBodyModalOpen, setIsBodyModalOpen] = useState<boolean>(false)
+  const [bodyProfile, setBodyProfile] = useState<BodyProfile | null>(() =>
+    getSavedBodyProfileOrNull(user?.id),
+  )
 
-  // Kiểm tra sản phẩm có phải thời trang (loại trừ điện thoại, phụ kiện công nghệ, đồ gia dụng...)
   const isFashion = isFashionProduct(product)
 
   useEffect(() => {
-    if (!product || !isFashion || !user) {
+    setBodyProfile(getSavedBodyProfileOrNull(user?.id))
+  }, [user?.id])
+
+  useEffect(() => {
+    if (!product || !isFashion || !user || !bodyProfile) {
       setIsLoading(false)
       return
     }
@@ -38,9 +51,7 @@ export const ProductOutfitRecommendations: React.FC<ProductOutfitRecommendations
     const fetchTopOutfits = async () => {
       setIsLoading(true)
       try {
-        const height = Number(localStorage.getItem('zeromall_tryon_user_height')) || 175
-        const weight = Number(localStorage.getItem('zeromall_tryon_user_weight')) || 68
-        const gender = (localStorage.getItem('zeromall_tryon_user_gender') as 'male' | 'female') || 'male'
+        const { heightCm: height, weightKg: weight, gender } = bodyProfile
 
         const cacheKey = `zm_outfits_v3_${product.id}_${gender}_${height}_${weight}`
         const cached = sessionStorage.getItem(cacheKey)
@@ -52,7 +63,9 @@ export const ProductOutfitRecommendations: React.FC<ProductOutfitRecommendations
               setIsLoading(false)
               return
             }
-          } catch (_) {}
+          } catch {
+            // ignore bad sessionStorage JSON
+          }
         }
 
         const res = await fetch(`${TRYON_SERVICE_URL}/api/tryon/generate-top-outfits`, {
@@ -65,8 +78,8 @@ export const ProductOutfitRecommendations: React.FC<ProductOutfitRecommendations
             },
             height_cm: height,
             weight_kg: weight,
-            gender: gender
-          })
+            gender,
+          }),
         })
 
         if (res.ok) {
@@ -75,7 +88,9 @@ export const ProductOutfitRecommendations: React.FC<ProductOutfitRecommendations
             setOutfits(data.outfits)
             try {
               sessionStorage.setItem(cacheKey, JSON.stringify(data.outfits))
-            } catch (_) {}
+            } catch {
+              // ignore storage quota errors
+            }
           }
         }
       } catch (e) {
@@ -86,7 +101,7 @@ export const ProductOutfitRecommendations: React.FC<ProductOutfitRecommendations
     }
 
     fetchTopOutfits()
-  }, [product?.id, isFashion, user?.id])
+  }, [product?.id, isFashion, user?.id, bodyProfile])
 
   if (!isFashion) {
     return null
@@ -101,12 +116,22 @@ export const ProductOutfitRecommendations: React.FC<ProductOutfitRecommendations
       }
       return
     }
+    if (!bodyProfile) {
+      setIsBodyModalOpen(true)
+      return
+    }
+    setIsModalOpen(true)
+  }
+
+  const handleSaveBodyProfile = (profile: BodyProfile) => {
+    saveBodyProfile(profile, user?.id)
+    setBodyProfile(profile)
+    setIsBodyModalOpen(false)
     setIsModalOpen(true)
   }
 
   return (
     <>
-      {/* Sleek, Compact Shopee-style Trigger Bar (Không làm giãn trang sản phẩm) */}
       <div
         onClick={handleOpenOutfitModal}
         className="bg-white hover:bg-slate-50/80 border border-indigo-200/80 hover:border-indigo-400/90 rounded-2xl p-3 sm:p-3.5 shadow-2xs my-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer transition-all duration-200 group"
@@ -123,15 +148,23 @@ export const ProductOutfitRecommendations: React.FC<ProductOutfitRecommendations
               <span className="bg-amber-50 text-amber-700 border border-amber-200/80 text-[10px] font-black px-2 py-0.5 rounded-full flex items-center gap-1">
                 <span>⚡</span> 100 Set Simulation Engine
               </span>
-              <span className="bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-[10px] font-bold px-2 py-0.5 rounded-full hidden md:inline">
-                Bánh Xe Màu Sắc & Tỷ Lệ Nhân Trắc Học
-              </span>
+              {bodyProfile ? (
+                <span className="bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-[10px] font-bold px-2 py-0.5 rounded-full hidden md:inline">
+                  {bodyProfile.heightCm}cm • {bodyProfile.weightKg}kg ({bodyProfile.gender === 'female' ? 'Nữ' : 'Nam'})
+                </span>
+              ) : (
+                <span className="bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-[10px] font-bold px-2 py-0.5 rounded-full hidden md:inline">
+                  Cá Nhân Hóa Theo Số Đo
+                </span>
+              )}
               <span className="bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[10px] font-extrabold px-2 py-0.5 rounded-full">
                 Ưu Đãi Combo -8%
               </span>
             </div>
             <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
-              Mô phỏng 100 set từ kho ZeroMall xoay quanh sản phẩm này • Xem ngay 5 set điểm cao nhất & ưu đãi giảm 8%
+              {bodyProfile
+                ? `Mô phỏng 100 set phù hợp với vóc dáng ${bodyProfile.heightCm}cm • ${bodyProfile.weightKg}kg • Xem ngay 5 set đẹp nhất & giảm 8%`
+                : 'Nhập chiều cao, cân nặng & giới tính để AI phối 100 set đồ chuẩn dáng nhất cho bạn & ưu đãi giảm 8%'}
             </p>
           </div>
         </div>
@@ -145,10 +178,23 @@ export const ProductOutfitRecommendations: React.FC<ProductOutfitRecommendations
             }}
             className="px-4 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-extrabold rounded-xl text-xs transition flex items-center gap-1.5 shadow-xs cursor-pointer active:scale-[0.98]"
           >
-            <span>{user ? '⚡' : '🔒'}</span> {user ? 'Xem 5 Set Phối Đồ ➔' : 'Đăng Nhập Xem 5 Set ➔'}
+            <span>{user ? (bodyProfile ? '⚡' : '📏') : '🔒'}</span>
+            {!user
+              ? 'Đăng Nhập Xem 5 Set ➔'
+              : !bodyProfile
+              ? 'Nhập Số Đo & Xem Set ➔'
+              : 'Xem 5 Set Phối Đồ ➔'}
           </button>
         </div>
       </div>
+
+      {/* Modal nhập số đo vóc dáng (nếu chưa có hoặc muốn đổi) */}
+      <BodyProfileSetupModal
+        isOpen={isBodyModalOpen}
+        onClose={() => setIsBodyModalOpen(false)}
+        initialProfile={bodyProfile}
+        onSave={handleSaveBodyProfile}
+      />
 
       {/* Modal hiển thị chi tiết 100 Set Phối Đồ AI */}
       <ProductOutfitModal
@@ -157,6 +203,11 @@ export const ProductOutfitRecommendations: React.FC<ProductOutfitRecommendations
         product={product}
         outfits={outfits}
         isLoading={isLoading}
+        bodyProfile={bodyProfile}
+        onEditBodyProfile={() => {
+          setIsModalOpen(false)
+          setIsBodyModalOpen(true)
+        }}
         onAddToCart={onAddToCart}
         onOpenTryOnModal={onOpenTryOnModal}
       />

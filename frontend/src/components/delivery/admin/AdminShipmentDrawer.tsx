@@ -13,6 +13,7 @@ const formatMoney = (val: number) => (val || 0).toLocaleString('vi-VN') + 'đ'
 export const AdminShipmentDrawer: React.FC<AdminShipmentDrawerProps> = ({
   shipment,
   onClose,
+  onUpdateStatus,
 }) => {
   const [copied, setCopied] = useState(false)
 
@@ -67,6 +68,10 @@ export const AdminShipmentDrawer: React.FC<AdminShipmentDrawerProps> = ({
                     ? 'bg-orange-100 text-orange-800'
                     : shipment.status === 'DELIVERY_FAILED'
                     ? 'bg-rose-100 text-rose-800'
+                    : shipment.status === 'RETURNING'
+                    ? 'bg-amber-100 text-amber-800'
+                    : shipment.status === 'RETURNED'
+                    ? 'bg-slate-200 text-slate-800'
                     : 'bg-sky-100 text-sky-800'
                 }`}
               >
@@ -175,6 +180,42 @@ export const AdminShipmentDrawer: React.FC<AdminShipmentDrawerProps> = ({
               </div>
             )}
 
+            {/* Lịch sử các lần giao thất bại (RTO Tracking) */}
+            {shipment.attempts && shipment.attempts.length > 0 && (
+              <div className="bg-rose-50/60 border border-rose-200 rounded-2xl p-4 space-y-2.5 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-rose-900 uppercase tracking-wide text-[11px]">
+                    ⚠️ Lịch Sử Giao Thất Bại ({shipment.attempts.length}/3)
+                  </span>
+                  {shipment.attempts.length >= 3 && (
+                    <span className="px-2 py-0.5 bg-rose-600 text-white text-[10px] font-black rounded-full">
+                      AUTO-RTO
+                    </span>
+                  )}
+                </div>
+                <div className="space-y-1.5">
+                  {shipment.attempts.map((att) => (
+                    <div
+                      key={att.id}
+                      className="p-2.5 bg-white rounded-xl border border-rose-100 flex items-start justify-between gap-2"
+                    >
+                      <div>
+                        <p className="font-bold text-rose-800">
+                          Lần {att.attemptNumber}/3: {att.failureReason}
+                        </p>
+                        {att.note && (
+                          <p className="text-[11px] text-slate-500 mt-0.5">{att.note}</p>
+                        )}
+                      </div>
+                      <span className="text-[10px] text-slate-400 font-mono shrink-0">
+                        {new Date(att.createdAt).toLocaleString('vi-VN')}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Lịch sử lộ trình chi tiết (Timeline Stepper) */}
             <div className="bg-white border border-slate-200/90 rounded-2xl p-4 space-y-3 text-xs">
               <span className="font-bold text-slate-800 uppercase tracking-wide block text-[11px]">
@@ -221,7 +262,46 @@ export const AdminShipmentDrawer: React.FC<AdminShipmentDrawerProps> = ({
           </div>
 
           {/* 3. Footer Action */}
-          <div className="p-4 border-t border-slate-200 bg-slate-50 flex justify-end gap-2">
+          <div className="p-4 border-t border-slate-200 bg-slate-50 flex flex-wrap justify-end gap-2">
+            {onUpdateStatus && shipment.status === 'DELIVERY_FAILED' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onUpdateStatus(shipment.id, 'OUT_FOR_DELIVERY')}
+                  className="px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl text-xs transition cursor-pointer"
+                >
+                  🛵 Cho Giao Lại
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (window.confirm(`Xác nhận chuyển hoàn vận đơn ${shipment.trackingNumber} về Shop (RETURNING)?`)) {
+                      onUpdateStatus(shipment.id, 'RETURNING', 'Admin Logistics điều phối chuyển hoàn về kho Shop')
+                    }
+                  }}
+                  className="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs transition cursor-pointer"
+                >
+                  🔄 Chuyển Hoàn Shop (RTO)
+                </button>
+              </>
+            )}
+            {onUpdateStatus && shipment.status === 'RETURNING' && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      `Xác nhận kiện hoàn ${shipment.trackingNumber} đã trả về kho Người Bán (RETURNED)? Hệ thống sẽ tự động cộng lại tồn kho cho Shop và hoàn tiền nếu khách đã trả trước.`,
+                    )
+                  ) {
+                    onUpdateStatus(shipment.id, 'RETURNED')
+                  }
+                }}
+                className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition cursor-pointer shadow-xs"
+              >
+                📦 Xác Nhận Đã Hoàn Về Shop (RETURNED)
+              </button>
+            )}
             <button
               type="button"
               onClick={onClose}

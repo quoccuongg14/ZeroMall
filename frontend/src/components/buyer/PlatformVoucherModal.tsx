@@ -1,11 +1,8 @@
 import React, { useState, useEffect } from 'react'
-import { API_BASE_URL } from '../../config/api.config'
 
 interface PlatformVoucherModalProps {
   isOpen: boolean
   onClose: () => void
-  userId?: string
-  onVoucherClaimed?: (voucherId: string) => void
   selectedShippingVoucher?: string
   selectedOrderVoucher?: string
   onSelectVouchers?: (shippingVoucher: string, orderVoucher: string) => void
@@ -68,8 +65,6 @@ const getVoucherBudgetState = (v: any, estimatedDiscount: number) => {
 export const PlatformVoucherModal: React.FC<PlatformVoucherModalProps> = ({
   isOpen,
   onClose,
-  userId,
-  onVoucherClaimed,
   selectedShippingVoucher,
   selectedOrderVoucher,
   onSelectVouchers,
@@ -83,8 +78,6 @@ export const PlatformVoucherModal: React.FC<PlatformVoucherModalProps> = ({
 }) => {
   const [inputCode, setInputCode] = useState('')
   const [codeError, setCodeError] = useState<string | null>(null)
-  const [claimingId, setClaimingId] = useState<string | null>(null)
-  const [locallyClaimedIds, setLocallyClaimedIds] = useState<string[]>([])
 
   const [tempShipping, setTempShipping] = useState<string>('none')
   const [tempOrder, setTempOrder] = useState<string>('none')
@@ -103,47 +96,20 @@ export const PlatformVoucherModal: React.FC<PlatformVoucherModalProps> = ({
 
   if (!isOpen) return null
 
-  const shippingVouchers = platformVouchers.filter((v) => v.category === 'FREESHIP')
-  const orderVouchers = platformVouchers.filter((v) => v.category !== 'FREESHIP')
+  const usablePlatformVouchers = platformVouchers.filter(
+    (v) => !v.isClaimable || Boolean(v.isClaimed),
+  )
 
-  const claimVoucherNow = async (v: any, isShipping: boolean, autoSelect: boolean) => {
-    if (!userId) {
-      setCodeError('Vui lòng đăng nhập để lưu và sử dụng mã giảm giá này!')
-      return false
-    }
-    setClaimingId(v.id)
-    setCodeError(null)
-    try {
-      const res = await fetch(`${API_BASE_URL}/discounts/claim`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId, voucherId: v.id }),
-      })
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok) {
-        setCodeError(data?.message || `Không thể lưu mã "${v.code}" vào ví!`)
-        return false
-      }
-      setLocallyClaimedIds((prev) => (prev.includes(v.id) ? prev : [...prev, v.id]))
-      onVoucherClaimed?.(v.id)
-      if (autoSelect) {
-        if (isShipping) {
-          setTempShipping(v.code)
-        } else {
-          setTempOrder(v.code)
-        }
-      }
-      return true
-    } catch (err) {
-      console.error('Error claiming voucher in modal:', err)
-      setCodeError('Lỗi kết nối khi lưu voucher vào ví!')
-      return false
-    } finally {
-      setClaimingId(null)
-    }
-  }
+  const shippingVouchers = usablePlatformVouchers
+    .filter((v) => v.category === 'FREESHIP')
+    .sort((a, b) => {
+      const aXtra = a.applyScope === 'FREESHIP_XTRA_ONLY' ? 0 : 1
+      const bXtra = b.applyScope === 'FREESHIP_XTRA_ONLY' ? 0 : 1
+      return aXtra - bXtra
+    })
+  const orderVouchers = usablePlatformVouchers.filter((v) => v.category !== 'FREESHIP')
 
-  const handleApplyCode = async () => {
+  const handleApplyCode = () => {
     setCodeError(null)
     const code = inputCode.trim().toUpperCase()
     if (!code) return
@@ -174,10 +140,16 @@ export const PlatformVoucherModal: React.FC<PlatformVoucherModalProps> = ({
       )
       return
     }
-    const isAlreadyClaimed = Boolean(matched.isClaimed) || locallyClaimedIds.includes(matched.id)
-    if (matched.isClaimable && !isAlreadyClaimed) {
-      const ok = await claimVoucherNow(matched, isFreeship, true)
-      if (ok) setInputCode('')
+    if (matched.isUserLimitReached) {
+      setCodeError(
+        matched.monthlyUserLimit
+          ? `Bạn đã dùng hết ${matched.monthlyUserLimit}/${matched.monthlyUserLimit} lượt mã "${matched.code}" trong tháng này!`
+          : `Bạn đã sử dụng mã "${matched.code}" trước đó!`,
+      )
+      return
+    }
+    if (matched.isClaimable && !matched.isClaimed) {
+      setCodeError(`Mã "${matched.code}" cần được lưu trước tại Kho Voucher để sử dụng!`)
       return
     }
 
@@ -210,15 +182,23 @@ export const PlatformVoucherModal: React.FC<PlatformVoucherModalProps> = ({
     const isMinSpendMet = itemsTotal >= (v.minSpend || 0)
     const isScopeMet = !isShipping || !isXtraOnly || hasFreeshipXtraEligible
     const isClaimable = Boolean(v.isClaimable)
-    const isClaimed = Boolean(v.isClaimed) || locallyClaimedIds.includes(v.id)
-    const isClaimingThis = claimingId === v.id
+
+    const monthlyUserLimit =
+      v.monthlyUserLimit !== null && v.monthlyUserLimit !== undefined && Number(v.monthlyUserLimit) > 0
+        ? Number(v.monthlyUserLimit)
+        : null
+    const userMonthlyUsed = Number(v.userMonthlyUsed || 0)
+    const userMonthlyRemaining =
+      monthlyUserLimit !== null
+        ? Math.max(0, Number(v.userMonthlyRemaining ?? monthlyUserLimit - userMonthlyUsed))
+        : null
+    const isUserLimitReached = Boolean(v.isUserLimitReached)
 
     const estDisc = computeEstimatedDiscount(v, isShipping ? baseShippingFee : itemsTotal)
     const { hasBudgetLimit, percentUsed, isBudgetShort, isExhausted, isLowBudget } =
       getVoucherBudgetState(v, estDisc)
 
-    const needsClaim = isClaimable && !isClaimed && !isExhausted
-    const isEligible = isMinSpendMet && isScopeMet && !isExhausted && (!isClaimable || isClaimed)
+    const isEligible = isMinSpendMet && isScopeMet && !isExhausted && !isUserLimitReached
 
     const accentBorder = isShipping
       ? isXtraOnly
@@ -246,9 +226,7 @@ export const PlatformVoucherModal: React.FC<PlatformVoucherModalProps> = ({
             ? `${accentBorder} shadow-2xs cursor-pointer`
             : isEligible
               ? 'border-slate-200 hover:border-slate-300 bg-white cursor-pointer'
-              : needsClaim && userId
-                ? 'border-amber-200 bg-white'
-                : 'border-slate-100 bg-slate-50/80 opacity-60 cursor-not-allowed'
+              : 'border-slate-100 bg-slate-50/80 opacity-60 cursor-not-allowed'
         }`}
       >
         <div className="flex items-start gap-3 min-w-0 flex-1">
@@ -272,6 +250,17 @@ export const PlatformVoucherModal: React.FC<PlatformVoucherModalProps> = ({
               {isShipping && isXtraOnly && (
                 <span className="bg-teal-100 text-teal-700 px-1.5 py-0.5 rounded text-[9px] font-black uppercase">
                   Freeship Xtra
+                </span>
+              )}
+              {monthlyUserLimit !== null && (
+                <span
+                  className={`px-1.5 py-0.5 rounded text-[9px] font-black ${
+                    isUserLimitReached
+                      ? 'bg-slate-200 text-slate-600'
+                      : 'bg-teal-50 text-teal-700 border border-teal-200'
+                  }`}
+                >
+                  Còn {userMonthlyRemaining}/{monthlyUserLimit} lượt tháng này
                 </span>
               )}
               {isShipping && !isXtraOnly && (
@@ -306,41 +295,60 @@ export const PlatformVoucherModal: React.FC<PlatformVoucherModalProps> = ({
               {isShipping && isXtraOnly && ' • Chỉ áp dụng Shop Freeship Xtra'}
             </p>
 
-            {/* Thanh tiến độ kiểu Shopee (% đã dùng theo ngân sách/lượt) */}
-            <div className="pt-1 max-w-xs">
-              <div className="flex items-center justify-between text-[10px] font-semibold text-slate-500 mb-0.5">
-                <span>
-                  {isExhausted
-                    ? isBudgetShort
-                      ? 'Đã hết ngân sách'
-                      : 'Đã hết lượt'
-                    : isLowBudget
-                      ? `🔥 Sắp hết · Đã dùng ${percentUsed}%`
-                      : `Đã dùng ${percentUsed}%`}
-                </span>
-                {hasBudgetLimit ? (
-                  <span className="text-[9px] text-slate-400">Quỹ giới hạn</span>
-                ) : (
-                  <span className="text-[9px] text-slate-400">
-                    {v.usedCount || 0}/{v.usageLimit} lượt
+            {/* Thanh tiến độ kiểu Shopee (% đã dùng theo tháng của user hoặc ngân sách/lượt) */}
+            {monthlyUserLimit !== null && !hasBudgetLimit ? (
+              <div className="pt-1 max-w-xs">
+                <div className="flex items-center justify-between text-[10px] font-semibold text-slate-500 mb-0.5">
+                  <span>Đã dùng {userMonthlyUsed}/{monthlyUserLimit} lượt tháng này</span>
+                  <span className="text-[9px] text-teal-700 font-bold">
+                    Làm mới mỗi tháng
                   </span>
-                )}
+                </div>
+                <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all ${
+                      isUserLimitReached ? 'bg-slate-400' : 'bg-teal-500'
+                    }`}
+                    style={{ width: `${Math.min(100, Math.round((userMonthlyUsed / monthlyUserLimit) * 100))}%` }}
+                  />
+                </div>
               </div>
-              <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
-                <div
-                  className={`h-full rounded-full transition-all ${
-                    isExhausted
-                      ? 'bg-slate-400'
+            ) : (
+              <div className="pt-1 max-w-xs">
+                <div className="flex items-center justify-between text-[10px] font-semibold text-slate-500 mb-0.5">
+                  <span>
+                    {isExhausted
+                      ? isBudgetShort
+                        ? 'Đã hết ngân sách'
+                        : 'Đã hết lượt'
                       : isLowBudget
-                        ? 'bg-rose-500'
-                        : isShipping && isXtraOnly
-                          ? 'bg-teal-500'
-                          : 'bg-emerald-500'
-                  }`}
-                  style={{ width: `${percentUsed}%` }}
-                />
+                        ? `🔥 Sắp hết · Đã dùng ${percentUsed}%`
+                        : `Đã dùng ${percentUsed}%`}
+                  </span>
+                  {hasBudgetLimit ? (
+                    <span className="text-[9px] text-slate-400">Quỹ giới hạn</span>
+                  ) : (
+                    <span className="text-[9px] text-slate-400">
+                      {v.usedCount || 0}/{v.usageLimit} lượt
+                    </span>
+                  )}
+                </div>
+                <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all ${
+                      isExhausted
+                        ? 'bg-slate-400'
+                        : isLowBudget
+                          ? 'bg-rose-500'
+                          : isShipping && isXtraOnly
+                            ? 'bg-teal-500'
+                            : 'bg-emerald-500'
+                    }`}
+                    style={{ width: `${percentUsed}%` }}
+                  />
+                </div>
               </div>
-            </div>
+            )}
 
             {!isScopeMet && (
               <p className="text-[10px] text-amber-700 font-semibold pt-0.5">
@@ -357,35 +365,23 @@ export const PlatformVoucherModal: React.FC<PlatformVoucherModalProps> = ({
                 ❌ {isBudgetShort ? 'Voucher đã hết ngân sách khuyến mãi' : 'Voucher đã hết lượt sử dụng'}
               </p>
             )}
-            {needsClaim && !userId && (
+            {isUserLimitReached && !isExhausted && (
               <p className="text-[10px] text-amber-700 font-bold pt-0.5">
-                ⚠️ Vui lòng đăng nhập để bấm "Lưu Vào Ví" và sử dụng mã này!
+                {monthlyUserLimit
+                  ? '⏳ Bạn đã dùng hết lượt tháng này (tự làm mới đầu tháng sau)'
+                  : '✓ Bạn đã sử dụng mã này rồi'}
               </p>
             )}
           </div>
         </div>
-        {needsClaim && userId ? (
-          <button
-            type="button"
-            disabled={isClaimingThis}
-            onClick={(e) => {
-              e.stopPropagation()
-              claimVoucherNow(v, isShipping, isMinSpendMet && isScopeMet)
-            }}
-            className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-white text-[11px] font-extrabold shrink-0 transition cursor-pointer shadow-2xs"
+        {isEligible && (
+          <div
+            className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition ${
+              isSelected ? accentRadio : 'border-slate-300 bg-white'
+            }`}
           >
-            {isClaimingThis ? 'Đang lưu...' : isMinSpendMet && isScopeMet ? 'Lưu & Dùng' : 'Lưu vào ví'}
-          </button>
-        ) : (
-          isEligible && (
-            <div
-              className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition ${
-                isSelected ? accentRadio : 'border-slate-300 bg-white'
-              }`}
-            >
-              {isSelected && <span className="text-[10px] font-bold">✓</span>}
-            </div>
-          )
+            {isSelected && <span className="text-[10px] font-bold">✓</span>}
+          </div>
         )}
       </div>
     )

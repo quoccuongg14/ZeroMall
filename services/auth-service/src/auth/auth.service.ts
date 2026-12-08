@@ -84,6 +84,11 @@ export class AuthService {
       throw new BadRequestException('Mật khẩu phải có ít nhất 6 ký tự.');
     }
 
+    const normalizedPhone = dto.phoneNumber ? dto.phoneNumber.trim() : null;
+    if (normalizedPhone && !/^[0-9+\-\s]{9,15}$/.test(normalizedPhone)) {
+      throw new BadRequestException('Số điện thoại không hợp lệ.');
+    }
+
     const existingUser = await this.prisma.user.findFirst({
       where: { email: { equals: normalizedEmail, mode: 'insensitive' } },
     });
@@ -106,6 +111,7 @@ export class AuthService {
           password: passwordHash,
           name: dto.name,
           role: dto.role,
+          phoneNumber: normalizedPhone,
           gender: dto.gender,
           emailVerified: true,
         },
@@ -129,6 +135,7 @@ export class AuthService {
             name: updatedUser.name,
             role: updatedUser.role,
             shopId: updatedUser.shopId,
+            phoneNumber: updatedUser.phoneNumber,
           },
           shop,
         };
@@ -863,6 +870,232 @@ export class AuthService {
     });
   }
 
+  /**
+   * Kiểm tra quyền sử dụng phương thức thanh toán COD của người mua.
+   */
+  async getUserCodStatus(id: string) {
+    const MAX_ALLOWED_FAILS = 3;
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        codFailCount: true,
+        codBlockedUntil: true,
+        codBlockReason: true,
+        lastCodFailAt: true,
+      },
+    });
+
+    if (!user) {
+      return {
+        userId: id,
+        allowed: true,
+        codFailCount: 0,
+        maxAllowedFails: MAX_ALLOWED_FAILS,
+        remainingBeforeBlock: MAX_ALLOWED_FAILS,
+        codBlockedUntil: null,
+        codBlockReason: null,
+        lastCodFailAt: null,
+      };
+    }
+
+    const now = new Date();
+    const isBlocked = Boolean(user.codBlockedUntil && user.codBlockedUntil > now);
+    const activeFailCount = user.codFailCount || 0;
+
+    return {
+      userId: user.id,
+      allowed: !isBlocked,
+      codFailCount: activeFailCount,
+      maxAllowedFails: MAX_ALLOWED_FAILS,
+      remainingBeforeBlock: Math.max(0, MAX_ALLOWED_FAILS - activeFailCount),
+      codBlockedUntil: isBlocked ? user.codBlockedUntil : null,
+      codBlockReason: isBlocked ? user.codBlockReason : null,
+      lastCodFailAt: user.lastCodFailAt,
+    };
+  }
+
+  /**
+   * Ghi nhận 1 lần bom hàng / giao COD thất bại 3 lần (Auto-RTO).
+   * Đạt ngưỡng 3 đơn sẽ tự động khóa phương thức COD trong 30 ngày.
+   */
+  async recordCodStrike(
+    id: string,
+    payload: { orderId?: string; trackingNumber?: string; reason?: string },
+  ) {
+    const COD_STRIKE_LIMIT = 3;
+    const COD_BLOCK_DAYS = 30;
+
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+    });
+    if (!user) {
+      return { recorded: false, reason: 'USER_NOT_FOUND' };
+    }
+
+    // Chống ghi nhận trùng lặp cho cùng 1 đơn hàng
+    if (payload.orderId) {
+      const existingStrike = await (this.prisma as any).auditLog.findFirst({
+        where: {
+          module: 'SECURITY',
+          actionType: 'COD_STRIKE',
+          targetId: payload.orderId,
+        },
+      });
+      if (existingStrike) {
+        const now = new Date();
+        return {
+          recorded: false,
+          duplicate: true,
+          userId: user.id,
+          codFailCount: user.codFailCount || 0,
+          maxAllowedFails: COD_STRIKE_LIMIT,
+          codBlocked: Boolean(user.codBlockedUntil && user.codBlockedUntil > now),
+          codBlockedUntil: user.codBlockedUntil,
+          codBlockReason: user.codBlockReason,
+        };
+      }
+    }
+
+    const now = new Date();
+    // Nếu trước đó đã hết hạn phạt khóa COD -> bắt đầu chu kỳ đếm mới
+    const baseCount =
+      user.codBlockedUntil && user.codBlockedUntil <= now
+        ? 0
+        : user.codFailCount || 0;
+    const nextFailCount = baseCount + 1;
+    const shouldBlock = nextFailCount >= COD_STRIKE_LIMIT;
+
+    const codBlockedUntil = shouldBlock
+      ? new Date(now.getTime() + COD_BLOCK_DAYS * 24 * 60 * 60 * 1000)
+      : user.codBlockedUntil;
+
+    const refLabel = payload.orderId
+      ? `#${payload.orderId}`
+      : payload.trackingNumber || 'N/A';
+
+    const codBlockReason = shouldBlock
+      ? `Tự động khóa thanh toán COD ${COD_BLOCK_DAYS} ngày do bom hàng / giao thất bại ${nextFailCount}/${COD_STRIKE_LIMIT} đơn COD (Đơn gần nhất: ${refLabel})`
+      : user.codBlockReason;
+
+    await this.prisma.user.update({
+      where: { id },
+      data: {
+        codFailCount: nextFailCount,
+        lastCodFailAt: now,
+        codBlockedUntil,
+        codBlockReason,
+      },
+    });
+
+    await this.createAuditLog(
+      'Hệ thống Chống Bom COD',
+      shouldBlock
+        ? `Tự động khóa COD ${COD_BLOCK_DAYS} ngày tài khoản "${user.email}" (${nextFailCount}/${COD_STRIKE_LIMIT} đơn COD hoàn RTO - ${refLabel})`
+        : `Ghi nhận vi phạm bom COD lần ${nextFailCount}/${COD_STRIKE_LIMIT} cho "${user.email}" (Đơn ${refLabel})`,
+      'SECURITY',
+      'COD_STRIKE',
+      payload.orderId || user.id,
+      user.email,
+      undefined,
+      JSON.stringify({
+        userId: user.id,
+        orderId: payload.orderId,
+        trackingNumber: payload.trackingNumber,
+        reason: payload.reason,
+        codFailCount: nextFailCount,
+        codBlocked: shouldBlock,
+        codBlockedUntil,
+      }),
+    );
+
+    return {
+      recorded: true,
+      userId: user.id,
+      codFailCount: nextFailCount,
+      maxAllowedFails: COD_STRIKE_LIMIT,
+      codBlocked: shouldBlock,
+      codBlockedUntil,
+      codBlockReason,
+    };
+  }
+
+  /**
+   * CSKH chủ động khóa hoặc mở khóa phương thức thanh toán COD của người mua.
+   */
+  async updateUserCodStatus(
+    id: string,
+    dto: {
+      blocked: boolean;
+      days?: number;
+      reason?: string;
+      resetFailCount?: boolean;
+      actorName?: string;
+    },
+  ) {
+    const user = await this.prisma.user.findUnique({ where: { id } });
+    if (!user) {
+      throw new NotFoundException(`Người dùng với ID ${id} không tồn tại`);
+    }
+    if (user.role === 'ADMIN') {
+      throw new BadRequestException('Không thể áp dụng khóa COD cho tài khoản Quản trị viên');
+    }
+    if (['DRIVER', 'HUB_OPERATOR', 'LOGISTICS_OPERATOR'].includes(user.role)) {
+      throw new ForbiddenException('Tài khoản Logistics không thuộc phạm vi xử lý COD của CSKH Sàn.');
+    }
+
+    const actor = dto.actorName || 'CSKH ZeroMall';
+    if (dto.blocked) {
+      const days = Math.max(1, Math.min(365, Number(dto.days) || 30));
+      const codBlockedUntil = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+      const codBlockReason =
+        dto.reason?.trim() ||
+        `CSKH tạm khóa thanh toán COD ${days} ngày do vi phạm/bom hàng`;
+
+      const updated = await this.prisma.user.update({
+        where: { id },
+        data: {
+          codBlockedUntil,
+          codBlockReason,
+        },
+      });
+
+      await this.createAuditLog(
+        actor,
+        `[CSKH FRAUD-DESK] Khóa thanh toán COD ${days} ngày cho "${user.email}" — Lý do: ${codBlockReason}`,
+        'USERS',
+        'LOCK_COD',
+        user.id,
+        user.email,
+      );
+
+      return updated;
+    }
+
+    const resetFailCount = dto.resetFailCount !== false;
+    const updated = await this.prisma.user.update({
+      where: { id },
+      data: {
+        codBlockedUntil: null,
+        codBlockReason: null,
+        ...(resetFailCount ? { codFailCount: 0 } : {}),
+      },
+    });
+
+    await this.createAuditLog(
+      actor,
+      `[CSKH FRAUD-DESK] Mở khóa thanh toán COD cho "${user.email}"${resetFailCount ? ' (reset số lần bom COD về 0)' : ''}`,
+      'USERS',
+      'UNLOCK_COD',
+      user.id,
+      user.email,
+    );
+
+    return updated;
+  }
+
   async deleteUser(id: string) {
     const user = await this.prisma.user.findUnique({
       where: { id },
@@ -1494,5 +1727,295 @@ export class AuthService {
         mustChangePassword: isDefaultPwd,
       } as any,
     });
+  }
+
+  private computePenaltyTier(
+    points: number,
+  ): 'GOOD' | 'WARNING' | 'RESTRICTED' | 'SEVERE' {
+    if (points >= 12) return 'SEVERE';
+    if (points >= 6) return 'RESTRICTED';
+    if (points >= 3) return 'WARNING';
+    return 'GOOD';
+  }
+
+  /**
+   * Trả về hồ sơ điểm Sao Quả Tạ, quyền đăng ký Flash Sale và lịch sử vi phạm của Shop.
+   */
+  async getShopPenaltySummary(shopId: string) {
+    const shop = await (this.prisma as any).shop.findUnique({
+      where: { id: shopId },
+      include: {
+        penaltyRecords: {
+          orderBy: { createdAt: 'desc' },
+          take: 30,
+        },
+      },
+    });
+    if (!shop) {
+      throw new NotFoundException(`Không tìm thấy gian hàng ${shopId}`);
+    }
+
+    const now = new Date();
+    const points = shop.penaltyPoints || 0;
+    const isFlashSaleBlocked = Boolean(
+      (shop.flashSaleBlockedUntil && shop.flashSaleBlockedUntil > now) ||
+        points >= 6,
+    );
+
+    return {
+      shopId: shop.id,
+      shopName: shop.name,
+      penaltyPoints: points,
+      penaltyTier: shop.penaltyTier || this.computePenaltyTier(points),
+      lateDispatchCount: shop.lateDispatchCount || 0,
+      sellerCancelCount: shop.sellerCancelCount || 0,
+      lostDisputeCount: shop.lostDisputeCount || 0,
+      flashSaleAllowed: !isFlashSaleBlocked,
+      flashSaleBlockedUntil: isFlashSaleBlocked
+        ? shop.flashSaleBlockedUntil
+        : null,
+      lastPenaltyAt: shop.lastPenaltyAt,
+      thresholds: {
+        warning: 3,
+        restrictFlashSale: 6,
+        severe: 12,
+      },
+      records: shop.penaltyRecords || [],
+    };
+  }
+
+  /**
+   * Cộng điểm Sao Quả Tạ cho Shop (có chống đếm trùng theo shopId + orderId + reasonType).
+   */
+  async recordShopPenalty(
+    shopId: string,
+    dto: {
+      points: number;
+      reasonType: string;
+      orderId?: string;
+      description?: string;
+      actor?: string;
+    },
+  ) {
+    const shop = await (this.prisma as any).shop.findUnique({
+      where: { id: shopId },
+    });
+    if (!shop) {
+      return { recorded: false, reason: 'SHOP_NOT_FOUND' };
+    }
+
+    const points = Math.max(1, Math.min(12, Math.round(Number(dto.points) || 1)));
+
+    if (dto.orderId) {
+      const existing = await (this.prisma as any).shopPenaltyRecord.findFirst({
+        where: {
+          shopId,
+          orderId: dto.orderId,
+          reasonType: dto.reasonType,
+        },
+      });
+      if (existing) {
+        return {
+          recorded: false,
+          duplicate: true,
+          shopId,
+          penaltyPoints: shop.penaltyPoints || 0,
+          penaltyTier: shop.penaltyTier || 'GOOD',
+          flashSaleBlockedUntil: shop.flashSaleBlockedUntil,
+        };
+      }
+    }
+
+    const now = new Date();
+    const nextPoints = (shop.penaltyPoints || 0) + points;
+    const nextTier = this.computePenaltyTier(nextPoints);
+
+    let nextFlashSaleBlockedUntil: Date | null =
+      shop.flashSaleBlockedUntil || null;
+    if (nextPoints >= 12) {
+      const thirtyDays = now.getTime() + 30 * 24 * 60 * 60 * 1000;
+      nextFlashSaleBlockedUntil = new Date(
+        Math.max(thirtyDays, nextFlashSaleBlockedUntil?.getTime() || 0),
+      );
+    } else if (nextPoints >= 6) {
+      const fourteenDays = now.getTime() + 14 * 24 * 60 * 60 * 1000;
+      nextFlashSaleBlockedUntil = new Date(
+        Math.max(fourteenDays, nextFlashSaleBlockedUntil?.getTime() || 0),
+      );
+    }
+
+    const description =
+      dto.description?.trim() ||
+      `Vi phạm ${dto.reasonType}${dto.orderId ? ` (Đơn #${dto.orderId})` : ''}`;
+    const actor = dto.actor?.trim() || 'Hệ thống SLA ZeroMall';
+
+    await this.prisma.$transaction(async (tx: any) => {
+      await tx.shop.update({
+        where: { id: shopId },
+        data: {
+          penaltyPoints: nextPoints,
+          penaltyTier: nextTier,
+          flashSaleBlockedUntil: nextFlashSaleBlockedUntil,
+          lastPenaltyAt: now,
+          ...(dto.reasonType === 'SLA_48H_EXPIRED' && {
+            lateDispatchCount: { increment: 1 },
+          }),
+          ...(dto.reasonType === 'SELLER_CANCEL' && {
+            sellerCancelCount: { increment: 1 },
+          }),
+          ...(dto.reasonType === 'DISPUTE_LOST' && {
+            lostDisputeCount: { increment: 1 },
+          }),
+        },
+      });
+
+      await tx.shopPenaltyRecord.create({
+        data: {
+          shopId,
+          points,
+          reasonType: dto.reasonType,
+          orderId: dto.orderId || null,
+          description,
+          actor,
+        },
+      });
+    });
+
+    await this.createAuditLog(
+      actor,
+      `Cộng +${points} điểm Sao Quả Tạ cho Shop "${shop.name}" (${dto.reasonType}${dto.orderId ? ` • Đơn #${dto.orderId}` : ''}) → Tổng: ${nextPoints}đ [${nextTier}]`,
+      'SHOPS',
+      'SHOP_PENALTY',
+      shop.id,
+      shop.name,
+    );
+
+    return {
+      recorded: true,
+      shopId: shop.id,
+      shopName: shop.name,
+      pointsAdded: points,
+      penaltyPoints: nextPoints,
+      penaltyTier: nextTier,
+      flashSaleAllowed:
+        nextPoints < 6 &&
+        !(nextFlashSaleBlockedUntil && nextFlashSaleBlockedUntil > now),
+      flashSaleBlockedUntil: nextFlashSaleBlockedUntil,
+    };
+  }
+
+  /**
+   * CSKH / Admin điều chỉnh hoặc gỡ điểm Sao Quả Tạ cho Shop.
+   */
+  async adjustShopPenalty(
+    shopId: string,
+    dto: {
+      deltaPoints?: number;
+      resetAll?: boolean;
+      reason?: string;
+      actorName?: string;
+    },
+  ) {
+    const shop = await (this.prisma as any).shop.findUnique({
+      where: { id: shopId },
+    });
+    if (!shop) {
+      throw new NotFoundException(`Không tìm thấy gian hàng ${shopId}`);
+    }
+
+    const currentPoints = shop.penaltyPoints || 0;
+    let delta = 0;
+    let nextPoints = currentPoints;
+
+    if (dto.resetAll) {
+      delta = -currentPoints;
+      nextPoints = 0;
+    } else {
+      delta = Math.round(Number(dto.deltaPoints) || 0);
+      if (delta === 0) {
+        throw new BadRequestException('Số điểm điều chỉnh phải khác 0.');
+      }
+      nextPoints = Math.max(0, currentPoints + delta);
+    }
+
+    const nextTier = this.computePenaltyTier(nextPoints);
+    const now = new Date();
+    let nextFlashSaleBlockedUntil: Date | null =
+      shop.flashSaleBlockedUntil || null;
+
+    if (nextPoints < 6) {
+      nextFlashSaleBlockedUntil = null;
+    } else if (nextPoints >= 12) {
+      nextFlashSaleBlockedUntil = new Date(
+        Math.max(
+          now.getTime() + 30 * 24 * 60 * 60 * 1000,
+          nextFlashSaleBlockedUntil?.getTime() || 0,
+        ),
+      );
+    } else if (!nextFlashSaleBlockedUntil || nextFlashSaleBlockedUntil <= now) {
+      nextFlashSaleBlockedUntil = new Date(
+        now.getTime() + 14 * 24 * 60 * 60 * 1000,
+      );
+    }
+
+    const reasonType =
+      delta > 0 ? 'CS_MANUAL_PENALTY' : 'CS_APPEAL_FORGIVE';
+    const actor = dto.actorName?.trim() || 'CSKH ZeroMall';
+    const reasonText =
+      dto.reason?.trim() ||
+      (dto.resetAll
+        ? 'CSKH/Admin xóa sạch điểm Sao Quả Tạ sau khi xem xét khiếu nại'
+        : delta > 0
+        ? 'CSKH/Admin cộng điểm phạt bổ sung'
+        : 'CSKH/Admin giảm điểm Sao Quả Tạ');
+
+    await this.prisma.$transaction(async (tx: any) => {
+      await tx.shop.update({
+        where: { id: shopId },
+        data: {
+          penaltyPoints: nextPoints,
+          penaltyTier: nextTier,
+          flashSaleBlockedUntil: nextFlashSaleBlockedUntil,
+          ...(delta > 0 ? { lastPenaltyAt: now } : {}),
+          ...(dto.resetAll
+            ? {
+                lateDispatchCount: 0,
+                sellerCancelCount: 0,
+                lostDisputeCount: 0,
+              }
+            : {}),
+        },
+      });
+
+      await tx.shopPenaltyRecord.create({
+        data: {
+          shopId,
+          points: dto.resetAll ? -currentPoints : delta,
+          reasonType,
+          orderId: null,
+          description: reasonText,
+          actor,
+        },
+      });
+    });
+
+    await this.createAuditLog(
+      actor,
+      `[CSKH/ADMIN] Điều chỉnh Sao Quả Tạ Shop "${shop.name}" (${delta > 0 ? `+${delta}` : delta}đ → Còn ${nextPoints}đ) — ${reasonText}`,
+      'SHOPS',
+      'SHOP_PENALTY_ADJUST',
+      shop.id,
+      shop.name,
+    );
+
+    return {
+      success: true,
+      shopId: shop.id,
+      shopName: shop.name,
+      penaltyPoints: nextPoints,
+      penaltyTier: nextTier,
+      flashSaleAllowed: nextPoints < 6,
+      flashSaleBlockedUntil: nextFlashSaleBlockedUntil,
+    };
   }
 }

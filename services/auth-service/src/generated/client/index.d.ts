@@ -24,6 +24,11 @@ export type User = $Result.DefaultSelection<Prisma.$UserPayload>
  */
 export type Shop = $Result.DefaultSelection<Prisma.$ShopPayload>
 /**
+ * Model ShopPenaltyRecord
+ * 
+ */
+export type ShopPenaltyRecord = $Result.DefaultSelection<Prisma.$ShopPenaltyRecordPayload>
+/**
  * Model ShopFollow
  * 
  */
@@ -43,6 +48,11 @@ export type UserAddress = $Result.DefaultSelection<Prisma.$UserAddressPayload>
  * 
  */
 export type ShopUpdateRequest = $Result.DefaultSelection<Prisma.$ShopUpdateRequestPayload>
+/**
+ * Model EmailOtp
+ * 
+ */
+export type EmailOtp = $Result.DefaultSelection<Prisma.$EmailOtpPayload>
 
 /**
  * ##  Prisma Client ʲˢ
@@ -186,6 +196,16 @@ export class PrismaClient<
   get shop(): Prisma.ShopDelegate<ExtArgs, ClientOptions>;
 
   /**
+   * `prisma.shopPenaltyRecord`: Exposes CRUD operations for the **ShopPenaltyRecord** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more ShopPenaltyRecords
+    * const shopPenaltyRecords = await prisma.shopPenaltyRecord.findMany()
+    * ```
+    */
+  get shopPenaltyRecord(): Prisma.ShopPenaltyRecordDelegate<ExtArgs, ClientOptions>;
+
+  /**
    * `prisma.shopFollow`: Exposes CRUD operations for the **ShopFollow** model.
     * Example usage:
     * ```ts
@@ -224,6 +244,16 @@ export class PrismaClient<
     * ```
     */
   get shopUpdateRequest(): Prisma.ShopUpdateRequestDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.emailOtp`: Exposes CRUD operations for the **EmailOtp** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more EmailOtps
+    * const emailOtps = await prisma.emailOtp.findMany()
+    * ```
+    */
+  get emailOtp(): Prisma.EmailOtpDelegate<ExtArgs, ClientOptions>;
 }
 
 export namespace Prisma {
@@ -660,10 +690,12 @@ export namespace Prisma {
   export const ModelName: {
     User: 'User',
     Shop: 'Shop',
+    ShopPenaltyRecord: 'ShopPenaltyRecord',
     ShopFollow: 'ShopFollow',
     AuditLog: 'AuditLog',
     UserAddress: 'UserAddress',
-    ShopUpdateRequest: 'ShopUpdateRequest'
+    ShopUpdateRequest: 'ShopUpdateRequest',
+    EmailOtp: 'EmailOtp'
   };
 
   export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -679,7 +711,7 @@ export namespace Prisma {
       omit: GlobalOmitOptions
     }
     meta: {
-      modelProps: "user" | "shop" | "shopFollow" | "auditLog" | "userAddress" | "shopUpdateRequest"
+      modelProps: "user" | "shop" | "shopPenaltyRecord" | "shopFollow" | "auditLog" | "userAddress" | "shopUpdateRequest" | "emailOtp"
       txIsolationLevel: Prisma.TransactionIsolationLevel
     }
     model: {
@@ -828,6 +860,80 @@ export namespace Prisma {
           count: {
             args: Prisma.ShopCountArgs<ExtArgs>
             result: $Utils.Optional<ShopCountAggregateOutputType> | number
+          }
+        }
+      }
+      ShopPenaltyRecord: {
+        payload: Prisma.$ShopPenaltyRecordPayload<ExtArgs>
+        fields: Prisma.ShopPenaltyRecordFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.ShopPenaltyRecordFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ShopPenaltyRecordPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.ShopPenaltyRecordFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ShopPenaltyRecordPayload>
+          }
+          findFirst: {
+            args: Prisma.ShopPenaltyRecordFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ShopPenaltyRecordPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.ShopPenaltyRecordFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ShopPenaltyRecordPayload>
+          }
+          findMany: {
+            args: Prisma.ShopPenaltyRecordFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ShopPenaltyRecordPayload>[]
+          }
+          create: {
+            args: Prisma.ShopPenaltyRecordCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ShopPenaltyRecordPayload>
+          }
+          createMany: {
+            args: Prisma.ShopPenaltyRecordCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.ShopPenaltyRecordCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ShopPenaltyRecordPayload>[]
+          }
+          delete: {
+            args: Prisma.ShopPenaltyRecordDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ShopPenaltyRecordPayload>
+          }
+          update: {
+            args: Prisma.ShopPenaltyRecordUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ShopPenaltyRecordPayload>
+          }
+          deleteMany: {
+            args: Prisma.ShopPenaltyRecordDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.ShopPenaltyRecordUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.ShopPenaltyRecordUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ShopPenaltyRecordPayload>[]
+          }
+          upsert: {
+            args: Prisma.ShopPenaltyRecordUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ShopPenaltyRecordPayload>
+          }
+          aggregate: {
+            args: Prisma.ShopPenaltyRecordAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateShopPenaltyRecord>
+          }
+          groupBy: {
+            args: Prisma.ShopPenaltyRecordGroupByArgs<ExtArgs>
+            result: $Utils.Optional<ShopPenaltyRecordGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.ShopPenaltyRecordCountArgs<ExtArgs>
+            result: $Utils.Optional<ShopPenaltyRecordCountAggregateOutputType> | number
           }
         }
       }
@@ -1127,6 +1233,80 @@ export namespace Prisma {
           }
         }
       }
+      EmailOtp: {
+        payload: Prisma.$EmailOtpPayload<ExtArgs>
+        fields: Prisma.EmailOtpFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.EmailOtpFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$EmailOtpPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.EmailOtpFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$EmailOtpPayload>
+          }
+          findFirst: {
+            args: Prisma.EmailOtpFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$EmailOtpPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.EmailOtpFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$EmailOtpPayload>
+          }
+          findMany: {
+            args: Prisma.EmailOtpFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$EmailOtpPayload>[]
+          }
+          create: {
+            args: Prisma.EmailOtpCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$EmailOtpPayload>
+          }
+          createMany: {
+            args: Prisma.EmailOtpCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.EmailOtpCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$EmailOtpPayload>[]
+          }
+          delete: {
+            args: Prisma.EmailOtpDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$EmailOtpPayload>
+          }
+          update: {
+            args: Prisma.EmailOtpUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$EmailOtpPayload>
+          }
+          deleteMany: {
+            args: Prisma.EmailOtpDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.EmailOtpUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.EmailOtpUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$EmailOtpPayload>[]
+          }
+          upsert: {
+            args: Prisma.EmailOtpUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$EmailOtpPayload>
+          }
+          aggregate: {
+            args: Prisma.EmailOtpAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateEmailOtp>
+          }
+          groupBy: {
+            args: Prisma.EmailOtpGroupByArgs<ExtArgs>
+            result: $Utils.Optional<EmailOtpGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.EmailOtpCountArgs<ExtArgs>
+            result: $Utils.Optional<EmailOtpCountAggregateOutputType> | number
+          }
+        }
+      }
     }
   } & {
     other: {
@@ -1237,10 +1417,12 @@ export namespace Prisma {
   export type GlobalOmitConfig = {
     user?: UserOmit
     shop?: ShopOmit
+    shopPenaltyRecord?: ShopPenaltyRecordOmit
     shopFollow?: ShopFollowOmit
     auditLog?: AuditLogOmit
     userAddress?: UserAddressOmit
     shopUpdateRequest?: ShopUpdateRequestOmit
+    emailOtp?: EmailOtpOmit
   }
 
   /* Types for Logging */
@@ -1364,12 +1546,14 @@ export namespace Prisma {
     staff: number
     followers: number
     updateRequests: number
+    penaltyRecords: number
   }
 
   export type ShopCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     staff?: boolean | ShopCountOutputTypeCountStaffArgs
     followers?: boolean | ShopCountOutputTypeCountFollowersArgs
     updateRequests?: boolean | ShopCountOutputTypeCountUpdateRequestsArgs
+    penaltyRecords?: boolean | ShopCountOutputTypeCountPenaltyRecordsArgs
   }
 
   // Custom InputTypes
@@ -1404,6 +1588,13 @@ export namespace Prisma {
     where?: ShopUpdateRequestWhereInput
   }
 
+  /**
+   * ShopCountOutputType without action
+   */
+  export type ShopCountOutputTypeCountPenaltyRecordsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: ShopPenaltyRecordWhereInput
+  }
+
 
   /**
    * Models
@@ -1415,8 +1606,20 @@ export namespace Prisma {
 
   export type AggregateUser = {
     _count: UserCountAggregateOutputType | null
+    _avg: UserAvgAggregateOutputType | null
+    _sum: UserSumAggregateOutputType | null
     _min: UserMinAggregateOutputType | null
     _max: UserMaxAggregateOutputType | null
+  }
+
+  export type UserAvgAggregateOutputType = {
+    codFailCount: number | null
+    failedLoginAttempts: number | null
+  }
+
+  export type UserSumAggregateOutputType = {
+    codFailCount: number | null
+    failedLoginAttempts: number | null
   }
 
   export type UserMinAggregateOutputType = {
@@ -1428,12 +1631,22 @@ export namespace Prisma {
     status: string | null
     blockedUntil: Date | null
     blockReason: string | null
+    codFailCount: number | null
+    codBlockedUntil: Date | null
+    codBlockReason: string | null
+    lastCodFailAt: Date | null
     createdAt: Date | null
     updatedAt: Date | null
     avatar: string | null
     gender: string | null
     birthday: string | null
     phoneNumber: string | null
+    mustChangePassword: boolean | null
+    emailVerified: boolean | null
+    failedLoginAttempts: number | null
+    loginLockedUntil: Date | null
+    lastLoginAt: Date | null
+    lastLoginIp: string | null
     shopId: string | null
     hubId: string | null
   }
@@ -1447,12 +1660,22 @@ export namespace Prisma {
     status: string | null
     blockedUntil: Date | null
     blockReason: string | null
+    codFailCount: number | null
+    codBlockedUntil: Date | null
+    codBlockReason: string | null
+    lastCodFailAt: Date | null
     createdAt: Date | null
     updatedAt: Date | null
     avatar: string | null
     gender: string | null
     birthday: string | null
     phoneNumber: string | null
+    mustChangePassword: boolean | null
+    emailVerified: boolean | null
+    failedLoginAttempts: number | null
+    loginLockedUntil: Date | null
+    lastLoginAt: Date | null
+    lastLoginIp: string | null
     shopId: string | null
     hubId: string | null
   }
@@ -1466,17 +1689,37 @@ export namespace Prisma {
     status: number
     blockedUntil: number
     blockReason: number
+    codFailCount: number
+    codBlockedUntil: number
+    codBlockReason: number
+    lastCodFailAt: number
     createdAt: number
     updatedAt: number
     avatar: number
     gender: number
     birthday: number
     phoneNumber: number
+    mustChangePassword: number
+    emailVerified: number
+    failedLoginAttempts: number
+    loginLockedUntil: number
+    lastLoginAt: number
+    lastLoginIp: number
     shopId: number
     hubId: number
     _all: number
   }
 
+
+  export type UserAvgAggregateInputType = {
+    codFailCount?: true
+    failedLoginAttempts?: true
+  }
+
+  export type UserSumAggregateInputType = {
+    codFailCount?: true
+    failedLoginAttempts?: true
+  }
 
   export type UserMinAggregateInputType = {
     id?: true
@@ -1487,12 +1730,22 @@ export namespace Prisma {
     status?: true
     blockedUntil?: true
     blockReason?: true
+    codFailCount?: true
+    codBlockedUntil?: true
+    codBlockReason?: true
+    lastCodFailAt?: true
     createdAt?: true
     updatedAt?: true
     avatar?: true
     gender?: true
     birthday?: true
     phoneNumber?: true
+    mustChangePassword?: true
+    emailVerified?: true
+    failedLoginAttempts?: true
+    loginLockedUntil?: true
+    lastLoginAt?: true
+    lastLoginIp?: true
     shopId?: true
     hubId?: true
   }
@@ -1506,12 +1759,22 @@ export namespace Prisma {
     status?: true
     blockedUntil?: true
     blockReason?: true
+    codFailCount?: true
+    codBlockedUntil?: true
+    codBlockReason?: true
+    lastCodFailAt?: true
     createdAt?: true
     updatedAt?: true
     avatar?: true
     gender?: true
     birthday?: true
     phoneNumber?: true
+    mustChangePassword?: true
+    emailVerified?: true
+    failedLoginAttempts?: true
+    loginLockedUntil?: true
+    lastLoginAt?: true
+    lastLoginIp?: true
     shopId?: true
     hubId?: true
   }
@@ -1525,12 +1788,22 @@ export namespace Prisma {
     status?: true
     blockedUntil?: true
     blockReason?: true
+    codFailCount?: true
+    codBlockedUntil?: true
+    codBlockReason?: true
+    lastCodFailAt?: true
     createdAt?: true
     updatedAt?: true
     avatar?: true
     gender?: true
     birthday?: true
     phoneNumber?: true
+    mustChangePassword?: true
+    emailVerified?: true
+    failedLoginAttempts?: true
+    loginLockedUntil?: true
+    lastLoginAt?: true
+    lastLoginIp?: true
     shopId?: true
     hubId?: true
     _all?: true
@@ -1574,6 +1847,18 @@ export namespace Prisma {
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
      * 
+     * Select which fields to average
+    **/
+    _avg?: UserAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: UserSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
      * Select which fields to find the minimum value
     **/
     _min?: UserMinAggregateInputType
@@ -1604,6 +1889,8 @@ export namespace Prisma {
     take?: number
     skip?: number
     _count?: UserCountAggregateInputType | true
+    _avg?: UserAvgAggregateInputType
+    _sum?: UserSumAggregateInputType
     _min?: UserMinAggregateInputType
     _max?: UserMaxAggregateInputType
   }
@@ -1617,15 +1904,27 @@ export namespace Prisma {
     status: string
     blockedUntil: Date | null
     blockReason: string | null
+    codFailCount: number
+    codBlockedUntil: Date | null
+    codBlockReason: string | null
+    lastCodFailAt: Date | null
     createdAt: Date
     updatedAt: Date
     avatar: string | null
     gender: string | null
     birthday: string | null
     phoneNumber: string | null
+    mustChangePassword: boolean
+    emailVerified: boolean
+    failedLoginAttempts: number
+    loginLockedUntil: Date | null
+    lastLoginAt: Date | null
+    lastLoginIp: string | null
     shopId: string | null
     hubId: string | null
     _count: UserCountAggregateOutputType | null
+    _avg: UserAvgAggregateOutputType | null
+    _sum: UserSumAggregateOutputType | null
     _min: UserMinAggregateOutputType | null
     _max: UserMaxAggregateOutputType | null
   }
@@ -1653,12 +1952,22 @@ export namespace Prisma {
     status?: boolean
     blockedUntil?: boolean
     blockReason?: boolean
+    codFailCount?: boolean
+    codBlockedUntil?: boolean
+    codBlockReason?: boolean
+    lastCodFailAt?: boolean
     createdAt?: boolean
     updatedAt?: boolean
     avatar?: boolean
     gender?: boolean
     birthday?: boolean
     phoneNumber?: boolean
+    mustChangePassword?: boolean
+    emailVerified?: boolean
+    failedLoginAttempts?: boolean
+    loginLockedUntil?: boolean
+    lastLoginAt?: boolean
+    lastLoginIp?: boolean
     shopId?: boolean
     hubId?: boolean
     shop?: boolean | User$shopArgs<ExtArgs>
@@ -1677,12 +1986,22 @@ export namespace Prisma {
     status?: boolean
     blockedUntil?: boolean
     blockReason?: boolean
+    codFailCount?: boolean
+    codBlockedUntil?: boolean
+    codBlockReason?: boolean
+    lastCodFailAt?: boolean
     createdAt?: boolean
     updatedAt?: boolean
     avatar?: boolean
     gender?: boolean
     birthday?: boolean
     phoneNumber?: boolean
+    mustChangePassword?: boolean
+    emailVerified?: boolean
+    failedLoginAttempts?: boolean
+    loginLockedUntil?: boolean
+    lastLoginAt?: boolean
+    lastLoginIp?: boolean
     shopId?: boolean
     hubId?: boolean
     shop?: boolean | User$shopArgs<ExtArgs>
@@ -1697,12 +2016,22 @@ export namespace Prisma {
     status?: boolean
     blockedUntil?: boolean
     blockReason?: boolean
+    codFailCount?: boolean
+    codBlockedUntil?: boolean
+    codBlockReason?: boolean
+    lastCodFailAt?: boolean
     createdAt?: boolean
     updatedAt?: boolean
     avatar?: boolean
     gender?: boolean
     birthday?: boolean
     phoneNumber?: boolean
+    mustChangePassword?: boolean
+    emailVerified?: boolean
+    failedLoginAttempts?: boolean
+    loginLockedUntil?: boolean
+    lastLoginAt?: boolean
+    lastLoginIp?: boolean
     shopId?: boolean
     hubId?: boolean
     shop?: boolean | User$shopArgs<ExtArgs>
@@ -1717,17 +2046,27 @@ export namespace Prisma {
     status?: boolean
     blockedUntil?: boolean
     blockReason?: boolean
+    codFailCount?: boolean
+    codBlockedUntil?: boolean
+    codBlockReason?: boolean
+    lastCodFailAt?: boolean
     createdAt?: boolean
     updatedAt?: boolean
     avatar?: boolean
     gender?: boolean
     birthday?: boolean
     phoneNumber?: boolean
+    mustChangePassword?: boolean
+    emailVerified?: boolean
+    failedLoginAttempts?: boolean
+    loginLockedUntil?: boolean
+    lastLoginAt?: boolean
+    lastLoginIp?: boolean
     shopId?: boolean
     hubId?: boolean
   }
 
-  export type UserOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "email" | "password" | "name" | "role" | "status" | "blockedUntil" | "blockReason" | "createdAt" | "updatedAt" | "avatar" | "gender" | "birthday" | "phoneNumber" | "shopId" | "hubId", ExtArgs["result"]["user"]>
+  export type UserOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "email" | "password" | "name" | "role" | "status" | "blockedUntil" | "blockReason" | "codFailCount" | "codBlockedUntil" | "codBlockReason" | "lastCodFailAt" | "createdAt" | "updatedAt" | "avatar" | "gender" | "birthday" | "phoneNumber" | "mustChangePassword" | "emailVerified" | "failedLoginAttempts" | "loginLockedUntil" | "lastLoginAt" | "lastLoginIp" | "shopId" | "hubId", ExtArgs["result"]["user"]>
   export type UserInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     shop?: boolean | User$shopArgs<ExtArgs>
     ownedShop?: boolean | User$ownedShopArgs<ExtArgs>
@@ -1759,12 +2098,22 @@ export namespace Prisma {
       status: string
       blockedUntil: Date | null
       blockReason: string | null
+      codFailCount: number
+      codBlockedUntil: Date | null
+      codBlockReason: string | null
+      lastCodFailAt: Date | null
       createdAt: Date
       updatedAt: Date
       avatar: string | null
       gender: string | null
       birthday: string | null
       phoneNumber: string | null
+      mustChangePassword: boolean
+      emailVerified: boolean
+      failedLoginAttempts: number
+      loginLockedUntil: Date | null
+      lastLoginAt: Date | null
+      lastLoginIp: string | null
       shopId: string | null
       hubId: string | null
     }, ExtArgs["result"]["user"]>
@@ -2202,12 +2551,22 @@ export namespace Prisma {
     readonly status: FieldRef<"User", 'String'>
     readonly blockedUntil: FieldRef<"User", 'DateTime'>
     readonly blockReason: FieldRef<"User", 'String'>
+    readonly codFailCount: FieldRef<"User", 'Int'>
+    readonly codBlockedUntil: FieldRef<"User", 'DateTime'>
+    readonly codBlockReason: FieldRef<"User", 'String'>
+    readonly lastCodFailAt: FieldRef<"User", 'DateTime'>
     readonly createdAt: FieldRef<"User", 'DateTime'>
     readonly updatedAt: FieldRef<"User", 'DateTime'>
     readonly avatar: FieldRef<"User", 'String'>
     readonly gender: FieldRef<"User", 'String'>
     readonly birthday: FieldRef<"User", 'String'>
     readonly phoneNumber: FieldRef<"User", 'String'>
+    readonly mustChangePassword: FieldRef<"User", 'Boolean'>
+    readonly emailVerified: FieldRef<"User", 'Boolean'>
+    readonly failedLoginAttempts: FieldRef<"User", 'Int'>
+    readonly loginLockedUntil: FieldRef<"User", 'DateTime'>
+    readonly lastLoginAt: FieldRef<"User", 'DateTime'>
+    readonly lastLoginIp: FieldRef<"User", 'String'>
     readonly shopId: FieldRef<"User", 'String'>
     readonly hubId: FieldRef<"User", 'String'>
   }
@@ -2729,10 +3088,18 @@ export namespace Prisma {
 
   export type ShopAvgAggregateOutputType = {
     responseRate: number | null
+    penaltyPoints: number | null
+    lateDispatchCount: number | null
+    sellerCancelCount: number | null
+    lostDisputeCount: number | null
   }
 
   export type ShopSumAggregateOutputType = {
     responseRate: number | null
+    penaltyPoints: number | null
+    lateDispatchCount: number | null
+    sellerCancelCount: number | null
+    lostDisputeCount: number | null
   }
 
   export type ShopMinAggregateOutputType = {
@@ -2746,6 +3113,13 @@ export namespace Prisma {
     status: string | null
     blockedUntil: Date | null
     blockReason: string | null
+    penaltyPoints: number | null
+    lateDispatchCount: number | null
+    sellerCancelCount: number | null
+    lostDisputeCount: number | null
+    penaltyTier: string | null
+    flashSaleBlockedUntil: Date | null
+    lastPenaltyAt: Date | null
     email: string | null
     phoneNumber: string | null
     pickupAddress: string | null
@@ -2765,6 +3139,13 @@ export namespace Prisma {
     status: string | null
     blockedUntil: Date | null
     blockReason: string | null
+    penaltyPoints: number | null
+    lateDispatchCount: number | null
+    sellerCancelCount: number | null
+    lostDisputeCount: number | null
+    penaltyTier: string | null
+    flashSaleBlockedUntil: Date | null
+    lastPenaltyAt: Date | null
     email: string | null
     phoneNumber: string | null
     pickupAddress: string | null
@@ -2784,6 +3165,13 @@ export namespace Prisma {
     status: number
     blockedUntil: number
     blockReason: number
+    penaltyPoints: number
+    lateDispatchCount: number
+    sellerCancelCount: number
+    lostDisputeCount: number
+    penaltyTier: number
+    flashSaleBlockedUntil: number
+    lastPenaltyAt: number
     email: number
     phoneNumber: number
     pickupAddress: number
@@ -2796,10 +3184,18 @@ export namespace Prisma {
 
   export type ShopAvgAggregateInputType = {
     responseRate?: true
+    penaltyPoints?: true
+    lateDispatchCount?: true
+    sellerCancelCount?: true
+    lostDisputeCount?: true
   }
 
   export type ShopSumAggregateInputType = {
     responseRate?: true
+    penaltyPoints?: true
+    lateDispatchCount?: true
+    sellerCancelCount?: true
+    lostDisputeCount?: true
   }
 
   export type ShopMinAggregateInputType = {
@@ -2813,6 +3209,13 @@ export namespace Prisma {
     status?: true
     blockedUntil?: true
     blockReason?: true
+    penaltyPoints?: true
+    lateDispatchCount?: true
+    sellerCancelCount?: true
+    lostDisputeCount?: true
+    penaltyTier?: true
+    flashSaleBlockedUntil?: true
+    lastPenaltyAt?: true
     email?: true
     phoneNumber?: true
     pickupAddress?: true
@@ -2832,6 +3235,13 @@ export namespace Prisma {
     status?: true
     blockedUntil?: true
     blockReason?: true
+    penaltyPoints?: true
+    lateDispatchCount?: true
+    sellerCancelCount?: true
+    lostDisputeCount?: true
+    penaltyTier?: true
+    flashSaleBlockedUntil?: true
+    lastPenaltyAt?: true
     email?: true
     phoneNumber?: true
     pickupAddress?: true
@@ -2851,6 +3261,13 @@ export namespace Prisma {
     status?: true
     blockedUntil?: true
     blockReason?: true
+    penaltyPoints?: true
+    lateDispatchCount?: true
+    sellerCancelCount?: true
+    lostDisputeCount?: true
+    penaltyTier?: true
+    flashSaleBlockedUntil?: true
+    lastPenaltyAt?: true
     email?: true
     phoneNumber?: true
     pickupAddress?: true
@@ -2957,6 +3374,13 @@ export namespace Prisma {
     status: string
     blockedUntil: Date | null
     blockReason: string | null
+    penaltyPoints: number
+    lateDispatchCount: number
+    sellerCancelCount: number
+    lostDisputeCount: number
+    penaltyTier: string
+    flashSaleBlockedUntil: Date | null
+    lastPenaltyAt: Date | null
     email: string | null
     phoneNumber: string | null
     pickupAddress: string | null
@@ -2995,6 +3419,13 @@ export namespace Prisma {
     status?: boolean
     blockedUntil?: boolean
     blockReason?: boolean
+    penaltyPoints?: boolean
+    lateDispatchCount?: boolean
+    sellerCancelCount?: boolean
+    lostDisputeCount?: boolean
+    penaltyTier?: boolean
+    flashSaleBlockedUntil?: boolean
+    lastPenaltyAt?: boolean
     email?: boolean
     phoneNumber?: boolean
     pickupAddress?: boolean
@@ -3005,6 +3436,7 @@ export namespace Prisma {
     staff?: boolean | Shop$staffArgs<ExtArgs>
     followers?: boolean | Shop$followersArgs<ExtArgs>
     updateRequests?: boolean | Shop$updateRequestsArgs<ExtArgs>
+    penaltyRecords?: boolean | Shop$penaltyRecordsArgs<ExtArgs>
     _count?: boolean | ShopCountOutputTypeDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["shop"]>
 
@@ -3019,6 +3451,13 @@ export namespace Prisma {
     status?: boolean
     blockedUntil?: boolean
     blockReason?: boolean
+    penaltyPoints?: boolean
+    lateDispatchCount?: boolean
+    sellerCancelCount?: boolean
+    lostDisputeCount?: boolean
+    penaltyTier?: boolean
+    flashSaleBlockedUntil?: boolean
+    lastPenaltyAt?: boolean
     email?: boolean
     phoneNumber?: boolean
     pickupAddress?: boolean
@@ -3039,6 +3478,13 @@ export namespace Prisma {
     status?: boolean
     blockedUntil?: boolean
     blockReason?: boolean
+    penaltyPoints?: boolean
+    lateDispatchCount?: boolean
+    sellerCancelCount?: boolean
+    lostDisputeCount?: boolean
+    penaltyTier?: boolean
+    flashSaleBlockedUntil?: boolean
+    lastPenaltyAt?: boolean
     email?: boolean
     phoneNumber?: boolean
     pickupAddress?: boolean
@@ -3059,6 +3505,13 @@ export namespace Prisma {
     status?: boolean
     blockedUntil?: boolean
     blockReason?: boolean
+    penaltyPoints?: boolean
+    lateDispatchCount?: boolean
+    sellerCancelCount?: boolean
+    lostDisputeCount?: boolean
+    penaltyTier?: boolean
+    flashSaleBlockedUntil?: boolean
+    lastPenaltyAt?: boolean
     email?: boolean
     phoneNumber?: boolean
     pickupAddress?: boolean
@@ -3067,12 +3520,13 @@ export namespace Prisma {
     updatedAt?: boolean
   }
 
-  export type ShopOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "name" | "logo" | "description" | "ownerId" | "responseRate" | "responseTime" | "status" | "blockedUntil" | "blockReason" | "email" | "phoneNumber" | "pickupAddress" | "shippingSettings" | "createdAt" | "updatedAt", ExtArgs["result"]["shop"]>
+  export type ShopOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "name" | "logo" | "description" | "ownerId" | "responseRate" | "responseTime" | "status" | "blockedUntil" | "blockReason" | "penaltyPoints" | "lateDispatchCount" | "sellerCancelCount" | "lostDisputeCount" | "penaltyTier" | "flashSaleBlockedUntil" | "lastPenaltyAt" | "email" | "phoneNumber" | "pickupAddress" | "shippingSettings" | "createdAt" | "updatedAt", ExtArgs["result"]["shop"]>
   export type ShopInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     owner?: boolean | UserDefaultArgs<ExtArgs>
     staff?: boolean | Shop$staffArgs<ExtArgs>
     followers?: boolean | Shop$followersArgs<ExtArgs>
     updateRequests?: boolean | Shop$updateRequestsArgs<ExtArgs>
+    penaltyRecords?: boolean | Shop$penaltyRecordsArgs<ExtArgs>
     _count?: boolean | ShopCountOutputTypeDefaultArgs<ExtArgs>
   }
   export type ShopIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -3089,6 +3543,7 @@ export namespace Prisma {
       staff: Prisma.$UserPayload<ExtArgs>[]
       followers: Prisma.$ShopFollowPayload<ExtArgs>[]
       updateRequests: Prisma.$ShopUpdateRequestPayload<ExtArgs>[]
+      penaltyRecords: Prisma.$ShopPenaltyRecordPayload<ExtArgs>[]
     }
     scalars: $Extensions.GetPayloadResult<{
       id: string
@@ -3101,6 +3556,13 @@ export namespace Prisma {
       status: string
       blockedUntil: Date | null
       blockReason: string | null
+      penaltyPoints: number
+      lateDispatchCount: number
+      sellerCancelCount: number
+      lostDisputeCount: number
+      penaltyTier: string
+      flashSaleBlockedUntil: Date | null
+      lastPenaltyAt: Date | null
       email: string | null
       phoneNumber: string | null
       pickupAddress: string | null
@@ -3505,6 +3967,7 @@ export namespace Prisma {
     staff<T extends Shop$staffArgs<ExtArgs> = {}>(args?: Subset<T, Shop$staffArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     followers<T extends Shop$followersArgs<ExtArgs> = {}>(args?: Subset<T, Shop$followersArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ShopFollowPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     updateRequests<T extends Shop$updateRequestsArgs<ExtArgs> = {}>(args?: Subset<T, Shop$updateRequestsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ShopUpdateRequestPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    penaltyRecords<T extends Shop$penaltyRecordsArgs<ExtArgs> = {}>(args?: Subset<T, Shop$penaltyRecordsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ShopPenaltyRecordPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     /**
      * Attaches callbacks for the resolution and/or rejection of the Promise.
      * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -3544,6 +4007,13 @@ export namespace Prisma {
     readonly status: FieldRef<"Shop", 'String'>
     readonly blockedUntil: FieldRef<"Shop", 'DateTime'>
     readonly blockReason: FieldRef<"Shop", 'String'>
+    readonly penaltyPoints: FieldRef<"Shop", 'Int'>
+    readonly lateDispatchCount: FieldRef<"Shop", 'Int'>
+    readonly sellerCancelCount: FieldRef<"Shop", 'Int'>
+    readonly lostDisputeCount: FieldRef<"Shop", 'Int'>
+    readonly penaltyTier: FieldRef<"Shop", 'String'>
+    readonly flashSaleBlockedUntil: FieldRef<"Shop", 'DateTime'>
+    readonly lastPenaltyAt: FieldRef<"Shop", 'DateTime'>
     readonly email: FieldRef<"Shop", 'String'>
     readonly phoneNumber: FieldRef<"Shop", 'String'>
     readonly pickupAddress: FieldRef<"Shop", 'String'>
@@ -4023,6 +4493,30 @@ export namespace Prisma {
   }
 
   /**
+   * Shop.penaltyRecords
+   */
+  export type Shop$penaltyRecordsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ShopPenaltyRecord
+     */
+    select?: ShopPenaltyRecordSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ShopPenaltyRecord
+     */
+    omit?: ShopPenaltyRecordOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ShopPenaltyRecordInclude<ExtArgs> | null
+    where?: ShopPenaltyRecordWhereInput
+    orderBy?: ShopPenaltyRecordOrderByWithRelationInput | ShopPenaltyRecordOrderByWithRelationInput[]
+    cursor?: ShopPenaltyRecordWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: ShopPenaltyRecordScalarFieldEnum | ShopPenaltyRecordScalarFieldEnum[]
+  }
+
+  /**
    * Shop without action
    */
   export type ShopDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -4038,6 +4532,1142 @@ export namespace Prisma {
      * Choose, which related nodes to fetch as well
      */
     include?: ShopInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model ShopPenaltyRecord
+   */
+
+  export type AggregateShopPenaltyRecord = {
+    _count: ShopPenaltyRecordCountAggregateOutputType | null
+    _avg: ShopPenaltyRecordAvgAggregateOutputType | null
+    _sum: ShopPenaltyRecordSumAggregateOutputType | null
+    _min: ShopPenaltyRecordMinAggregateOutputType | null
+    _max: ShopPenaltyRecordMaxAggregateOutputType | null
+  }
+
+  export type ShopPenaltyRecordAvgAggregateOutputType = {
+    points: number | null
+  }
+
+  export type ShopPenaltyRecordSumAggregateOutputType = {
+    points: number | null
+  }
+
+  export type ShopPenaltyRecordMinAggregateOutputType = {
+    id: string | null
+    shopId: string | null
+    points: number | null
+    reasonType: string | null
+    orderId: string | null
+    description: string | null
+    actor: string | null
+    createdAt: Date | null
+  }
+
+  export type ShopPenaltyRecordMaxAggregateOutputType = {
+    id: string | null
+    shopId: string | null
+    points: number | null
+    reasonType: string | null
+    orderId: string | null
+    description: string | null
+    actor: string | null
+    createdAt: Date | null
+  }
+
+  export type ShopPenaltyRecordCountAggregateOutputType = {
+    id: number
+    shopId: number
+    points: number
+    reasonType: number
+    orderId: number
+    description: number
+    actor: number
+    createdAt: number
+    _all: number
+  }
+
+
+  export type ShopPenaltyRecordAvgAggregateInputType = {
+    points?: true
+  }
+
+  export type ShopPenaltyRecordSumAggregateInputType = {
+    points?: true
+  }
+
+  export type ShopPenaltyRecordMinAggregateInputType = {
+    id?: true
+    shopId?: true
+    points?: true
+    reasonType?: true
+    orderId?: true
+    description?: true
+    actor?: true
+    createdAt?: true
+  }
+
+  export type ShopPenaltyRecordMaxAggregateInputType = {
+    id?: true
+    shopId?: true
+    points?: true
+    reasonType?: true
+    orderId?: true
+    description?: true
+    actor?: true
+    createdAt?: true
+  }
+
+  export type ShopPenaltyRecordCountAggregateInputType = {
+    id?: true
+    shopId?: true
+    points?: true
+    reasonType?: true
+    orderId?: true
+    description?: true
+    actor?: true
+    createdAt?: true
+    _all?: true
+  }
+
+  export type ShopPenaltyRecordAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which ShopPenaltyRecord to aggregate.
+     */
+    where?: ShopPenaltyRecordWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ShopPenaltyRecords to fetch.
+     */
+    orderBy?: ShopPenaltyRecordOrderByWithRelationInput | ShopPenaltyRecordOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: ShopPenaltyRecordWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ShopPenaltyRecords from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ShopPenaltyRecords.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned ShopPenaltyRecords
+    **/
+    _count?: true | ShopPenaltyRecordCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: ShopPenaltyRecordAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: ShopPenaltyRecordSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: ShopPenaltyRecordMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: ShopPenaltyRecordMaxAggregateInputType
+  }
+
+  export type GetShopPenaltyRecordAggregateType<T extends ShopPenaltyRecordAggregateArgs> = {
+        [P in keyof T & keyof AggregateShopPenaltyRecord]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateShopPenaltyRecord[P]>
+      : GetScalarType<T[P], AggregateShopPenaltyRecord[P]>
+  }
+
+
+
+
+  export type ShopPenaltyRecordGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: ShopPenaltyRecordWhereInput
+    orderBy?: ShopPenaltyRecordOrderByWithAggregationInput | ShopPenaltyRecordOrderByWithAggregationInput[]
+    by: ShopPenaltyRecordScalarFieldEnum[] | ShopPenaltyRecordScalarFieldEnum
+    having?: ShopPenaltyRecordScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: ShopPenaltyRecordCountAggregateInputType | true
+    _avg?: ShopPenaltyRecordAvgAggregateInputType
+    _sum?: ShopPenaltyRecordSumAggregateInputType
+    _min?: ShopPenaltyRecordMinAggregateInputType
+    _max?: ShopPenaltyRecordMaxAggregateInputType
+  }
+
+  export type ShopPenaltyRecordGroupByOutputType = {
+    id: string
+    shopId: string
+    points: number
+    reasonType: string
+    orderId: string | null
+    description: string
+    actor: string
+    createdAt: Date
+    _count: ShopPenaltyRecordCountAggregateOutputType | null
+    _avg: ShopPenaltyRecordAvgAggregateOutputType | null
+    _sum: ShopPenaltyRecordSumAggregateOutputType | null
+    _min: ShopPenaltyRecordMinAggregateOutputType | null
+    _max: ShopPenaltyRecordMaxAggregateOutputType | null
+  }
+
+  type GetShopPenaltyRecordGroupByPayload<T extends ShopPenaltyRecordGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<ShopPenaltyRecordGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof ShopPenaltyRecordGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], ShopPenaltyRecordGroupByOutputType[P]>
+            : GetScalarType<T[P], ShopPenaltyRecordGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type ShopPenaltyRecordSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    shopId?: boolean
+    points?: boolean
+    reasonType?: boolean
+    orderId?: boolean
+    description?: boolean
+    actor?: boolean
+    createdAt?: boolean
+    shop?: boolean | ShopDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["shopPenaltyRecord"]>
+
+  export type ShopPenaltyRecordSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    shopId?: boolean
+    points?: boolean
+    reasonType?: boolean
+    orderId?: boolean
+    description?: boolean
+    actor?: boolean
+    createdAt?: boolean
+    shop?: boolean | ShopDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["shopPenaltyRecord"]>
+
+  export type ShopPenaltyRecordSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    shopId?: boolean
+    points?: boolean
+    reasonType?: boolean
+    orderId?: boolean
+    description?: boolean
+    actor?: boolean
+    createdAt?: boolean
+    shop?: boolean | ShopDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["shopPenaltyRecord"]>
+
+  export type ShopPenaltyRecordSelectScalar = {
+    id?: boolean
+    shopId?: boolean
+    points?: boolean
+    reasonType?: boolean
+    orderId?: boolean
+    description?: boolean
+    actor?: boolean
+    createdAt?: boolean
+  }
+
+  export type ShopPenaltyRecordOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "shopId" | "points" | "reasonType" | "orderId" | "description" | "actor" | "createdAt", ExtArgs["result"]["shopPenaltyRecord"]>
+  export type ShopPenaltyRecordInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    shop?: boolean | ShopDefaultArgs<ExtArgs>
+  }
+  export type ShopPenaltyRecordIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    shop?: boolean | ShopDefaultArgs<ExtArgs>
+  }
+  export type ShopPenaltyRecordIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    shop?: boolean | ShopDefaultArgs<ExtArgs>
+  }
+
+  export type $ShopPenaltyRecordPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "ShopPenaltyRecord"
+    objects: {
+      shop: Prisma.$ShopPayload<ExtArgs>
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      shopId: string
+      points: number
+      reasonType: string
+      orderId: string | null
+      description: string
+      actor: string
+      createdAt: Date
+    }, ExtArgs["result"]["shopPenaltyRecord"]>
+    composites: {}
+  }
+
+  type ShopPenaltyRecordGetPayload<S extends boolean | null | undefined | ShopPenaltyRecordDefaultArgs> = $Result.GetResult<Prisma.$ShopPenaltyRecordPayload, S>
+
+  type ShopPenaltyRecordCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<ShopPenaltyRecordFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: ShopPenaltyRecordCountAggregateInputType | true
+    }
+
+  export interface ShopPenaltyRecordDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['ShopPenaltyRecord'], meta: { name: 'ShopPenaltyRecord' } }
+    /**
+     * Find zero or one ShopPenaltyRecord that matches the filter.
+     * @param {ShopPenaltyRecordFindUniqueArgs} args - Arguments to find a ShopPenaltyRecord
+     * @example
+     * // Get one ShopPenaltyRecord
+     * const shopPenaltyRecord = await prisma.shopPenaltyRecord.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends ShopPenaltyRecordFindUniqueArgs>(args: SelectSubset<T, ShopPenaltyRecordFindUniqueArgs<ExtArgs>>): Prisma__ShopPenaltyRecordClient<$Result.GetResult<Prisma.$ShopPenaltyRecordPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one ShopPenaltyRecord that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {ShopPenaltyRecordFindUniqueOrThrowArgs} args - Arguments to find a ShopPenaltyRecord
+     * @example
+     * // Get one ShopPenaltyRecord
+     * const shopPenaltyRecord = await prisma.shopPenaltyRecord.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends ShopPenaltyRecordFindUniqueOrThrowArgs>(args: SelectSubset<T, ShopPenaltyRecordFindUniqueOrThrowArgs<ExtArgs>>): Prisma__ShopPenaltyRecordClient<$Result.GetResult<Prisma.$ShopPenaltyRecordPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first ShopPenaltyRecord that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ShopPenaltyRecordFindFirstArgs} args - Arguments to find a ShopPenaltyRecord
+     * @example
+     * // Get one ShopPenaltyRecord
+     * const shopPenaltyRecord = await prisma.shopPenaltyRecord.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends ShopPenaltyRecordFindFirstArgs>(args?: SelectSubset<T, ShopPenaltyRecordFindFirstArgs<ExtArgs>>): Prisma__ShopPenaltyRecordClient<$Result.GetResult<Prisma.$ShopPenaltyRecordPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first ShopPenaltyRecord that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ShopPenaltyRecordFindFirstOrThrowArgs} args - Arguments to find a ShopPenaltyRecord
+     * @example
+     * // Get one ShopPenaltyRecord
+     * const shopPenaltyRecord = await prisma.shopPenaltyRecord.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends ShopPenaltyRecordFindFirstOrThrowArgs>(args?: SelectSubset<T, ShopPenaltyRecordFindFirstOrThrowArgs<ExtArgs>>): Prisma__ShopPenaltyRecordClient<$Result.GetResult<Prisma.$ShopPenaltyRecordPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more ShopPenaltyRecords that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ShopPenaltyRecordFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all ShopPenaltyRecords
+     * const shopPenaltyRecords = await prisma.shopPenaltyRecord.findMany()
+     * 
+     * // Get first 10 ShopPenaltyRecords
+     * const shopPenaltyRecords = await prisma.shopPenaltyRecord.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const shopPenaltyRecordWithIdOnly = await prisma.shopPenaltyRecord.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends ShopPenaltyRecordFindManyArgs>(args?: SelectSubset<T, ShopPenaltyRecordFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ShopPenaltyRecordPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a ShopPenaltyRecord.
+     * @param {ShopPenaltyRecordCreateArgs} args - Arguments to create a ShopPenaltyRecord.
+     * @example
+     * // Create one ShopPenaltyRecord
+     * const ShopPenaltyRecord = await prisma.shopPenaltyRecord.create({
+     *   data: {
+     *     // ... data to create a ShopPenaltyRecord
+     *   }
+     * })
+     * 
+     */
+    create<T extends ShopPenaltyRecordCreateArgs>(args: SelectSubset<T, ShopPenaltyRecordCreateArgs<ExtArgs>>): Prisma__ShopPenaltyRecordClient<$Result.GetResult<Prisma.$ShopPenaltyRecordPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many ShopPenaltyRecords.
+     * @param {ShopPenaltyRecordCreateManyArgs} args - Arguments to create many ShopPenaltyRecords.
+     * @example
+     * // Create many ShopPenaltyRecords
+     * const shopPenaltyRecord = await prisma.shopPenaltyRecord.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends ShopPenaltyRecordCreateManyArgs>(args?: SelectSubset<T, ShopPenaltyRecordCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many ShopPenaltyRecords and returns the data saved in the database.
+     * @param {ShopPenaltyRecordCreateManyAndReturnArgs} args - Arguments to create many ShopPenaltyRecords.
+     * @example
+     * // Create many ShopPenaltyRecords
+     * const shopPenaltyRecord = await prisma.shopPenaltyRecord.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many ShopPenaltyRecords and only return the `id`
+     * const shopPenaltyRecordWithIdOnly = await prisma.shopPenaltyRecord.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends ShopPenaltyRecordCreateManyAndReturnArgs>(args?: SelectSubset<T, ShopPenaltyRecordCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ShopPenaltyRecordPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a ShopPenaltyRecord.
+     * @param {ShopPenaltyRecordDeleteArgs} args - Arguments to delete one ShopPenaltyRecord.
+     * @example
+     * // Delete one ShopPenaltyRecord
+     * const ShopPenaltyRecord = await prisma.shopPenaltyRecord.delete({
+     *   where: {
+     *     // ... filter to delete one ShopPenaltyRecord
+     *   }
+     * })
+     * 
+     */
+    delete<T extends ShopPenaltyRecordDeleteArgs>(args: SelectSubset<T, ShopPenaltyRecordDeleteArgs<ExtArgs>>): Prisma__ShopPenaltyRecordClient<$Result.GetResult<Prisma.$ShopPenaltyRecordPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one ShopPenaltyRecord.
+     * @param {ShopPenaltyRecordUpdateArgs} args - Arguments to update one ShopPenaltyRecord.
+     * @example
+     * // Update one ShopPenaltyRecord
+     * const shopPenaltyRecord = await prisma.shopPenaltyRecord.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends ShopPenaltyRecordUpdateArgs>(args: SelectSubset<T, ShopPenaltyRecordUpdateArgs<ExtArgs>>): Prisma__ShopPenaltyRecordClient<$Result.GetResult<Prisma.$ShopPenaltyRecordPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more ShopPenaltyRecords.
+     * @param {ShopPenaltyRecordDeleteManyArgs} args - Arguments to filter ShopPenaltyRecords to delete.
+     * @example
+     * // Delete a few ShopPenaltyRecords
+     * const { count } = await prisma.shopPenaltyRecord.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends ShopPenaltyRecordDeleteManyArgs>(args?: SelectSubset<T, ShopPenaltyRecordDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more ShopPenaltyRecords.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ShopPenaltyRecordUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many ShopPenaltyRecords
+     * const shopPenaltyRecord = await prisma.shopPenaltyRecord.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends ShopPenaltyRecordUpdateManyArgs>(args: SelectSubset<T, ShopPenaltyRecordUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more ShopPenaltyRecords and returns the data updated in the database.
+     * @param {ShopPenaltyRecordUpdateManyAndReturnArgs} args - Arguments to update many ShopPenaltyRecords.
+     * @example
+     * // Update many ShopPenaltyRecords
+     * const shopPenaltyRecord = await prisma.shopPenaltyRecord.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more ShopPenaltyRecords and only return the `id`
+     * const shopPenaltyRecordWithIdOnly = await prisma.shopPenaltyRecord.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends ShopPenaltyRecordUpdateManyAndReturnArgs>(args: SelectSubset<T, ShopPenaltyRecordUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ShopPenaltyRecordPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one ShopPenaltyRecord.
+     * @param {ShopPenaltyRecordUpsertArgs} args - Arguments to update or create a ShopPenaltyRecord.
+     * @example
+     * // Update or create a ShopPenaltyRecord
+     * const shopPenaltyRecord = await prisma.shopPenaltyRecord.upsert({
+     *   create: {
+     *     // ... data to create a ShopPenaltyRecord
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the ShopPenaltyRecord we want to update
+     *   }
+     * })
+     */
+    upsert<T extends ShopPenaltyRecordUpsertArgs>(args: SelectSubset<T, ShopPenaltyRecordUpsertArgs<ExtArgs>>): Prisma__ShopPenaltyRecordClient<$Result.GetResult<Prisma.$ShopPenaltyRecordPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of ShopPenaltyRecords.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ShopPenaltyRecordCountArgs} args - Arguments to filter ShopPenaltyRecords to count.
+     * @example
+     * // Count the number of ShopPenaltyRecords
+     * const count = await prisma.shopPenaltyRecord.count({
+     *   where: {
+     *     // ... the filter for the ShopPenaltyRecords we want to count
+     *   }
+     * })
+    **/
+    count<T extends ShopPenaltyRecordCountArgs>(
+      args?: Subset<T, ShopPenaltyRecordCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], ShopPenaltyRecordCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a ShopPenaltyRecord.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ShopPenaltyRecordAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends ShopPenaltyRecordAggregateArgs>(args: Subset<T, ShopPenaltyRecordAggregateArgs>): Prisma.PrismaPromise<GetShopPenaltyRecordAggregateType<T>>
+
+    /**
+     * Group by ShopPenaltyRecord.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ShopPenaltyRecordGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends ShopPenaltyRecordGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: ShopPenaltyRecordGroupByArgs['orderBy'] }
+        : { orderBy?: ShopPenaltyRecordGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, ShopPenaltyRecordGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetShopPenaltyRecordGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the ShopPenaltyRecord model
+   */
+  readonly fields: ShopPenaltyRecordFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for ShopPenaltyRecord.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__ShopPenaltyRecordClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    shop<T extends ShopDefaultArgs<ExtArgs> = {}>(args?: Subset<T, ShopDefaultArgs<ExtArgs>>): Prisma__ShopClient<$Result.GetResult<Prisma.$ShopPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the ShopPenaltyRecord model
+   */
+  interface ShopPenaltyRecordFieldRefs {
+    readonly id: FieldRef<"ShopPenaltyRecord", 'String'>
+    readonly shopId: FieldRef<"ShopPenaltyRecord", 'String'>
+    readonly points: FieldRef<"ShopPenaltyRecord", 'Int'>
+    readonly reasonType: FieldRef<"ShopPenaltyRecord", 'String'>
+    readonly orderId: FieldRef<"ShopPenaltyRecord", 'String'>
+    readonly description: FieldRef<"ShopPenaltyRecord", 'String'>
+    readonly actor: FieldRef<"ShopPenaltyRecord", 'String'>
+    readonly createdAt: FieldRef<"ShopPenaltyRecord", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * ShopPenaltyRecord findUnique
+   */
+  export type ShopPenaltyRecordFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ShopPenaltyRecord
+     */
+    select?: ShopPenaltyRecordSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ShopPenaltyRecord
+     */
+    omit?: ShopPenaltyRecordOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ShopPenaltyRecordInclude<ExtArgs> | null
+    /**
+     * Filter, which ShopPenaltyRecord to fetch.
+     */
+    where: ShopPenaltyRecordWhereUniqueInput
+  }
+
+  /**
+   * ShopPenaltyRecord findUniqueOrThrow
+   */
+  export type ShopPenaltyRecordFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ShopPenaltyRecord
+     */
+    select?: ShopPenaltyRecordSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ShopPenaltyRecord
+     */
+    omit?: ShopPenaltyRecordOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ShopPenaltyRecordInclude<ExtArgs> | null
+    /**
+     * Filter, which ShopPenaltyRecord to fetch.
+     */
+    where: ShopPenaltyRecordWhereUniqueInput
+  }
+
+  /**
+   * ShopPenaltyRecord findFirst
+   */
+  export type ShopPenaltyRecordFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ShopPenaltyRecord
+     */
+    select?: ShopPenaltyRecordSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ShopPenaltyRecord
+     */
+    omit?: ShopPenaltyRecordOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ShopPenaltyRecordInclude<ExtArgs> | null
+    /**
+     * Filter, which ShopPenaltyRecord to fetch.
+     */
+    where?: ShopPenaltyRecordWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ShopPenaltyRecords to fetch.
+     */
+    orderBy?: ShopPenaltyRecordOrderByWithRelationInput | ShopPenaltyRecordOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for ShopPenaltyRecords.
+     */
+    cursor?: ShopPenaltyRecordWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ShopPenaltyRecords from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ShopPenaltyRecords.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of ShopPenaltyRecords.
+     */
+    distinct?: ShopPenaltyRecordScalarFieldEnum | ShopPenaltyRecordScalarFieldEnum[]
+  }
+
+  /**
+   * ShopPenaltyRecord findFirstOrThrow
+   */
+  export type ShopPenaltyRecordFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ShopPenaltyRecord
+     */
+    select?: ShopPenaltyRecordSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ShopPenaltyRecord
+     */
+    omit?: ShopPenaltyRecordOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ShopPenaltyRecordInclude<ExtArgs> | null
+    /**
+     * Filter, which ShopPenaltyRecord to fetch.
+     */
+    where?: ShopPenaltyRecordWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ShopPenaltyRecords to fetch.
+     */
+    orderBy?: ShopPenaltyRecordOrderByWithRelationInput | ShopPenaltyRecordOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for ShopPenaltyRecords.
+     */
+    cursor?: ShopPenaltyRecordWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ShopPenaltyRecords from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ShopPenaltyRecords.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of ShopPenaltyRecords.
+     */
+    distinct?: ShopPenaltyRecordScalarFieldEnum | ShopPenaltyRecordScalarFieldEnum[]
+  }
+
+  /**
+   * ShopPenaltyRecord findMany
+   */
+  export type ShopPenaltyRecordFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ShopPenaltyRecord
+     */
+    select?: ShopPenaltyRecordSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ShopPenaltyRecord
+     */
+    omit?: ShopPenaltyRecordOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ShopPenaltyRecordInclude<ExtArgs> | null
+    /**
+     * Filter, which ShopPenaltyRecords to fetch.
+     */
+    where?: ShopPenaltyRecordWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ShopPenaltyRecords to fetch.
+     */
+    orderBy?: ShopPenaltyRecordOrderByWithRelationInput | ShopPenaltyRecordOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing ShopPenaltyRecords.
+     */
+    cursor?: ShopPenaltyRecordWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ShopPenaltyRecords from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ShopPenaltyRecords.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of ShopPenaltyRecords.
+     */
+    distinct?: ShopPenaltyRecordScalarFieldEnum | ShopPenaltyRecordScalarFieldEnum[]
+  }
+
+  /**
+   * ShopPenaltyRecord create
+   */
+  export type ShopPenaltyRecordCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ShopPenaltyRecord
+     */
+    select?: ShopPenaltyRecordSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ShopPenaltyRecord
+     */
+    omit?: ShopPenaltyRecordOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ShopPenaltyRecordInclude<ExtArgs> | null
+    /**
+     * The data needed to create a ShopPenaltyRecord.
+     */
+    data: XOR<ShopPenaltyRecordCreateInput, ShopPenaltyRecordUncheckedCreateInput>
+  }
+
+  /**
+   * ShopPenaltyRecord createMany
+   */
+  export type ShopPenaltyRecordCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many ShopPenaltyRecords.
+     */
+    data: ShopPenaltyRecordCreateManyInput | ShopPenaltyRecordCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * ShopPenaltyRecord createManyAndReturn
+   */
+  export type ShopPenaltyRecordCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ShopPenaltyRecord
+     */
+    select?: ShopPenaltyRecordSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the ShopPenaltyRecord
+     */
+    omit?: ShopPenaltyRecordOmit<ExtArgs> | null
+    /**
+     * The data used to create many ShopPenaltyRecords.
+     */
+    data: ShopPenaltyRecordCreateManyInput | ShopPenaltyRecordCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ShopPenaltyRecordIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * ShopPenaltyRecord update
+   */
+  export type ShopPenaltyRecordUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ShopPenaltyRecord
+     */
+    select?: ShopPenaltyRecordSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ShopPenaltyRecord
+     */
+    omit?: ShopPenaltyRecordOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ShopPenaltyRecordInclude<ExtArgs> | null
+    /**
+     * The data needed to update a ShopPenaltyRecord.
+     */
+    data: XOR<ShopPenaltyRecordUpdateInput, ShopPenaltyRecordUncheckedUpdateInput>
+    /**
+     * Choose, which ShopPenaltyRecord to update.
+     */
+    where: ShopPenaltyRecordWhereUniqueInput
+  }
+
+  /**
+   * ShopPenaltyRecord updateMany
+   */
+  export type ShopPenaltyRecordUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update ShopPenaltyRecords.
+     */
+    data: XOR<ShopPenaltyRecordUpdateManyMutationInput, ShopPenaltyRecordUncheckedUpdateManyInput>
+    /**
+     * Filter which ShopPenaltyRecords to update
+     */
+    where?: ShopPenaltyRecordWhereInput
+    /**
+     * Limit how many ShopPenaltyRecords to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * ShopPenaltyRecord updateManyAndReturn
+   */
+  export type ShopPenaltyRecordUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ShopPenaltyRecord
+     */
+    select?: ShopPenaltyRecordSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the ShopPenaltyRecord
+     */
+    omit?: ShopPenaltyRecordOmit<ExtArgs> | null
+    /**
+     * The data used to update ShopPenaltyRecords.
+     */
+    data: XOR<ShopPenaltyRecordUpdateManyMutationInput, ShopPenaltyRecordUncheckedUpdateManyInput>
+    /**
+     * Filter which ShopPenaltyRecords to update
+     */
+    where?: ShopPenaltyRecordWhereInput
+    /**
+     * Limit how many ShopPenaltyRecords to update.
+     */
+    limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ShopPenaltyRecordIncludeUpdateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * ShopPenaltyRecord upsert
+   */
+  export type ShopPenaltyRecordUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ShopPenaltyRecord
+     */
+    select?: ShopPenaltyRecordSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ShopPenaltyRecord
+     */
+    omit?: ShopPenaltyRecordOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ShopPenaltyRecordInclude<ExtArgs> | null
+    /**
+     * The filter to search for the ShopPenaltyRecord to update in case it exists.
+     */
+    where: ShopPenaltyRecordWhereUniqueInput
+    /**
+     * In case the ShopPenaltyRecord found by the `where` argument doesn't exist, create a new ShopPenaltyRecord with this data.
+     */
+    create: XOR<ShopPenaltyRecordCreateInput, ShopPenaltyRecordUncheckedCreateInput>
+    /**
+     * In case the ShopPenaltyRecord was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<ShopPenaltyRecordUpdateInput, ShopPenaltyRecordUncheckedUpdateInput>
+  }
+
+  /**
+   * ShopPenaltyRecord delete
+   */
+  export type ShopPenaltyRecordDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ShopPenaltyRecord
+     */
+    select?: ShopPenaltyRecordSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ShopPenaltyRecord
+     */
+    omit?: ShopPenaltyRecordOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ShopPenaltyRecordInclude<ExtArgs> | null
+    /**
+     * Filter which ShopPenaltyRecord to delete.
+     */
+    where: ShopPenaltyRecordWhereUniqueInput
+  }
+
+  /**
+   * ShopPenaltyRecord deleteMany
+   */
+  export type ShopPenaltyRecordDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which ShopPenaltyRecords to delete
+     */
+    where?: ShopPenaltyRecordWhereInput
+    /**
+     * Limit how many ShopPenaltyRecords to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * ShopPenaltyRecord without action
+   */
+  export type ShopPenaltyRecordDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ShopPenaltyRecord
+     */
+    select?: ShopPenaltyRecordSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ShopPenaltyRecord
+     */
+    omit?: ShopPenaltyRecordOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ShopPenaltyRecordInclude<ExtArgs> | null
   }
 
 
@@ -8507,6 +10137,1079 @@ export namespace Prisma {
 
 
   /**
+   * Model EmailOtp
+   */
+
+  export type AggregateEmailOtp = {
+    _count: EmailOtpCountAggregateOutputType | null
+    _avg: EmailOtpAvgAggregateOutputType | null
+    _sum: EmailOtpSumAggregateOutputType | null
+    _min: EmailOtpMinAggregateOutputType | null
+    _max: EmailOtpMaxAggregateOutputType | null
+  }
+
+  export type EmailOtpAvgAggregateOutputType = {
+    attempts: number | null
+  }
+
+  export type EmailOtpSumAggregateOutputType = {
+    attempts: number | null
+  }
+
+  export type EmailOtpMinAggregateOutputType = {
+    id: string | null
+    email: string | null
+    purpose: string | null
+    codeHash: string | null
+    attempts: number | null
+    expiresAt: Date | null
+    usedAt: Date | null
+    createdAt: Date | null
+  }
+
+  export type EmailOtpMaxAggregateOutputType = {
+    id: string | null
+    email: string | null
+    purpose: string | null
+    codeHash: string | null
+    attempts: number | null
+    expiresAt: Date | null
+    usedAt: Date | null
+    createdAt: Date | null
+  }
+
+  export type EmailOtpCountAggregateOutputType = {
+    id: number
+    email: number
+    purpose: number
+    codeHash: number
+    attempts: number
+    expiresAt: number
+    usedAt: number
+    createdAt: number
+    _all: number
+  }
+
+
+  export type EmailOtpAvgAggregateInputType = {
+    attempts?: true
+  }
+
+  export type EmailOtpSumAggregateInputType = {
+    attempts?: true
+  }
+
+  export type EmailOtpMinAggregateInputType = {
+    id?: true
+    email?: true
+    purpose?: true
+    codeHash?: true
+    attempts?: true
+    expiresAt?: true
+    usedAt?: true
+    createdAt?: true
+  }
+
+  export type EmailOtpMaxAggregateInputType = {
+    id?: true
+    email?: true
+    purpose?: true
+    codeHash?: true
+    attempts?: true
+    expiresAt?: true
+    usedAt?: true
+    createdAt?: true
+  }
+
+  export type EmailOtpCountAggregateInputType = {
+    id?: true
+    email?: true
+    purpose?: true
+    codeHash?: true
+    attempts?: true
+    expiresAt?: true
+    usedAt?: true
+    createdAt?: true
+    _all?: true
+  }
+
+  export type EmailOtpAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which EmailOtp to aggregate.
+     */
+    where?: EmailOtpWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of EmailOtps to fetch.
+     */
+    orderBy?: EmailOtpOrderByWithRelationInput | EmailOtpOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: EmailOtpWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` EmailOtps from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` EmailOtps.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned EmailOtps
+    **/
+    _count?: true | EmailOtpCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: EmailOtpAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: EmailOtpSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: EmailOtpMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: EmailOtpMaxAggregateInputType
+  }
+
+  export type GetEmailOtpAggregateType<T extends EmailOtpAggregateArgs> = {
+        [P in keyof T & keyof AggregateEmailOtp]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateEmailOtp[P]>
+      : GetScalarType<T[P], AggregateEmailOtp[P]>
+  }
+
+
+
+
+  export type EmailOtpGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: EmailOtpWhereInput
+    orderBy?: EmailOtpOrderByWithAggregationInput | EmailOtpOrderByWithAggregationInput[]
+    by: EmailOtpScalarFieldEnum[] | EmailOtpScalarFieldEnum
+    having?: EmailOtpScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: EmailOtpCountAggregateInputType | true
+    _avg?: EmailOtpAvgAggregateInputType
+    _sum?: EmailOtpSumAggregateInputType
+    _min?: EmailOtpMinAggregateInputType
+    _max?: EmailOtpMaxAggregateInputType
+  }
+
+  export type EmailOtpGroupByOutputType = {
+    id: string
+    email: string
+    purpose: string
+    codeHash: string
+    attempts: number
+    expiresAt: Date
+    usedAt: Date | null
+    createdAt: Date
+    _count: EmailOtpCountAggregateOutputType | null
+    _avg: EmailOtpAvgAggregateOutputType | null
+    _sum: EmailOtpSumAggregateOutputType | null
+    _min: EmailOtpMinAggregateOutputType | null
+    _max: EmailOtpMaxAggregateOutputType | null
+  }
+
+  type GetEmailOtpGroupByPayload<T extends EmailOtpGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<EmailOtpGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof EmailOtpGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], EmailOtpGroupByOutputType[P]>
+            : GetScalarType<T[P], EmailOtpGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type EmailOtpSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    email?: boolean
+    purpose?: boolean
+    codeHash?: boolean
+    attempts?: boolean
+    expiresAt?: boolean
+    usedAt?: boolean
+    createdAt?: boolean
+  }, ExtArgs["result"]["emailOtp"]>
+
+  export type EmailOtpSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    email?: boolean
+    purpose?: boolean
+    codeHash?: boolean
+    attempts?: boolean
+    expiresAt?: boolean
+    usedAt?: boolean
+    createdAt?: boolean
+  }, ExtArgs["result"]["emailOtp"]>
+
+  export type EmailOtpSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    email?: boolean
+    purpose?: boolean
+    codeHash?: boolean
+    attempts?: boolean
+    expiresAt?: boolean
+    usedAt?: boolean
+    createdAt?: boolean
+  }, ExtArgs["result"]["emailOtp"]>
+
+  export type EmailOtpSelectScalar = {
+    id?: boolean
+    email?: boolean
+    purpose?: boolean
+    codeHash?: boolean
+    attempts?: boolean
+    expiresAt?: boolean
+    usedAt?: boolean
+    createdAt?: boolean
+  }
+
+  export type EmailOtpOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "email" | "purpose" | "codeHash" | "attempts" | "expiresAt" | "usedAt" | "createdAt", ExtArgs["result"]["emailOtp"]>
+
+  export type $EmailOtpPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "EmailOtp"
+    objects: {}
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      email: string
+      purpose: string
+      codeHash: string
+      attempts: number
+      expiresAt: Date
+      usedAt: Date | null
+      createdAt: Date
+    }, ExtArgs["result"]["emailOtp"]>
+    composites: {}
+  }
+
+  type EmailOtpGetPayload<S extends boolean | null | undefined | EmailOtpDefaultArgs> = $Result.GetResult<Prisma.$EmailOtpPayload, S>
+
+  type EmailOtpCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<EmailOtpFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: EmailOtpCountAggregateInputType | true
+    }
+
+  export interface EmailOtpDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['EmailOtp'], meta: { name: 'EmailOtp' } }
+    /**
+     * Find zero or one EmailOtp that matches the filter.
+     * @param {EmailOtpFindUniqueArgs} args - Arguments to find a EmailOtp
+     * @example
+     * // Get one EmailOtp
+     * const emailOtp = await prisma.emailOtp.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends EmailOtpFindUniqueArgs>(args: SelectSubset<T, EmailOtpFindUniqueArgs<ExtArgs>>): Prisma__EmailOtpClient<$Result.GetResult<Prisma.$EmailOtpPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one EmailOtp that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {EmailOtpFindUniqueOrThrowArgs} args - Arguments to find a EmailOtp
+     * @example
+     * // Get one EmailOtp
+     * const emailOtp = await prisma.emailOtp.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends EmailOtpFindUniqueOrThrowArgs>(args: SelectSubset<T, EmailOtpFindUniqueOrThrowArgs<ExtArgs>>): Prisma__EmailOtpClient<$Result.GetResult<Prisma.$EmailOtpPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first EmailOtp that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {EmailOtpFindFirstArgs} args - Arguments to find a EmailOtp
+     * @example
+     * // Get one EmailOtp
+     * const emailOtp = await prisma.emailOtp.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends EmailOtpFindFirstArgs>(args?: SelectSubset<T, EmailOtpFindFirstArgs<ExtArgs>>): Prisma__EmailOtpClient<$Result.GetResult<Prisma.$EmailOtpPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first EmailOtp that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {EmailOtpFindFirstOrThrowArgs} args - Arguments to find a EmailOtp
+     * @example
+     * // Get one EmailOtp
+     * const emailOtp = await prisma.emailOtp.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends EmailOtpFindFirstOrThrowArgs>(args?: SelectSubset<T, EmailOtpFindFirstOrThrowArgs<ExtArgs>>): Prisma__EmailOtpClient<$Result.GetResult<Prisma.$EmailOtpPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more EmailOtps that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {EmailOtpFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all EmailOtps
+     * const emailOtps = await prisma.emailOtp.findMany()
+     * 
+     * // Get first 10 EmailOtps
+     * const emailOtps = await prisma.emailOtp.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const emailOtpWithIdOnly = await prisma.emailOtp.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends EmailOtpFindManyArgs>(args?: SelectSubset<T, EmailOtpFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$EmailOtpPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a EmailOtp.
+     * @param {EmailOtpCreateArgs} args - Arguments to create a EmailOtp.
+     * @example
+     * // Create one EmailOtp
+     * const EmailOtp = await prisma.emailOtp.create({
+     *   data: {
+     *     // ... data to create a EmailOtp
+     *   }
+     * })
+     * 
+     */
+    create<T extends EmailOtpCreateArgs>(args: SelectSubset<T, EmailOtpCreateArgs<ExtArgs>>): Prisma__EmailOtpClient<$Result.GetResult<Prisma.$EmailOtpPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many EmailOtps.
+     * @param {EmailOtpCreateManyArgs} args - Arguments to create many EmailOtps.
+     * @example
+     * // Create many EmailOtps
+     * const emailOtp = await prisma.emailOtp.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends EmailOtpCreateManyArgs>(args?: SelectSubset<T, EmailOtpCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many EmailOtps and returns the data saved in the database.
+     * @param {EmailOtpCreateManyAndReturnArgs} args - Arguments to create many EmailOtps.
+     * @example
+     * // Create many EmailOtps
+     * const emailOtp = await prisma.emailOtp.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many EmailOtps and only return the `id`
+     * const emailOtpWithIdOnly = await prisma.emailOtp.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends EmailOtpCreateManyAndReturnArgs>(args?: SelectSubset<T, EmailOtpCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$EmailOtpPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a EmailOtp.
+     * @param {EmailOtpDeleteArgs} args - Arguments to delete one EmailOtp.
+     * @example
+     * // Delete one EmailOtp
+     * const EmailOtp = await prisma.emailOtp.delete({
+     *   where: {
+     *     // ... filter to delete one EmailOtp
+     *   }
+     * })
+     * 
+     */
+    delete<T extends EmailOtpDeleteArgs>(args: SelectSubset<T, EmailOtpDeleteArgs<ExtArgs>>): Prisma__EmailOtpClient<$Result.GetResult<Prisma.$EmailOtpPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one EmailOtp.
+     * @param {EmailOtpUpdateArgs} args - Arguments to update one EmailOtp.
+     * @example
+     * // Update one EmailOtp
+     * const emailOtp = await prisma.emailOtp.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends EmailOtpUpdateArgs>(args: SelectSubset<T, EmailOtpUpdateArgs<ExtArgs>>): Prisma__EmailOtpClient<$Result.GetResult<Prisma.$EmailOtpPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more EmailOtps.
+     * @param {EmailOtpDeleteManyArgs} args - Arguments to filter EmailOtps to delete.
+     * @example
+     * // Delete a few EmailOtps
+     * const { count } = await prisma.emailOtp.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends EmailOtpDeleteManyArgs>(args?: SelectSubset<T, EmailOtpDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more EmailOtps.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {EmailOtpUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many EmailOtps
+     * const emailOtp = await prisma.emailOtp.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends EmailOtpUpdateManyArgs>(args: SelectSubset<T, EmailOtpUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more EmailOtps and returns the data updated in the database.
+     * @param {EmailOtpUpdateManyAndReturnArgs} args - Arguments to update many EmailOtps.
+     * @example
+     * // Update many EmailOtps
+     * const emailOtp = await prisma.emailOtp.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more EmailOtps and only return the `id`
+     * const emailOtpWithIdOnly = await prisma.emailOtp.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends EmailOtpUpdateManyAndReturnArgs>(args: SelectSubset<T, EmailOtpUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$EmailOtpPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one EmailOtp.
+     * @param {EmailOtpUpsertArgs} args - Arguments to update or create a EmailOtp.
+     * @example
+     * // Update or create a EmailOtp
+     * const emailOtp = await prisma.emailOtp.upsert({
+     *   create: {
+     *     // ... data to create a EmailOtp
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the EmailOtp we want to update
+     *   }
+     * })
+     */
+    upsert<T extends EmailOtpUpsertArgs>(args: SelectSubset<T, EmailOtpUpsertArgs<ExtArgs>>): Prisma__EmailOtpClient<$Result.GetResult<Prisma.$EmailOtpPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of EmailOtps.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {EmailOtpCountArgs} args - Arguments to filter EmailOtps to count.
+     * @example
+     * // Count the number of EmailOtps
+     * const count = await prisma.emailOtp.count({
+     *   where: {
+     *     // ... the filter for the EmailOtps we want to count
+     *   }
+     * })
+    **/
+    count<T extends EmailOtpCountArgs>(
+      args?: Subset<T, EmailOtpCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], EmailOtpCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a EmailOtp.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {EmailOtpAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends EmailOtpAggregateArgs>(args: Subset<T, EmailOtpAggregateArgs>): Prisma.PrismaPromise<GetEmailOtpAggregateType<T>>
+
+    /**
+     * Group by EmailOtp.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {EmailOtpGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends EmailOtpGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: EmailOtpGroupByArgs['orderBy'] }
+        : { orderBy?: EmailOtpGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, EmailOtpGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetEmailOtpGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the EmailOtp model
+   */
+  readonly fields: EmailOtpFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for EmailOtp.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__EmailOtpClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the EmailOtp model
+   */
+  interface EmailOtpFieldRefs {
+    readonly id: FieldRef<"EmailOtp", 'String'>
+    readonly email: FieldRef<"EmailOtp", 'String'>
+    readonly purpose: FieldRef<"EmailOtp", 'String'>
+    readonly codeHash: FieldRef<"EmailOtp", 'String'>
+    readonly attempts: FieldRef<"EmailOtp", 'Int'>
+    readonly expiresAt: FieldRef<"EmailOtp", 'DateTime'>
+    readonly usedAt: FieldRef<"EmailOtp", 'DateTime'>
+    readonly createdAt: FieldRef<"EmailOtp", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * EmailOtp findUnique
+   */
+  export type EmailOtpFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EmailOtp
+     */
+    select?: EmailOtpSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the EmailOtp
+     */
+    omit?: EmailOtpOmit<ExtArgs> | null
+    /**
+     * Filter, which EmailOtp to fetch.
+     */
+    where: EmailOtpWhereUniqueInput
+  }
+
+  /**
+   * EmailOtp findUniqueOrThrow
+   */
+  export type EmailOtpFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EmailOtp
+     */
+    select?: EmailOtpSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the EmailOtp
+     */
+    omit?: EmailOtpOmit<ExtArgs> | null
+    /**
+     * Filter, which EmailOtp to fetch.
+     */
+    where: EmailOtpWhereUniqueInput
+  }
+
+  /**
+   * EmailOtp findFirst
+   */
+  export type EmailOtpFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EmailOtp
+     */
+    select?: EmailOtpSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the EmailOtp
+     */
+    omit?: EmailOtpOmit<ExtArgs> | null
+    /**
+     * Filter, which EmailOtp to fetch.
+     */
+    where?: EmailOtpWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of EmailOtps to fetch.
+     */
+    orderBy?: EmailOtpOrderByWithRelationInput | EmailOtpOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for EmailOtps.
+     */
+    cursor?: EmailOtpWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` EmailOtps from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` EmailOtps.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of EmailOtps.
+     */
+    distinct?: EmailOtpScalarFieldEnum | EmailOtpScalarFieldEnum[]
+  }
+
+  /**
+   * EmailOtp findFirstOrThrow
+   */
+  export type EmailOtpFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EmailOtp
+     */
+    select?: EmailOtpSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the EmailOtp
+     */
+    omit?: EmailOtpOmit<ExtArgs> | null
+    /**
+     * Filter, which EmailOtp to fetch.
+     */
+    where?: EmailOtpWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of EmailOtps to fetch.
+     */
+    orderBy?: EmailOtpOrderByWithRelationInput | EmailOtpOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for EmailOtps.
+     */
+    cursor?: EmailOtpWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` EmailOtps from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` EmailOtps.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of EmailOtps.
+     */
+    distinct?: EmailOtpScalarFieldEnum | EmailOtpScalarFieldEnum[]
+  }
+
+  /**
+   * EmailOtp findMany
+   */
+  export type EmailOtpFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EmailOtp
+     */
+    select?: EmailOtpSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the EmailOtp
+     */
+    omit?: EmailOtpOmit<ExtArgs> | null
+    /**
+     * Filter, which EmailOtps to fetch.
+     */
+    where?: EmailOtpWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of EmailOtps to fetch.
+     */
+    orderBy?: EmailOtpOrderByWithRelationInput | EmailOtpOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing EmailOtps.
+     */
+    cursor?: EmailOtpWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` EmailOtps from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` EmailOtps.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of EmailOtps.
+     */
+    distinct?: EmailOtpScalarFieldEnum | EmailOtpScalarFieldEnum[]
+  }
+
+  /**
+   * EmailOtp create
+   */
+  export type EmailOtpCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EmailOtp
+     */
+    select?: EmailOtpSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the EmailOtp
+     */
+    omit?: EmailOtpOmit<ExtArgs> | null
+    /**
+     * The data needed to create a EmailOtp.
+     */
+    data: XOR<EmailOtpCreateInput, EmailOtpUncheckedCreateInput>
+  }
+
+  /**
+   * EmailOtp createMany
+   */
+  export type EmailOtpCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many EmailOtps.
+     */
+    data: EmailOtpCreateManyInput | EmailOtpCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * EmailOtp createManyAndReturn
+   */
+  export type EmailOtpCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EmailOtp
+     */
+    select?: EmailOtpSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the EmailOtp
+     */
+    omit?: EmailOtpOmit<ExtArgs> | null
+    /**
+     * The data used to create many EmailOtps.
+     */
+    data: EmailOtpCreateManyInput | EmailOtpCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * EmailOtp update
+   */
+  export type EmailOtpUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EmailOtp
+     */
+    select?: EmailOtpSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the EmailOtp
+     */
+    omit?: EmailOtpOmit<ExtArgs> | null
+    /**
+     * The data needed to update a EmailOtp.
+     */
+    data: XOR<EmailOtpUpdateInput, EmailOtpUncheckedUpdateInput>
+    /**
+     * Choose, which EmailOtp to update.
+     */
+    where: EmailOtpWhereUniqueInput
+  }
+
+  /**
+   * EmailOtp updateMany
+   */
+  export type EmailOtpUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update EmailOtps.
+     */
+    data: XOR<EmailOtpUpdateManyMutationInput, EmailOtpUncheckedUpdateManyInput>
+    /**
+     * Filter which EmailOtps to update
+     */
+    where?: EmailOtpWhereInput
+    /**
+     * Limit how many EmailOtps to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * EmailOtp updateManyAndReturn
+   */
+  export type EmailOtpUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EmailOtp
+     */
+    select?: EmailOtpSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the EmailOtp
+     */
+    omit?: EmailOtpOmit<ExtArgs> | null
+    /**
+     * The data used to update EmailOtps.
+     */
+    data: XOR<EmailOtpUpdateManyMutationInput, EmailOtpUncheckedUpdateManyInput>
+    /**
+     * Filter which EmailOtps to update
+     */
+    where?: EmailOtpWhereInput
+    /**
+     * Limit how many EmailOtps to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * EmailOtp upsert
+   */
+  export type EmailOtpUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EmailOtp
+     */
+    select?: EmailOtpSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the EmailOtp
+     */
+    omit?: EmailOtpOmit<ExtArgs> | null
+    /**
+     * The filter to search for the EmailOtp to update in case it exists.
+     */
+    where: EmailOtpWhereUniqueInput
+    /**
+     * In case the EmailOtp found by the `where` argument doesn't exist, create a new EmailOtp with this data.
+     */
+    create: XOR<EmailOtpCreateInput, EmailOtpUncheckedCreateInput>
+    /**
+     * In case the EmailOtp was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<EmailOtpUpdateInput, EmailOtpUncheckedUpdateInput>
+  }
+
+  /**
+   * EmailOtp delete
+   */
+  export type EmailOtpDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EmailOtp
+     */
+    select?: EmailOtpSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the EmailOtp
+     */
+    omit?: EmailOtpOmit<ExtArgs> | null
+    /**
+     * Filter which EmailOtp to delete.
+     */
+    where: EmailOtpWhereUniqueInput
+  }
+
+  /**
+   * EmailOtp deleteMany
+   */
+  export type EmailOtpDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which EmailOtps to delete
+     */
+    where?: EmailOtpWhereInput
+    /**
+     * Limit how many EmailOtps to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * EmailOtp without action
+   */
+  export type EmailOtpDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EmailOtp
+     */
+    select?: EmailOtpSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the EmailOtp
+     */
+    omit?: EmailOtpOmit<ExtArgs> | null
+  }
+
+
+  /**
    * Enums
    */
 
@@ -8529,12 +11232,22 @@ export namespace Prisma {
     status: 'status',
     blockedUntil: 'blockedUntil',
     blockReason: 'blockReason',
+    codFailCount: 'codFailCount',
+    codBlockedUntil: 'codBlockedUntil',
+    codBlockReason: 'codBlockReason',
+    lastCodFailAt: 'lastCodFailAt',
     createdAt: 'createdAt',
     updatedAt: 'updatedAt',
     avatar: 'avatar',
     gender: 'gender',
     birthday: 'birthday',
     phoneNumber: 'phoneNumber',
+    mustChangePassword: 'mustChangePassword',
+    emailVerified: 'emailVerified',
+    failedLoginAttempts: 'failedLoginAttempts',
+    loginLockedUntil: 'loginLockedUntil',
+    lastLoginAt: 'lastLoginAt',
+    lastLoginIp: 'lastLoginIp',
     shopId: 'shopId',
     hubId: 'hubId'
   };
@@ -8553,6 +11266,13 @@ export namespace Prisma {
     status: 'status',
     blockedUntil: 'blockedUntil',
     blockReason: 'blockReason',
+    penaltyPoints: 'penaltyPoints',
+    lateDispatchCount: 'lateDispatchCount',
+    sellerCancelCount: 'sellerCancelCount',
+    lostDisputeCount: 'lostDisputeCount',
+    penaltyTier: 'penaltyTier',
+    flashSaleBlockedUntil: 'flashSaleBlockedUntil',
+    lastPenaltyAt: 'lastPenaltyAt',
     email: 'email',
     phoneNumber: 'phoneNumber',
     pickupAddress: 'pickupAddress',
@@ -8562,6 +11282,20 @@ export namespace Prisma {
   };
 
   export type ShopScalarFieldEnum = (typeof ShopScalarFieldEnum)[keyof typeof ShopScalarFieldEnum]
+
+
+  export const ShopPenaltyRecordScalarFieldEnum: {
+    id: 'id',
+    shopId: 'shopId',
+    points: 'points',
+    reasonType: 'reasonType',
+    orderId: 'orderId',
+    description: 'description',
+    actor: 'actor',
+    createdAt: 'createdAt'
+  };
+
+  export type ShopPenaltyRecordScalarFieldEnum = (typeof ShopPenaltyRecordScalarFieldEnum)[keyof typeof ShopPenaltyRecordScalarFieldEnum]
 
 
   export const ShopFollowScalarFieldEnum: {
@@ -8624,6 +11358,20 @@ export namespace Prisma {
   };
 
   export type ShopUpdateRequestScalarFieldEnum = (typeof ShopUpdateRequestScalarFieldEnum)[keyof typeof ShopUpdateRequestScalarFieldEnum]
+
+
+  export const EmailOtpScalarFieldEnum: {
+    id: 'id',
+    email: 'email',
+    purpose: 'purpose',
+    codeHash: 'codeHash',
+    attempts: 'attempts',
+    expiresAt: 'expiresAt',
+    usedAt: 'usedAt',
+    createdAt: 'createdAt'
+  };
+
+  export type EmailOtpScalarFieldEnum = (typeof EmailOtpScalarFieldEnum)[keyof typeof EmailOtpScalarFieldEnum]
 
 
   export const SortOrder: {
@@ -8763,12 +11511,22 @@ export namespace Prisma {
     status?: StringFilter<"User"> | string
     blockedUntil?: DateTimeNullableFilter<"User"> | Date | string | null
     blockReason?: StringNullableFilter<"User"> | string | null
+    codFailCount?: IntFilter<"User"> | number
+    codBlockedUntil?: DateTimeNullableFilter<"User"> | Date | string | null
+    codBlockReason?: StringNullableFilter<"User"> | string | null
+    lastCodFailAt?: DateTimeNullableFilter<"User"> | Date | string | null
     createdAt?: DateTimeFilter<"User"> | Date | string
     updatedAt?: DateTimeFilter<"User"> | Date | string
     avatar?: StringNullableFilter<"User"> | string | null
     gender?: StringNullableFilter<"User"> | string | null
     birthday?: StringNullableFilter<"User"> | string | null
     phoneNumber?: StringNullableFilter<"User"> | string | null
+    mustChangePassword?: BoolFilter<"User"> | boolean
+    emailVerified?: BoolFilter<"User"> | boolean
+    failedLoginAttempts?: IntFilter<"User"> | number
+    loginLockedUntil?: DateTimeNullableFilter<"User"> | Date | string | null
+    lastLoginAt?: DateTimeNullableFilter<"User"> | Date | string | null
+    lastLoginIp?: StringNullableFilter<"User"> | string | null
     shopId?: StringNullableFilter<"User"> | string | null
     hubId?: StringNullableFilter<"User"> | string | null
     shop?: XOR<ShopNullableScalarRelationFilter, ShopWhereInput> | null
@@ -8786,12 +11544,22 @@ export namespace Prisma {
     status?: SortOrder
     blockedUntil?: SortOrderInput | SortOrder
     blockReason?: SortOrderInput | SortOrder
+    codFailCount?: SortOrder
+    codBlockedUntil?: SortOrderInput | SortOrder
+    codBlockReason?: SortOrderInput | SortOrder
+    lastCodFailAt?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
     avatar?: SortOrderInput | SortOrder
     gender?: SortOrderInput | SortOrder
     birthday?: SortOrderInput | SortOrder
     phoneNumber?: SortOrderInput | SortOrder
+    mustChangePassword?: SortOrder
+    emailVerified?: SortOrder
+    failedLoginAttempts?: SortOrder
+    loginLockedUntil?: SortOrderInput | SortOrder
+    lastLoginAt?: SortOrderInput | SortOrder
+    lastLoginIp?: SortOrderInput | SortOrder
     shopId?: SortOrderInput | SortOrder
     hubId?: SortOrderInput | SortOrder
     shop?: ShopOrderByWithRelationInput
@@ -8812,12 +11580,22 @@ export namespace Prisma {
     status?: StringFilter<"User"> | string
     blockedUntil?: DateTimeNullableFilter<"User"> | Date | string | null
     blockReason?: StringNullableFilter<"User"> | string | null
+    codFailCount?: IntFilter<"User"> | number
+    codBlockedUntil?: DateTimeNullableFilter<"User"> | Date | string | null
+    codBlockReason?: StringNullableFilter<"User"> | string | null
+    lastCodFailAt?: DateTimeNullableFilter<"User"> | Date | string | null
     createdAt?: DateTimeFilter<"User"> | Date | string
     updatedAt?: DateTimeFilter<"User"> | Date | string
     avatar?: StringNullableFilter<"User"> | string | null
     gender?: StringNullableFilter<"User"> | string | null
     birthday?: StringNullableFilter<"User"> | string | null
     phoneNumber?: StringNullableFilter<"User"> | string | null
+    mustChangePassword?: BoolFilter<"User"> | boolean
+    emailVerified?: BoolFilter<"User"> | boolean
+    failedLoginAttempts?: IntFilter<"User"> | number
+    loginLockedUntil?: DateTimeNullableFilter<"User"> | Date | string | null
+    lastLoginAt?: DateTimeNullableFilter<"User"> | Date | string | null
+    lastLoginIp?: StringNullableFilter<"User"> | string | null
     shopId?: StringNullableFilter<"User"> | string | null
     hubId?: StringNullableFilter<"User"> | string | null
     shop?: XOR<ShopNullableScalarRelationFilter, ShopWhereInput> | null
@@ -8835,17 +11613,29 @@ export namespace Prisma {
     status?: SortOrder
     blockedUntil?: SortOrderInput | SortOrder
     blockReason?: SortOrderInput | SortOrder
+    codFailCount?: SortOrder
+    codBlockedUntil?: SortOrderInput | SortOrder
+    codBlockReason?: SortOrderInput | SortOrder
+    lastCodFailAt?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
     avatar?: SortOrderInput | SortOrder
     gender?: SortOrderInput | SortOrder
     birthday?: SortOrderInput | SortOrder
     phoneNumber?: SortOrderInput | SortOrder
+    mustChangePassword?: SortOrder
+    emailVerified?: SortOrder
+    failedLoginAttempts?: SortOrder
+    loginLockedUntil?: SortOrderInput | SortOrder
+    lastLoginAt?: SortOrderInput | SortOrder
+    lastLoginIp?: SortOrderInput | SortOrder
     shopId?: SortOrderInput | SortOrder
     hubId?: SortOrderInput | SortOrder
     _count?: UserCountOrderByAggregateInput
+    _avg?: UserAvgOrderByAggregateInput
     _max?: UserMaxOrderByAggregateInput
     _min?: UserMinOrderByAggregateInput
+    _sum?: UserSumOrderByAggregateInput
   }
 
   export type UserScalarWhereWithAggregatesInput = {
@@ -8860,12 +11650,22 @@ export namespace Prisma {
     status?: StringWithAggregatesFilter<"User"> | string
     blockedUntil?: DateTimeNullableWithAggregatesFilter<"User"> | Date | string | null
     blockReason?: StringNullableWithAggregatesFilter<"User"> | string | null
+    codFailCount?: IntWithAggregatesFilter<"User"> | number
+    codBlockedUntil?: DateTimeNullableWithAggregatesFilter<"User"> | Date | string | null
+    codBlockReason?: StringNullableWithAggregatesFilter<"User"> | string | null
+    lastCodFailAt?: DateTimeNullableWithAggregatesFilter<"User"> | Date | string | null
     createdAt?: DateTimeWithAggregatesFilter<"User"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"User"> | Date | string
     avatar?: StringNullableWithAggregatesFilter<"User"> | string | null
     gender?: StringNullableWithAggregatesFilter<"User"> | string | null
     birthday?: StringNullableWithAggregatesFilter<"User"> | string | null
     phoneNumber?: StringNullableWithAggregatesFilter<"User"> | string | null
+    mustChangePassword?: BoolWithAggregatesFilter<"User"> | boolean
+    emailVerified?: BoolWithAggregatesFilter<"User"> | boolean
+    failedLoginAttempts?: IntWithAggregatesFilter<"User"> | number
+    loginLockedUntil?: DateTimeNullableWithAggregatesFilter<"User"> | Date | string | null
+    lastLoginAt?: DateTimeNullableWithAggregatesFilter<"User"> | Date | string | null
+    lastLoginIp?: StringNullableWithAggregatesFilter<"User"> | string | null
     shopId?: StringNullableWithAggregatesFilter<"User"> | string | null
     hubId?: StringNullableWithAggregatesFilter<"User"> | string | null
   }
@@ -8884,6 +11684,13 @@ export namespace Prisma {
     status?: StringFilter<"Shop"> | string
     blockedUntil?: DateTimeNullableFilter<"Shop"> | Date | string | null
     blockReason?: StringNullableFilter<"Shop"> | string | null
+    penaltyPoints?: IntFilter<"Shop"> | number
+    lateDispatchCount?: IntFilter<"Shop"> | number
+    sellerCancelCount?: IntFilter<"Shop"> | number
+    lostDisputeCount?: IntFilter<"Shop"> | number
+    penaltyTier?: StringFilter<"Shop"> | string
+    flashSaleBlockedUntil?: DateTimeNullableFilter<"Shop"> | Date | string | null
+    lastPenaltyAt?: DateTimeNullableFilter<"Shop"> | Date | string | null
     email?: StringNullableFilter<"Shop"> | string | null
     phoneNumber?: StringNullableFilter<"Shop"> | string | null
     pickupAddress?: StringNullableFilter<"Shop"> | string | null
@@ -8894,6 +11701,7 @@ export namespace Prisma {
     staff?: UserListRelationFilter
     followers?: ShopFollowListRelationFilter
     updateRequests?: ShopUpdateRequestListRelationFilter
+    penaltyRecords?: ShopPenaltyRecordListRelationFilter
   }
 
   export type ShopOrderByWithRelationInput = {
@@ -8907,6 +11715,13 @@ export namespace Prisma {
     status?: SortOrder
     blockedUntil?: SortOrderInput | SortOrder
     blockReason?: SortOrderInput | SortOrder
+    penaltyPoints?: SortOrder
+    lateDispatchCount?: SortOrder
+    sellerCancelCount?: SortOrder
+    lostDisputeCount?: SortOrder
+    penaltyTier?: SortOrder
+    flashSaleBlockedUntil?: SortOrderInput | SortOrder
+    lastPenaltyAt?: SortOrderInput | SortOrder
     email?: SortOrderInput | SortOrder
     phoneNumber?: SortOrderInput | SortOrder
     pickupAddress?: SortOrderInput | SortOrder
@@ -8917,6 +11732,7 @@ export namespace Prisma {
     staff?: UserOrderByRelationAggregateInput
     followers?: ShopFollowOrderByRelationAggregateInput
     updateRequests?: ShopUpdateRequestOrderByRelationAggregateInput
+    penaltyRecords?: ShopPenaltyRecordOrderByRelationAggregateInput
   }
 
   export type ShopWhereUniqueInput = Prisma.AtLeast<{
@@ -8933,6 +11749,13 @@ export namespace Prisma {
     status?: StringFilter<"Shop"> | string
     blockedUntil?: DateTimeNullableFilter<"Shop"> | Date | string | null
     blockReason?: StringNullableFilter<"Shop"> | string | null
+    penaltyPoints?: IntFilter<"Shop"> | number
+    lateDispatchCount?: IntFilter<"Shop"> | number
+    sellerCancelCount?: IntFilter<"Shop"> | number
+    lostDisputeCount?: IntFilter<"Shop"> | number
+    penaltyTier?: StringFilter<"Shop"> | string
+    flashSaleBlockedUntil?: DateTimeNullableFilter<"Shop"> | Date | string | null
+    lastPenaltyAt?: DateTimeNullableFilter<"Shop"> | Date | string | null
     email?: StringNullableFilter<"Shop"> | string | null
     phoneNumber?: StringNullableFilter<"Shop"> | string | null
     pickupAddress?: StringNullableFilter<"Shop"> | string | null
@@ -8943,6 +11766,7 @@ export namespace Prisma {
     staff?: UserListRelationFilter
     followers?: ShopFollowListRelationFilter
     updateRequests?: ShopUpdateRequestListRelationFilter
+    penaltyRecords?: ShopPenaltyRecordListRelationFilter
   }, "id" | "ownerId">
 
   export type ShopOrderByWithAggregationInput = {
@@ -8956,6 +11780,13 @@ export namespace Prisma {
     status?: SortOrder
     blockedUntil?: SortOrderInput | SortOrder
     blockReason?: SortOrderInput | SortOrder
+    penaltyPoints?: SortOrder
+    lateDispatchCount?: SortOrder
+    sellerCancelCount?: SortOrder
+    lostDisputeCount?: SortOrder
+    penaltyTier?: SortOrder
+    flashSaleBlockedUntil?: SortOrderInput | SortOrder
+    lastPenaltyAt?: SortOrderInput | SortOrder
     email?: SortOrderInput | SortOrder
     phoneNumber?: SortOrderInput | SortOrder
     pickupAddress?: SortOrderInput | SortOrder
@@ -8983,12 +11814,91 @@ export namespace Prisma {
     status?: StringWithAggregatesFilter<"Shop"> | string
     blockedUntil?: DateTimeNullableWithAggregatesFilter<"Shop"> | Date | string | null
     blockReason?: StringNullableWithAggregatesFilter<"Shop"> | string | null
+    penaltyPoints?: IntWithAggregatesFilter<"Shop"> | number
+    lateDispatchCount?: IntWithAggregatesFilter<"Shop"> | number
+    sellerCancelCount?: IntWithAggregatesFilter<"Shop"> | number
+    lostDisputeCount?: IntWithAggregatesFilter<"Shop"> | number
+    penaltyTier?: StringWithAggregatesFilter<"Shop"> | string
+    flashSaleBlockedUntil?: DateTimeNullableWithAggregatesFilter<"Shop"> | Date | string | null
+    lastPenaltyAt?: DateTimeNullableWithAggregatesFilter<"Shop"> | Date | string | null
     email?: StringNullableWithAggregatesFilter<"Shop"> | string | null
     phoneNumber?: StringNullableWithAggregatesFilter<"Shop"> | string | null
     pickupAddress?: StringNullableWithAggregatesFilter<"Shop"> | string | null
     shippingSettings?: StringNullableWithAggregatesFilter<"Shop"> | string | null
     createdAt?: DateTimeWithAggregatesFilter<"Shop"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"Shop"> | Date | string
+  }
+
+  export type ShopPenaltyRecordWhereInput = {
+    AND?: ShopPenaltyRecordWhereInput | ShopPenaltyRecordWhereInput[]
+    OR?: ShopPenaltyRecordWhereInput[]
+    NOT?: ShopPenaltyRecordWhereInput | ShopPenaltyRecordWhereInput[]
+    id?: StringFilter<"ShopPenaltyRecord"> | string
+    shopId?: StringFilter<"ShopPenaltyRecord"> | string
+    points?: IntFilter<"ShopPenaltyRecord"> | number
+    reasonType?: StringFilter<"ShopPenaltyRecord"> | string
+    orderId?: StringNullableFilter<"ShopPenaltyRecord"> | string | null
+    description?: StringFilter<"ShopPenaltyRecord"> | string
+    actor?: StringFilter<"ShopPenaltyRecord"> | string
+    createdAt?: DateTimeFilter<"ShopPenaltyRecord"> | Date | string
+    shop?: XOR<ShopScalarRelationFilter, ShopWhereInput>
+  }
+
+  export type ShopPenaltyRecordOrderByWithRelationInput = {
+    id?: SortOrder
+    shopId?: SortOrder
+    points?: SortOrder
+    reasonType?: SortOrder
+    orderId?: SortOrderInput | SortOrder
+    description?: SortOrder
+    actor?: SortOrder
+    createdAt?: SortOrder
+    shop?: ShopOrderByWithRelationInput
+  }
+
+  export type ShopPenaltyRecordWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    AND?: ShopPenaltyRecordWhereInput | ShopPenaltyRecordWhereInput[]
+    OR?: ShopPenaltyRecordWhereInput[]
+    NOT?: ShopPenaltyRecordWhereInput | ShopPenaltyRecordWhereInput[]
+    shopId?: StringFilter<"ShopPenaltyRecord"> | string
+    points?: IntFilter<"ShopPenaltyRecord"> | number
+    reasonType?: StringFilter<"ShopPenaltyRecord"> | string
+    orderId?: StringNullableFilter<"ShopPenaltyRecord"> | string | null
+    description?: StringFilter<"ShopPenaltyRecord"> | string
+    actor?: StringFilter<"ShopPenaltyRecord"> | string
+    createdAt?: DateTimeFilter<"ShopPenaltyRecord"> | Date | string
+    shop?: XOR<ShopScalarRelationFilter, ShopWhereInput>
+  }, "id">
+
+  export type ShopPenaltyRecordOrderByWithAggregationInput = {
+    id?: SortOrder
+    shopId?: SortOrder
+    points?: SortOrder
+    reasonType?: SortOrder
+    orderId?: SortOrderInput | SortOrder
+    description?: SortOrder
+    actor?: SortOrder
+    createdAt?: SortOrder
+    _count?: ShopPenaltyRecordCountOrderByAggregateInput
+    _avg?: ShopPenaltyRecordAvgOrderByAggregateInput
+    _max?: ShopPenaltyRecordMaxOrderByAggregateInput
+    _min?: ShopPenaltyRecordMinOrderByAggregateInput
+    _sum?: ShopPenaltyRecordSumOrderByAggregateInput
+  }
+
+  export type ShopPenaltyRecordScalarWhereWithAggregatesInput = {
+    AND?: ShopPenaltyRecordScalarWhereWithAggregatesInput | ShopPenaltyRecordScalarWhereWithAggregatesInput[]
+    OR?: ShopPenaltyRecordScalarWhereWithAggregatesInput[]
+    NOT?: ShopPenaltyRecordScalarWhereWithAggregatesInput | ShopPenaltyRecordScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"ShopPenaltyRecord"> | string
+    shopId?: StringWithAggregatesFilter<"ShopPenaltyRecord"> | string
+    points?: IntWithAggregatesFilter<"ShopPenaltyRecord"> | number
+    reasonType?: StringWithAggregatesFilter<"ShopPenaltyRecord"> | string
+    orderId?: StringNullableWithAggregatesFilter<"ShopPenaltyRecord"> | string | null
+    description?: StringWithAggregatesFilter<"ShopPenaltyRecord"> | string
+    actor?: StringWithAggregatesFilter<"ShopPenaltyRecord"> | string
+    createdAt?: DateTimeWithAggregatesFilter<"ShopPenaltyRecord"> | Date | string
   }
 
   export type ShopFollowWhereInput = {
@@ -9304,6 +12214,75 @@ export namespace Prisma {
     updatedAt?: DateTimeWithAggregatesFilter<"ShopUpdateRequest"> | Date | string
   }
 
+  export type EmailOtpWhereInput = {
+    AND?: EmailOtpWhereInput | EmailOtpWhereInput[]
+    OR?: EmailOtpWhereInput[]
+    NOT?: EmailOtpWhereInput | EmailOtpWhereInput[]
+    id?: StringFilter<"EmailOtp"> | string
+    email?: StringFilter<"EmailOtp"> | string
+    purpose?: StringFilter<"EmailOtp"> | string
+    codeHash?: StringFilter<"EmailOtp"> | string
+    attempts?: IntFilter<"EmailOtp"> | number
+    expiresAt?: DateTimeFilter<"EmailOtp"> | Date | string
+    usedAt?: DateTimeNullableFilter<"EmailOtp"> | Date | string | null
+    createdAt?: DateTimeFilter<"EmailOtp"> | Date | string
+  }
+
+  export type EmailOtpOrderByWithRelationInput = {
+    id?: SortOrder
+    email?: SortOrder
+    purpose?: SortOrder
+    codeHash?: SortOrder
+    attempts?: SortOrder
+    expiresAt?: SortOrder
+    usedAt?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type EmailOtpWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    AND?: EmailOtpWhereInput | EmailOtpWhereInput[]
+    OR?: EmailOtpWhereInput[]
+    NOT?: EmailOtpWhereInput | EmailOtpWhereInput[]
+    email?: StringFilter<"EmailOtp"> | string
+    purpose?: StringFilter<"EmailOtp"> | string
+    codeHash?: StringFilter<"EmailOtp"> | string
+    attempts?: IntFilter<"EmailOtp"> | number
+    expiresAt?: DateTimeFilter<"EmailOtp"> | Date | string
+    usedAt?: DateTimeNullableFilter<"EmailOtp"> | Date | string | null
+    createdAt?: DateTimeFilter<"EmailOtp"> | Date | string
+  }, "id">
+
+  export type EmailOtpOrderByWithAggregationInput = {
+    id?: SortOrder
+    email?: SortOrder
+    purpose?: SortOrder
+    codeHash?: SortOrder
+    attempts?: SortOrder
+    expiresAt?: SortOrder
+    usedAt?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    _count?: EmailOtpCountOrderByAggregateInput
+    _avg?: EmailOtpAvgOrderByAggregateInput
+    _max?: EmailOtpMaxOrderByAggregateInput
+    _min?: EmailOtpMinOrderByAggregateInput
+    _sum?: EmailOtpSumOrderByAggregateInput
+  }
+
+  export type EmailOtpScalarWhereWithAggregatesInput = {
+    AND?: EmailOtpScalarWhereWithAggregatesInput | EmailOtpScalarWhereWithAggregatesInput[]
+    OR?: EmailOtpScalarWhereWithAggregatesInput[]
+    NOT?: EmailOtpScalarWhereWithAggregatesInput | EmailOtpScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"EmailOtp"> | string
+    email?: StringWithAggregatesFilter<"EmailOtp"> | string
+    purpose?: StringWithAggregatesFilter<"EmailOtp"> | string
+    codeHash?: StringWithAggregatesFilter<"EmailOtp"> | string
+    attempts?: IntWithAggregatesFilter<"EmailOtp"> | number
+    expiresAt?: DateTimeWithAggregatesFilter<"EmailOtp"> | Date | string
+    usedAt?: DateTimeNullableWithAggregatesFilter<"EmailOtp"> | Date | string | null
+    createdAt?: DateTimeWithAggregatesFilter<"EmailOtp"> | Date | string
+  }
+
   export type UserCreateInput = {
     id?: string
     email: string
@@ -9313,12 +12292,22 @@ export namespace Prisma {
     status?: string
     blockedUntil?: Date | string | null
     blockReason?: string | null
+    codFailCount?: number
+    codBlockedUntil?: Date | string | null
+    codBlockReason?: string | null
+    lastCodFailAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     avatar?: string | null
     gender?: string | null
     birthday?: string | null
     phoneNumber?: string | null
+    mustChangePassword?: boolean
+    emailVerified?: boolean
+    failedLoginAttempts?: number
+    loginLockedUntil?: Date | string | null
+    lastLoginAt?: Date | string | null
+    lastLoginIp?: string | null
     hubId?: string | null
     shop?: ShopCreateNestedOneWithoutStaffInput
     ownedShop?: ShopCreateNestedOneWithoutOwnerInput
@@ -9335,12 +12324,22 @@ export namespace Prisma {
     status?: string
     blockedUntil?: Date | string | null
     blockReason?: string | null
+    codFailCount?: number
+    codBlockedUntil?: Date | string | null
+    codBlockReason?: string | null
+    lastCodFailAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     avatar?: string | null
     gender?: string | null
     birthday?: string | null
     phoneNumber?: string | null
+    mustChangePassword?: boolean
+    emailVerified?: boolean
+    failedLoginAttempts?: number
+    loginLockedUntil?: Date | string | null
+    lastLoginAt?: Date | string | null
+    lastLoginIp?: string | null
     shopId?: string | null
     hubId?: string | null
     ownedShop?: ShopUncheckedCreateNestedOneWithoutOwnerInput
@@ -9357,12 +12356,22 @@ export namespace Prisma {
     status?: StringFieldUpdateOperationsInput | string
     blockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     blockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    codFailCount?: IntFieldUpdateOperationsInput | number
+    codBlockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    codBlockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    lastCodFailAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     avatar?: NullableStringFieldUpdateOperationsInput | string | null
     gender?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableStringFieldUpdateOperationsInput | string | null
     phoneNumber?: NullableStringFieldUpdateOperationsInput | string | null
+    mustChangePassword?: BoolFieldUpdateOperationsInput | boolean
+    emailVerified?: BoolFieldUpdateOperationsInput | boolean
+    failedLoginAttempts?: IntFieldUpdateOperationsInput | number
+    loginLockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginIp?: NullableStringFieldUpdateOperationsInput | string | null
     hubId?: NullableStringFieldUpdateOperationsInput | string | null
     shop?: ShopUpdateOneWithoutStaffNestedInput
     ownedShop?: ShopUpdateOneWithoutOwnerNestedInput
@@ -9379,12 +12388,22 @@ export namespace Prisma {
     status?: StringFieldUpdateOperationsInput | string
     blockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     blockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    codFailCount?: IntFieldUpdateOperationsInput | number
+    codBlockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    codBlockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    lastCodFailAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     avatar?: NullableStringFieldUpdateOperationsInput | string | null
     gender?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableStringFieldUpdateOperationsInput | string | null
     phoneNumber?: NullableStringFieldUpdateOperationsInput | string | null
+    mustChangePassword?: BoolFieldUpdateOperationsInput | boolean
+    emailVerified?: BoolFieldUpdateOperationsInput | boolean
+    failedLoginAttempts?: IntFieldUpdateOperationsInput | number
+    loginLockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginIp?: NullableStringFieldUpdateOperationsInput | string | null
     shopId?: NullableStringFieldUpdateOperationsInput | string | null
     hubId?: NullableStringFieldUpdateOperationsInput | string | null
     ownedShop?: ShopUncheckedUpdateOneWithoutOwnerNestedInput
@@ -9401,12 +12420,22 @@ export namespace Prisma {
     status?: string
     blockedUntil?: Date | string | null
     blockReason?: string | null
+    codFailCount?: number
+    codBlockedUntil?: Date | string | null
+    codBlockReason?: string | null
+    lastCodFailAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     avatar?: string | null
     gender?: string | null
     birthday?: string | null
     phoneNumber?: string | null
+    mustChangePassword?: boolean
+    emailVerified?: boolean
+    failedLoginAttempts?: number
+    loginLockedUntil?: Date | string | null
+    lastLoginAt?: Date | string | null
+    lastLoginIp?: string | null
     shopId?: string | null
     hubId?: string | null
   }
@@ -9420,12 +12449,22 @@ export namespace Prisma {
     status?: StringFieldUpdateOperationsInput | string
     blockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     blockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    codFailCount?: IntFieldUpdateOperationsInput | number
+    codBlockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    codBlockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    lastCodFailAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     avatar?: NullableStringFieldUpdateOperationsInput | string | null
     gender?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableStringFieldUpdateOperationsInput | string | null
     phoneNumber?: NullableStringFieldUpdateOperationsInput | string | null
+    mustChangePassword?: BoolFieldUpdateOperationsInput | boolean
+    emailVerified?: BoolFieldUpdateOperationsInput | boolean
+    failedLoginAttempts?: IntFieldUpdateOperationsInput | number
+    loginLockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginIp?: NullableStringFieldUpdateOperationsInput | string | null
     hubId?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
@@ -9438,12 +12477,22 @@ export namespace Prisma {
     status?: StringFieldUpdateOperationsInput | string
     blockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     blockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    codFailCount?: IntFieldUpdateOperationsInput | number
+    codBlockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    codBlockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    lastCodFailAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     avatar?: NullableStringFieldUpdateOperationsInput | string | null
     gender?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableStringFieldUpdateOperationsInput | string | null
     phoneNumber?: NullableStringFieldUpdateOperationsInput | string | null
+    mustChangePassword?: BoolFieldUpdateOperationsInput | boolean
+    emailVerified?: BoolFieldUpdateOperationsInput | boolean
+    failedLoginAttempts?: IntFieldUpdateOperationsInput | number
+    loginLockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginIp?: NullableStringFieldUpdateOperationsInput | string | null
     shopId?: NullableStringFieldUpdateOperationsInput | string | null
     hubId?: NullableStringFieldUpdateOperationsInput | string | null
   }
@@ -9458,6 +12507,13 @@ export namespace Prisma {
     status?: string
     blockedUntil?: Date | string | null
     blockReason?: string | null
+    penaltyPoints?: number
+    lateDispatchCount?: number
+    sellerCancelCount?: number
+    lostDisputeCount?: number
+    penaltyTier?: string
+    flashSaleBlockedUntil?: Date | string | null
+    lastPenaltyAt?: Date | string | null
     email?: string | null
     phoneNumber?: string | null
     pickupAddress?: string | null
@@ -9468,6 +12524,7 @@ export namespace Prisma {
     staff?: UserCreateNestedManyWithoutShopInput
     followers?: ShopFollowCreateNestedManyWithoutShopInput
     updateRequests?: ShopUpdateRequestCreateNestedManyWithoutShopInput
+    penaltyRecords?: ShopPenaltyRecordCreateNestedManyWithoutShopInput
   }
 
   export type ShopUncheckedCreateInput = {
@@ -9481,6 +12538,13 @@ export namespace Prisma {
     status?: string
     blockedUntil?: Date | string | null
     blockReason?: string | null
+    penaltyPoints?: number
+    lateDispatchCount?: number
+    sellerCancelCount?: number
+    lostDisputeCount?: number
+    penaltyTier?: string
+    flashSaleBlockedUntil?: Date | string | null
+    lastPenaltyAt?: Date | string | null
     email?: string | null
     phoneNumber?: string | null
     pickupAddress?: string | null
@@ -9490,6 +12554,7 @@ export namespace Prisma {
     staff?: UserUncheckedCreateNestedManyWithoutShopInput
     followers?: ShopFollowUncheckedCreateNestedManyWithoutShopInput
     updateRequests?: ShopUpdateRequestUncheckedCreateNestedManyWithoutShopInput
+    penaltyRecords?: ShopPenaltyRecordUncheckedCreateNestedManyWithoutShopInput
   }
 
   export type ShopUpdateInput = {
@@ -9502,6 +12567,13 @@ export namespace Prisma {
     status?: StringFieldUpdateOperationsInput | string
     blockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     blockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    penaltyPoints?: IntFieldUpdateOperationsInput | number
+    lateDispatchCount?: IntFieldUpdateOperationsInput | number
+    sellerCancelCount?: IntFieldUpdateOperationsInput | number
+    lostDisputeCount?: IntFieldUpdateOperationsInput | number
+    penaltyTier?: StringFieldUpdateOperationsInput | string
+    flashSaleBlockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastPenaltyAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     email?: NullableStringFieldUpdateOperationsInput | string | null
     phoneNumber?: NullableStringFieldUpdateOperationsInput | string | null
     pickupAddress?: NullableStringFieldUpdateOperationsInput | string | null
@@ -9512,6 +12584,7 @@ export namespace Prisma {
     staff?: UserUpdateManyWithoutShopNestedInput
     followers?: ShopFollowUpdateManyWithoutShopNestedInput
     updateRequests?: ShopUpdateRequestUpdateManyWithoutShopNestedInput
+    penaltyRecords?: ShopPenaltyRecordUpdateManyWithoutShopNestedInput
   }
 
   export type ShopUncheckedUpdateInput = {
@@ -9525,6 +12598,13 @@ export namespace Prisma {
     status?: StringFieldUpdateOperationsInput | string
     blockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     blockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    penaltyPoints?: IntFieldUpdateOperationsInput | number
+    lateDispatchCount?: IntFieldUpdateOperationsInput | number
+    sellerCancelCount?: IntFieldUpdateOperationsInput | number
+    lostDisputeCount?: IntFieldUpdateOperationsInput | number
+    penaltyTier?: StringFieldUpdateOperationsInput | string
+    flashSaleBlockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastPenaltyAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     email?: NullableStringFieldUpdateOperationsInput | string | null
     phoneNumber?: NullableStringFieldUpdateOperationsInput | string | null
     pickupAddress?: NullableStringFieldUpdateOperationsInput | string | null
@@ -9534,6 +12614,7 @@ export namespace Prisma {
     staff?: UserUncheckedUpdateManyWithoutShopNestedInput
     followers?: ShopFollowUncheckedUpdateManyWithoutShopNestedInput
     updateRequests?: ShopUpdateRequestUncheckedUpdateManyWithoutShopNestedInput
+    penaltyRecords?: ShopPenaltyRecordUncheckedUpdateManyWithoutShopNestedInput
   }
 
   export type ShopCreateManyInput = {
@@ -9547,6 +12628,13 @@ export namespace Prisma {
     status?: string
     blockedUntil?: Date | string | null
     blockReason?: string | null
+    penaltyPoints?: number
+    lateDispatchCount?: number
+    sellerCancelCount?: number
+    lostDisputeCount?: number
+    penaltyTier?: string
+    flashSaleBlockedUntil?: Date | string | null
+    lastPenaltyAt?: Date | string | null
     email?: string | null
     phoneNumber?: string | null
     pickupAddress?: string | null
@@ -9565,6 +12653,13 @@ export namespace Prisma {
     status?: StringFieldUpdateOperationsInput | string
     blockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     blockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    penaltyPoints?: IntFieldUpdateOperationsInput | number
+    lateDispatchCount?: IntFieldUpdateOperationsInput | number
+    sellerCancelCount?: IntFieldUpdateOperationsInput | number
+    lostDisputeCount?: IntFieldUpdateOperationsInput | number
+    penaltyTier?: StringFieldUpdateOperationsInput | string
+    flashSaleBlockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastPenaltyAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     email?: NullableStringFieldUpdateOperationsInput | string | null
     phoneNumber?: NullableStringFieldUpdateOperationsInput | string | null
     pickupAddress?: NullableStringFieldUpdateOperationsInput | string | null
@@ -9584,12 +12679,95 @@ export namespace Prisma {
     status?: StringFieldUpdateOperationsInput | string
     blockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     blockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    penaltyPoints?: IntFieldUpdateOperationsInput | number
+    lateDispatchCount?: IntFieldUpdateOperationsInput | number
+    sellerCancelCount?: IntFieldUpdateOperationsInput | number
+    lostDisputeCount?: IntFieldUpdateOperationsInput | number
+    penaltyTier?: StringFieldUpdateOperationsInput | string
+    flashSaleBlockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastPenaltyAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     email?: NullableStringFieldUpdateOperationsInput | string | null
     phoneNumber?: NullableStringFieldUpdateOperationsInput | string | null
     pickupAddress?: NullableStringFieldUpdateOperationsInput | string | null
     shippingSettings?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ShopPenaltyRecordCreateInput = {
+    id?: string
+    points: number
+    reasonType: string
+    orderId?: string | null
+    description: string
+    actor?: string
+    createdAt?: Date | string
+    shop: ShopCreateNestedOneWithoutPenaltyRecordsInput
+  }
+
+  export type ShopPenaltyRecordUncheckedCreateInput = {
+    id?: string
+    shopId: string
+    points: number
+    reasonType: string
+    orderId?: string | null
+    description: string
+    actor?: string
+    createdAt?: Date | string
+  }
+
+  export type ShopPenaltyRecordUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    points?: IntFieldUpdateOperationsInput | number
+    reasonType?: StringFieldUpdateOperationsInput | string
+    orderId?: NullableStringFieldUpdateOperationsInput | string | null
+    description?: StringFieldUpdateOperationsInput | string
+    actor?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    shop?: ShopUpdateOneRequiredWithoutPenaltyRecordsNestedInput
+  }
+
+  export type ShopPenaltyRecordUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    shopId?: StringFieldUpdateOperationsInput | string
+    points?: IntFieldUpdateOperationsInput | number
+    reasonType?: StringFieldUpdateOperationsInput | string
+    orderId?: NullableStringFieldUpdateOperationsInput | string | null
+    description?: StringFieldUpdateOperationsInput | string
+    actor?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ShopPenaltyRecordCreateManyInput = {
+    id?: string
+    shopId: string
+    points: number
+    reasonType: string
+    orderId?: string | null
+    description: string
+    actor?: string
+    createdAt?: Date | string
+  }
+
+  export type ShopPenaltyRecordUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    points?: IntFieldUpdateOperationsInput | number
+    reasonType?: StringFieldUpdateOperationsInput | string
+    orderId?: NullableStringFieldUpdateOperationsInput | string | null
+    description?: StringFieldUpdateOperationsInput | string
+    actor?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ShopPenaltyRecordUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    shopId?: StringFieldUpdateOperationsInput | string
+    points?: IntFieldUpdateOperationsInput | number
+    reasonType?: StringFieldUpdateOperationsInput | string
+    orderId?: NullableStringFieldUpdateOperationsInput | string | null
+    description?: StringFieldUpdateOperationsInput | string
+    actor?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type ShopFollowCreateInput = {
@@ -9938,6 +13116,83 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
+  export type EmailOtpCreateInput = {
+    id?: string
+    email: string
+    purpose: string
+    codeHash: string
+    attempts?: number
+    expiresAt: Date | string
+    usedAt?: Date | string | null
+    createdAt?: Date | string
+  }
+
+  export type EmailOtpUncheckedCreateInput = {
+    id?: string
+    email: string
+    purpose: string
+    codeHash: string
+    attempts?: number
+    expiresAt: Date | string
+    usedAt?: Date | string | null
+    createdAt?: Date | string
+  }
+
+  export type EmailOtpUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    email?: StringFieldUpdateOperationsInput | string
+    purpose?: StringFieldUpdateOperationsInput | string
+    codeHash?: StringFieldUpdateOperationsInput | string
+    attempts?: IntFieldUpdateOperationsInput | number
+    expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    usedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type EmailOtpUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    email?: StringFieldUpdateOperationsInput | string
+    purpose?: StringFieldUpdateOperationsInput | string
+    codeHash?: StringFieldUpdateOperationsInput | string
+    attempts?: IntFieldUpdateOperationsInput | number
+    expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    usedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type EmailOtpCreateManyInput = {
+    id?: string
+    email: string
+    purpose: string
+    codeHash: string
+    attempts?: number
+    expiresAt: Date | string
+    usedAt?: Date | string | null
+    createdAt?: Date | string
+  }
+
+  export type EmailOtpUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    email?: StringFieldUpdateOperationsInput | string
+    purpose?: StringFieldUpdateOperationsInput | string
+    codeHash?: StringFieldUpdateOperationsInput | string
+    attempts?: IntFieldUpdateOperationsInput | number
+    expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    usedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type EmailOtpUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    email?: StringFieldUpdateOperationsInput | string
+    purpose?: StringFieldUpdateOperationsInput | string
+    codeHash?: StringFieldUpdateOperationsInput | string
+    attempts?: IntFieldUpdateOperationsInput | number
+    expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    usedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
   export type StringFilter<$PrismaModel = never> = {
     equals?: string | StringFieldRefInput<$PrismaModel>
     in?: string[] | ListStringFieldRefInput<$PrismaModel>
@@ -9979,6 +13234,17 @@ export namespace Prisma {
     not?: NestedStringNullableFilter<$PrismaModel> | string | null
   }
 
+  export type IntFilter<$PrismaModel = never> = {
+    equals?: number | IntFieldRefInput<$PrismaModel>
+    in?: number[] | ListIntFieldRefInput<$PrismaModel>
+    notIn?: number[] | ListIntFieldRefInput<$PrismaModel>
+    lt?: number | IntFieldRefInput<$PrismaModel>
+    lte?: number | IntFieldRefInput<$PrismaModel>
+    gt?: number | IntFieldRefInput<$PrismaModel>
+    gte?: number | IntFieldRefInput<$PrismaModel>
+    not?: NestedIntFilter<$PrismaModel> | number
+  }
+
   export type DateTimeFilter<$PrismaModel = never> = {
     equals?: Date | string | DateTimeFieldRefInput<$PrismaModel>
     in?: Date[] | string[] | ListDateTimeFieldRefInput<$PrismaModel>
@@ -9988,6 +13254,11 @@ export namespace Prisma {
     gt?: Date | string | DateTimeFieldRefInput<$PrismaModel>
     gte?: Date | string | DateTimeFieldRefInput<$PrismaModel>
     not?: NestedDateTimeFilter<$PrismaModel> | Date | string
+  }
+
+  export type BoolFilter<$PrismaModel = never> = {
+    equals?: boolean | BooleanFieldRefInput<$PrismaModel>
+    not?: NestedBoolFilter<$PrismaModel> | boolean
   }
 
   export type ShopNullableScalarRelationFilter = {
@@ -10029,14 +13300,29 @@ export namespace Prisma {
     status?: SortOrder
     blockedUntil?: SortOrder
     blockReason?: SortOrder
+    codFailCount?: SortOrder
+    codBlockedUntil?: SortOrder
+    codBlockReason?: SortOrder
+    lastCodFailAt?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
     avatar?: SortOrder
     gender?: SortOrder
     birthday?: SortOrder
     phoneNumber?: SortOrder
+    mustChangePassword?: SortOrder
+    emailVerified?: SortOrder
+    failedLoginAttempts?: SortOrder
+    loginLockedUntil?: SortOrder
+    lastLoginAt?: SortOrder
+    lastLoginIp?: SortOrder
     shopId?: SortOrder
     hubId?: SortOrder
+  }
+
+  export type UserAvgOrderByAggregateInput = {
+    codFailCount?: SortOrder
+    failedLoginAttempts?: SortOrder
   }
 
   export type UserMaxOrderByAggregateInput = {
@@ -10048,12 +13334,22 @@ export namespace Prisma {
     status?: SortOrder
     blockedUntil?: SortOrder
     blockReason?: SortOrder
+    codFailCount?: SortOrder
+    codBlockedUntil?: SortOrder
+    codBlockReason?: SortOrder
+    lastCodFailAt?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
     avatar?: SortOrder
     gender?: SortOrder
     birthday?: SortOrder
     phoneNumber?: SortOrder
+    mustChangePassword?: SortOrder
+    emailVerified?: SortOrder
+    failedLoginAttempts?: SortOrder
+    loginLockedUntil?: SortOrder
+    lastLoginAt?: SortOrder
+    lastLoginIp?: SortOrder
     shopId?: SortOrder
     hubId?: SortOrder
   }
@@ -10067,14 +13363,29 @@ export namespace Prisma {
     status?: SortOrder
     blockedUntil?: SortOrder
     blockReason?: SortOrder
+    codFailCount?: SortOrder
+    codBlockedUntil?: SortOrder
+    codBlockReason?: SortOrder
+    lastCodFailAt?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
     avatar?: SortOrder
     gender?: SortOrder
     birthday?: SortOrder
     phoneNumber?: SortOrder
+    mustChangePassword?: SortOrder
+    emailVerified?: SortOrder
+    failedLoginAttempts?: SortOrder
+    loginLockedUntil?: SortOrder
+    lastLoginAt?: SortOrder
+    lastLoginIp?: SortOrder
     shopId?: SortOrder
     hubId?: SortOrder
+  }
+
+  export type UserSumOrderByAggregateInput = {
+    codFailCount?: SortOrder
+    failedLoginAttempts?: SortOrder
   }
 
   export type StringWithAggregatesFilter<$PrismaModel = never> = {
@@ -10127,6 +13438,22 @@ export namespace Prisma {
     _max?: NestedStringNullableFilter<$PrismaModel>
   }
 
+  export type IntWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: number | IntFieldRefInput<$PrismaModel>
+    in?: number[] | ListIntFieldRefInput<$PrismaModel>
+    notIn?: number[] | ListIntFieldRefInput<$PrismaModel>
+    lt?: number | IntFieldRefInput<$PrismaModel>
+    lte?: number | IntFieldRefInput<$PrismaModel>
+    gt?: number | IntFieldRefInput<$PrismaModel>
+    gte?: number | IntFieldRefInput<$PrismaModel>
+    not?: NestedIntWithAggregatesFilter<$PrismaModel> | number
+    _count?: NestedIntFilter<$PrismaModel>
+    _avg?: NestedFloatFilter<$PrismaModel>
+    _sum?: NestedIntFilter<$PrismaModel>
+    _min?: NestedIntFilter<$PrismaModel>
+    _max?: NestedIntFilter<$PrismaModel>
+  }
+
   export type DateTimeWithAggregatesFilter<$PrismaModel = never> = {
     equals?: Date | string | DateTimeFieldRefInput<$PrismaModel>
     in?: Date[] | string[] | ListDateTimeFieldRefInput<$PrismaModel>
@@ -10141,15 +13468,12 @@ export namespace Prisma {
     _max?: NestedDateTimeFilter<$PrismaModel>
   }
 
-  export type IntFilter<$PrismaModel = never> = {
-    equals?: number | IntFieldRefInput<$PrismaModel>
-    in?: number[] | ListIntFieldRefInput<$PrismaModel>
-    notIn?: number[] | ListIntFieldRefInput<$PrismaModel>
-    lt?: number | IntFieldRefInput<$PrismaModel>
-    lte?: number | IntFieldRefInput<$PrismaModel>
-    gt?: number | IntFieldRefInput<$PrismaModel>
-    gte?: number | IntFieldRefInput<$PrismaModel>
-    not?: NestedIntFilter<$PrismaModel> | number
+  export type BoolWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: boolean | BooleanFieldRefInput<$PrismaModel>
+    not?: NestedBoolWithAggregatesFilter<$PrismaModel> | boolean
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedBoolFilter<$PrismaModel>
+    _max?: NestedBoolFilter<$PrismaModel>
   }
 
   export type UserScalarRelationFilter = {
@@ -10169,11 +13493,21 @@ export namespace Prisma {
     none?: ShopUpdateRequestWhereInput
   }
 
+  export type ShopPenaltyRecordListRelationFilter = {
+    every?: ShopPenaltyRecordWhereInput
+    some?: ShopPenaltyRecordWhereInput
+    none?: ShopPenaltyRecordWhereInput
+  }
+
   export type UserOrderByRelationAggregateInput = {
     _count?: SortOrder
   }
 
   export type ShopUpdateRequestOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type ShopPenaltyRecordOrderByRelationAggregateInput = {
     _count?: SortOrder
   }
 
@@ -10188,6 +13522,13 @@ export namespace Prisma {
     status?: SortOrder
     blockedUntil?: SortOrder
     blockReason?: SortOrder
+    penaltyPoints?: SortOrder
+    lateDispatchCount?: SortOrder
+    sellerCancelCount?: SortOrder
+    lostDisputeCount?: SortOrder
+    penaltyTier?: SortOrder
+    flashSaleBlockedUntil?: SortOrder
+    lastPenaltyAt?: SortOrder
     email?: SortOrder
     phoneNumber?: SortOrder
     pickupAddress?: SortOrder
@@ -10198,6 +13539,10 @@ export namespace Prisma {
 
   export type ShopAvgOrderByAggregateInput = {
     responseRate?: SortOrder
+    penaltyPoints?: SortOrder
+    lateDispatchCount?: SortOrder
+    sellerCancelCount?: SortOrder
+    lostDisputeCount?: SortOrder
   }
 
   export type ShopMaxOrderByAggregateInput = {
@@ -10211,6 +13556,13 @@ export namespace Prisma {
     status?: SortOrder
     blockedUntil?: SortOrder
     blockReason?: SortOrder
+    penaltyPoints?: SortOrder
+    lateDispatchCount?: SortOrder
+    sellerCancelCount?: SortOrder
+    lostDisputeCount?: SortOrder
+    penaltyTier?: SortOrder
+    flashSaleBlockedUntil?: SortOrder
+    lastPenaltyAt?: SortOrder
     email?: SortOrder
     phoneNumber?: SortOrder
     pickupAddress?: SortOrder
@@ -10230,6 +13582,13 @@ export namespace Prisma {
     status?: SortOrder
     blockedUntil?: SortOrder
     blockReason?: SortOrder
+    penaltyPoints?: SortOrder
+    lateDispatchCount?: SortOrder
+    sellerCancelCount?: SortOrder
+    lostDisputeCount?: SortOrder
+    penaltyTier?: SortOrder
+    flashSaleBlockedUntil?: SortOrder
+    lastPenaltyAt?: SortOrder
     email?: SortOrder
     phoneNumber?: SortOrder
     pickupAddress?: SortOrder
@@ -10240,27 +13599,56 @@ export namespace Prisma {
 
   export type ShopSumOrderByAggregateInput = {
     responseRate?: SortOrder
-  }
-
-  export type IntWithAggregatesFilter<$PrismaModel = never> = {
-    equals?: number | IntFieldRefInput<$PrismaModel>
-    in?: number[] | ListIntFieldRefInput<$PrismaModel>
-    notIn?: number[] | ListIntFieldRefInput<$PrismaModel>
-    lt?: number | IntFieldRefInput<$PrismaModel>
-    lte?: number | IntFieldRefInput<$PrismaModel>
-    gt?: number | IntFieldRefInput<$PrismaModel>
-    gte?: number | IntFieldRefInput<$PrismaModel>
-    not?: NestedIntWithAggregatesFilter<$PrismaModel> | number
-    _count?: NestedIntFilter<$PrismaModel>
-    _avg?: NestedFloatFilter<$PrismaModel>
-    _sum?: NestedIntFilter<$PrismaModel>
-    _min?: NestedIntFilter<$PrismaModel>
-    _max?: NestedIntFilter<$PrismaModel>
+    penaltyPoints?: SortOrder
+    lateDispatchCount?: SortOrder
+    sellerCancelCount?: SortOrder
+    lostDisputeCount?: SortOrder
   }
 
   export type ShopScalarRelationFilter = {
     is?: ShopWhereInput
     isNot?: ShopWhereInput
+  }
+
+  export type ShopPenaltyRecordCountOrderByAggregateInput = {
+    id?: SortOrder
+    shopId?: SortOrder
+    points?: SortOrder
+    reasonType?: SortOrder
+    orderId?: SortOrder
+    description?: SortOrder
+    actor?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type ShopPenaltyRecordAvgOrderByAggregateInput = {
+    points?: SortOrder
+  }
+
+  export type ShopPenaltyRecordMaxOrderByAggregateInput = {
+    id?: SortOrder
+    shopId?: SortOrder
+    points?: SortOrder
+    reasonType?: SortOrder
+    orderId?: SortOrder
+    description?: SortOrder
+    actor?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type ShopPenaltyRecordMinOrderByAggregateInput = {
+    id?: SortOrder
+    shopId?: SortOrder
+    points?: SortOrder
+    reasonType?: SortOrder
+    orderId?: SortOrder
+    description?: SortOrder
+    actor?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type ShopPenaltyRecordSumOrderByAggregateInput = {
+    points?: SortOrder
   }
 
   export type ShopFollowUserIdShopIdCompoundUniqueInput = {
@@ -10326,11 +13714,6 @@ export namespace Prisma {
     targetName?: SortOrder
     ipAddress?: SortOrder
     metadata?: SortOrder
-  }
-
-  export type BoolFilter<$PrismaModel = never> = {
-    equals?: boolean | BooleanFieldRefInput<$PrismaModel>
-    not?: NestedBoolFilter<$PrismaModel> | boolean
   }
 
   export type FloatNullableFilter<$PrismaModel = never> = {
@@ -10413,14 +13796,6 @@ export namespace Prisma {
     lat?: SortOrder
     lng?: SortOrder
     ghnDistrictId?: SortOrder
-  }
-
-  export type BoolWithAggregatesFilter<$PrismaModel = never> = {
-    equals?: boolean | BooleanFieldRefInput<$PrismaModel>
-    not?: NestedBoolWithAggregatesFilter<$PrismaModel> | boolean
-    _count?: NestedIntFilter<$PrismaModel>
-    _min?: NestedBoolFilter<$PrismaModel>
-    _max?: NestedBoolFilter<$PrismaModel>
   }
 
   export type FloatNullableWithAggregatesFilter<$PrismaModel = never> = {
@@ -10542,6 +13917,47 @@ export namespace Prisma {
     _max?: NestedJsonFilter<$PrismaModel>
   }
 
+  export type EmailOtpCountOrderByAggregateInput = {
+    id?: SortOrder
+    email?: SortOrder
+    purpose?: SortOrder
+    codeHash?: SortOrder
+    attempts?: SortOrder
+    expiresAt?: SortOrder
+    usedAt?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type EmailOtpAvgOrderByAggregateInput = {
+    attempts?: SortOrder
+  }
+
+  export type EmailOtpMaxOrderByAggregateInput = {
+    id?: SortOrder
+    email?: SortOrder
+    purpose?: SortOrder
+    codeHash?: SortOrder
+    attempts?: SortOrder
+    expiresAt?: SortOrder
+    usedAt?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type EmailOtpMinOrderByAggregateInput = {
+    id?: SortOrder
+    email?: SortOrder
+    purpose?: SortOrder
+    codeHash?: SortOrder
+    attempts?: SortOrder
+    expiresAt?: SortOrder
+    usedAt?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type EmailOtpSumOrderByAggregateInput = {
+    attempts?: SortOrder
+  }
+
   export type ShopCreateNestedOneWithoutStaffInput = {
     create?: XOR<ShopCreateWithoutStaffInput, ShopUncheckedCreateWithoutStaffInput>
     connectOrCreate?: ShopCreateOrConnectWithoutStaffInput
@@ -10600,8 +14016,20 @@ export namespace Prisma {
     set?: string | null
   }
 
+  export type IntFieldUpdateOperationsInput = {
+    set?: number
+    increment?: number
+    decrement?: number
+    multiply?: number
+    divide?: number
+  }
+
   export type DateTimeFieldUpdateOperationsInput = {
     set?: Date | string
+  }
+
+  export type BoolFieldUpdateOperationsInput = {
+    set?: boolean
   }
 
   export type ShopUpdateOneWithoutStaffNestedInput = {
@@ -10717,6 +14145,13 @@ export namespace Prisma {
     connect?: ShopUpdateRequestWhereUniqueInput | ShopUpdateRequestWhereUniqueInput[]
   }
 
+  export type ShopPenaltyRecordCreateNestedManyWithoutShopInput = {
+    create?: XOR<ShopPenaltyRecordCreateWithoutShopInput, ShopPenaltyRecordUncheckedCreateWithoutShopInput> | ShopPenaltyRecordCreateWithoutShopInput[] | ShopPenaltyRecordUncheckedCreateWithoutShopInput[]
+    connectOrCreate?: ShopPenaltyRecordCreateOrConnectWithoutShopInput | ShopPenaltyRecordCreateOrConnectWithoutShopInput[]
+    createMany?: ShopPenaltyRecordCreateManyShopInputEnvelope
+    connect?: ShopPenaltyRecordWhereUniqueInput | ShopPenaltyRecordWhereUniqueInput[]
+  }
+
   export type UserUncheckedCreateNestedManyWithoutShopInput = {
     create?: XOR<UserCreateWithoutShopInput, UserUncheckedCreateWithoutShopInput> | UserCreateWithoutShopInput[] | UserUncheckedCreateWithoutShopInput[]
     connectOrCreate?: UserCreateOrConnectWithoutShopInput | UserCreateOrConnectWithoutShopInput[]
@@ -10738,12 +14173,11 @@ export namespace Prisma {
     connect?: ShopUpdateRequestWhereUniqueInput | ShopUpdateRequestWhereUniqueInput[]
   }
 
-  export type IntFieldUpdateOperationsInput = {
-    set?: number
-    increment?: number
-    decrement?: number
-    multiply?: number
-    divide?: number
+  export type ShopPenaltyRecordUncheckedCreateNestedManyWithoutShopInput = {
+    create?: XOR<ShopPenaltyRecordCreateWithoutShopInput, ShopPenaltyRecordUncheckedCreateWithoutShopInput> | ShopPenaltyRecordCreateWithoutShopInput[] | ShopPenaltyRecordUncheckedCreateWithoutShopInput[]
+    connectOrCreate?: ShopPenaltyRecordCreateOrConnectWithoutShopInput | ShopPenaltyRecordCreateOrConnectWithoutShopInput[]
+    createMany?: ShopPenaltyRecordCreateManyShopInputEnvelope
+    connect?: ShopPenaltyRecordWhereUniqueInput | ShopPenaltyRecordWhereUniqueInput[]
   }
 
   export type UserUpdateOneRequiredWithoutOwnedShopNestedInput = {
@@ -10796,6 +14230,20 @@ export namespace Prisma {
     deleteMany?: ShopUpdateRequestScalarWhereInput | ShopUpdateRequestScalarWhereInput[]
   }
 
+  export type ShopPenaltyRecordUpdateManyWithoutShopNestedInput = {
+    create?: XOR<ShopPenaltyRecordCreateWithoutShopInput, ShopPenaltyRecordUncheckedCreateWithoutShopInput> | ShopPenaltyRecordCreateWithoutShopInput[] | ShopPenaltyRecordUncheckedCreateWithoutShopInput[]
+    connectOrCreate?: ShopPenaltyRecordCreateOrConnectWithoutShopInput | ShopPenaltyRecordCreateOrConnectWithoutShopInput[]
+    upsert?: ShopPenaltyRecordUpsertWithWhereUniqueWithoutShopInput | ShopPenaltyRecordUpsertWithWhereUniqueWithoutShopInput[]
+    createMany?: ShopPenaltyRecordCreateManyShopInputEnvelope
+    set?: ShopPenaltyRecordWhereUniqueInput | ShopPenaltyRecordWhereUniqueInput[]
+    disconnect?: ShopPenaltyRecordWhereUniqueInput | ShopPenaltyRecordWhereUniqueInput[]
+    delete?: ShopPenaltyRecordWhereUniqueInput | ShopPenaltyRecordWhereUniqueInput[]
+    connect?: ShopPenaltyRecordWhereUniqueInput | ShopPenaltyRecordWhereUniqueInput[]
+    update?: ShopPenaltyRecordUpdateWithWhereUniqueWithoutShopInput | ShopPenaltyRecordUpdateWithWhereUniqueWithoutShopInput[]
+    updateMany?: ShopPenaltyRecordUpdateManyWithWhereWithoutShopInput | ShopPenaltyRecordUpdateManyWithWhereWithoutShopInput[]
+    deleteMany?: ShopPenaltyRecordScalarWhereInput | ShopPenaltyRecordScalarWhereInput[]
+  }
+
   export type UserUncheckedUpdateManyWithoutShopNestedInput = {
     create?: XOR<UserCreateWithoutShopInput, UserUncheckedCreateWithoutShopInput> | UserCreateWithoutShopInput[] | UserUncheckedCreateWithoutShopInput[]
     connectOrCreate?: UserCreateOrConnectWithoutShopInput | UserCreateOrConnectWithoutShopInput[]
@@ -10838,6 +14286,34 @@ export namespace Prisma {
     deleteMany?: ShopUpdateRequestScalarWhereInput | ShopUpdateRequestScalarWhereInput[]
   }
 
+  export type ShopPenaltyRecordUncheckedUpdateManyWithoutShopNestedInput = {
+    create?: XOR<ShopPenaltyRecordCreateWithoutShopInput, ShopPenaltyRecordUncheckedCreateWithoutShopInput> | ShopPenaltyRecordCreateWithoutShopInput[] | ShopPenaltyRecordUncheckedCreateWithoutShopInput[]
+    connectOrCreate?: ShopPenaltyRecordCreateOrConnectWithoutShopInput | ShopPenaltyRecordCreateOrConnectWithoutShopInput[]
+    upsert?: ShopPenaltyRecordUpsertWithWhereUniqueWithoutShopInput | ShopPenaltyRecordUpsertWithWhereUniqueWithoutShopInput[]
+    createMany?: ShopPenaltyRecordCreateManyShopInputEnvelope
+    set?: ShopPenaltyRecordWhereUniqueInput | ShopPenaltyRecordWhereUniqueInput[]
+    disconnect?: ShopPenaltyRecordWhereUniqueInput | ShopPenaltyRecordWhereUniqueInput[]
+    delete?: ShopPenaltyRecordWhereUniqueInput | ShopPenaltyRecordWhereUniqueInput[]
+    connect?: ShopPenaltyRecordWhereUniqueInput | ShopPenaltyRecordWhereUniqueInput[]
+    update?: ShopPenaltyRecordUpdateWithWhereUniqueWithoutShopInput | ShopPenaltyRecordUpdateWithWhereUniqueWithoutShopInput[]
+    updateMany?: ShopPenaltyRecordUpdateManyWithWhereWithoutShopInput | ShopPenaltyRecordUpdateManyWithWhereWithoutShopInput[]
+    deleteMany?: ShopPenaltyRecordScalarWhereInput | ShopPenaltyRecordScalarWhereInput[]
+  }
+
+  export type ShopCreateNestedOneWithoutPenaltyRecordsInput = {
+    create?: XOR<ShopCreateWithoutPenaltyRecordsInput, ShopUncheckedCreateWithoutPenaltyRecordsInput>
+    connectOrCreate?: ShopCreateOrConnectWithoutPenaltyRecordsInput
+    connect?: ShopWhereUniqueInput
+  }
+
+  export type ShopUpdateOneRequiredWithoutPenaltyRecordsNestedInput = {
+    create?: XOR<ShopCreateWithoutPenaltyRecordsInput, ShopUncheckedCreateWithoutPenaltyRecordsInput>
+    connectOrCreate?: ShopCreateOrConnectWithoutPenaltyRecordsInput
+    upsert?: ShopUpsertWithoutPenaltyRecordsInput
+    connect?: ShopWhereUniqueInput
+    update?: XOR<XOR<ShopUpdateToOneWithWhereWithoutPenaltyRecordsInput, ShopUpdateWithoutPenaltyRecordsInput>, ShopUncheckedUpdateWithoutPenaltyRecordsInput>
+  }
+
   export type UserCreateNestedOneWithoutFollowsInput = {
     create?: XOR<UserCreateWithoutFollowsInput, UserUncheckedCreateWithoutFollowsInput>
     connectOrCreate?: UserCreateOrConnectWithoutFollowsInput
@@ -10870,10 +14346,6 @@ export namespace Prisma {
     create?: XOR<UserCreateWithoutAddressesInput, UserUncheckedCreateWithoutAddressesInput>
     connectOrCreate?: UserCreateOrConnectWithoutAddressesInput
     connect?: UserWhereUniqueInput
-  }
-
-  export type BoolFieldUpdateOperationsInput = {
-    set?: boolean
   }
 
   export type NullableFloatFieldUpdateOperationsInput = {
@@ -10953,6 +14425,17 @@ export namespace Prisma {
     not?: NestedStringNullableFilter<$PrismaModel> | string | null
   }
 
+  export type NestedIntFilter<$PrismaModel = never> = {
+    equals?: number | IntFieldRefInput<$PrismaModel>
+    in?: number[] | ListIntFieldRefInput<$PrismaModel>
+    notIn?: number[] | ListIntFieldRefInput<$PrismaModel>
+    lt?: number | IntFieldRefInput<$PrismaModel>
+    lte?: number | IntFieldRefInput<$PrismaModel>
+    gt?: number | IntFieldRefInput<$PrismaModel>
+    gte?: number | IntFieldRefInput<$PrismaModel>
+    not?: NestedIntFilter<$PrismaModel> | number
+  }
+
   export type NestedDateTimeFilter<$PrismaModel = never> = {
     equals?: Date | string | DateTimeFieldRefInput<$PrismaModel>
     in?: Date[] | string[] | ListDateTimeFieldRefInput<$PrismaModel>
@@ -10962,6 +14445,11 @@ export namespace Prisma {
     gt?: Date | string | DateTimeFieldRefInput<$PrismaModel>
     gte?: Date | string | DateTimeFieldRefInput<$PrismaModel>
     not?: NestedDateTimeFilter<$PrismaModel> | Date | string
+  }
+
+  export type NestedBoolFilter<$PrismaModel = never> = {
+    equals?: boolean | BooleanFieldRefInput<$PrismaModel>
+    not?: NestedBoolFilter<$PrismaModel> | boolean
   }
 
   export type NestedStringWithAggregatesFilter<$PrismaModel = never> = {
@@ -10979,17 +14467,6 @@ export namespace Prisma {
     _count?: NestedIntFilter<$PrismaModel>
     _min?: NestedStringFilter<$PrismaModel>
     _max?: NestedStringFilter<$PrismaModel>
-  }
-
-  export type NestedIntFilter<$PrismaModel = never> = {
-    equals?: number | IntFieldRefInput<$PrismaModel>
-    in?: number[] | ListIntFieldRefInput<$PrismaModel>
-    notIn?: number[] | ListIntFieldRefInput<$PrismaModel>
-    lt?: number | IntFieldRefInput<$PrismaModel>
-    lte?: number | IntFieldRefInput<$PrismaModel>
-    gt?: number | IntFieldRefInput<$PrismaModel>
-    gte?: number | IntFieldRefInput<$PrismaModel>
-    not?: NestedIntFilter<$PrismaModel> | number
   }
 
   export type NestedDateTimeNullableWithAggregatesFilter<$PrismaModel = never> = {
@@ -11034,20 +14511,6 @@ export namespace Prisma {
     _max?: NestedStringNullableFilter<$PrismaModel>
   }
 
-  export type NestedDateTimeWithAggregatesFilter<$PrismaModel = never> = {
-    equals?: Date | string | DateTimeFieldRefInput<$PrismaModel>
-    in?: Date[] | string[] | ListDateTimeFieldRefInput<$PrismaModel>
-    notIn?: Date[] | string[] | ListDateTimeFieldRefInput<$PrismaModel>
-    lt?: Date | string | DateTimeFieldRefInput<$PrismaModel>
-    lte?: Date | string | DateTimeFieldRefInput<$PrismaModel>
-    gt?: Date | string | DateTimeFieldRefInput<$PrismaModel>
-    gte?: Date | string | DateTimeFieldRefInput<$PrismaModel>
-    not?: NestedDateTimeWithAggregatesFilter<$PrismaModel> | Date | string
-    _count?: NestedIntFilter<$PrismaModel>
-    _min?: NestedDateTimeFilter<$PrismaModel>
-    _max?: NestedDateTimeFilter<$PrismaModel>
-  }
-
   export type NestedIntWithAggregatesFilter<$PrismaModel = never> = {
     equals?: number | IntFieldRefInput<$PrismaModel>
     in?: number[] | ListIntFieldRefInput<$PrismaModel>
@@ -11075,9 +14538,26 @@ export namespace Prisma {
     not?: NestedFloatFilter<$PrismaModel> | number
   }
 
-  export type NestedBoolFilter<$PrismaModel = never> = {
+  export type NestedDateTimeWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    in?: Date[] | string[] | ListDateTimeFieldRefInput<$PrismaModel>
+    notIn?: Date[] | string[] | ListDateTimeFieldRefInput<$PrismaModel>
+    lt?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    lte?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    gt?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    gte?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    not?: NestedDateTimeWithAggregatesFilter<$PrismaModel> | Date | string
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedDateTimeFilter<$PrismaModel>
+    _max?: NestedDateTimeFilter<$PrismaModel>
+  }
+
+  export type NestedBoolWithAggregatesFilter<$PrismaModel = never> = {
     equals?: boolean | BooleanFieldRefInput<$PrismaModel>
-    not?: NestedBoolFilter<$PrismaModel> | boolean
+    not?: NestedBoolWithAggregatesFilter<$PrismaModel> | boolean
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedBoolFilter<$PrismaModel>
+    _max?: NestedBoolFilter<$PrismaModel>
   }
 
   export type NestedFloatNullableFilter<$PrismaModel = never> = {
@@ -11089,14 +14569,6 @@ export namespace Prisma {
     gt?: number | FloatFieldRefInput<$PrismaModel>
     gte?: number | FloatFieldRefInput<$PrismaModel>
     not?: NestedFloatNullableFilter<$PrismaModel> | number | null
-  }
-
-  export type NestedBoolWithAggregatesFilter<$PrismaModel = never> = {
-    equals?: boolean | BooleanFieldRefInput<$PrismaModel>
-    not?: NestedBoolWithAggregatesFilter<$PrismaModel> | boolean
-    _count?: NestedIntFilter<$PrismaModel>
-    _min?: NestedBoolFilter<$PrismaModel>
-    _max?: NestedBoolFilter<$PrismaModel>
   }
 
   export type NestedFloatNullableWithAggregatesFilter<$PrismaModel = never> = {
@@ -11164,6 +14636,13 @@ export namespace Prisma {
     status?: string
     blockedUntil?: Date | string | null
     blockReason?: string | null
+    penaltyPoints?: number
+    lateDispatchCount?: number
+    sellerCancelCount?: number
+    lostDisputeCount?: number
+    penaltyTier?: string
+    flashSaleBlockedUntil?: Date | string | null
+    lastPenaltyAt?: Date | string | null
     email?: string | null
     phoneNumber?: string | null
     pickupAddress?: string | null
@@ -11173,6 +14652,7 @@ export namespace Prisma {
     owner: UserCreateNestedOneWithoutOwnedShopInput
     followers?: ShopFollowCreateNestedManyWithoutShopInput
     updateRequests?: ShopUpdateRequestCreateNestedManyWithoutShopInput
+    penaltyRecords?: ShopPenaltyRecordCreateNestedManyWithoutShopInput
   }
 
   export type ShopUncheckedCreateWithoutStaffInput = {
@@ -11186,6 +14666,13 @@ export namespace Prisma {
     status?: string
     blockedUntil?: Date | string | null
     blockReason?: string | null
+    penaltyPoints?: number
+    lateDispatchCount?: number
+    sellerCancelCount?: number
+    lostDisputeCount?: number
+    penaltyTier?: string
+    flashSaleBlockedUntil?: Date | string | null
+    lastPenaltyAt?: Date | string | null
     email?: string | null
     phoneNumber?: string | null
     pickupAddress?: string | null
@@ -11194,6 +14681,7 @@ export namespace Prisma {
     updatedAt?: Date | string
     followers?: ShopFollowUncheckedCreateNestedManyWithoutShopInput
     updateRequests?: ShopUpdateRequestUncheckedCreateNestedManyWithoutShopInput
+    penaltyRecords?: ShopPenaltyRecordUncheckedCreateNestedManyWithoutShopInput
   }
 
   export type ShopCreateOrConnectWithoutStaffInput = {
@@ -11211,6 +14699,13 @@ export namespace Prisma {
     status?: string
     blockedUntil?: Date | string | null
     blockReason?: string | null
+    penaltyPoints?: number
+    lateDispatchCount?: number
+    sellerCancelCount?: number
+    lostDisputeCount?: number
+    penaltyTier?: string
+    flashSaleBlockedUntil?: Date | string | null
+    lastPenaltyAt?: Date | string | null
     email?: string | null
     phoneNumber?: string | null
     pickupAddress?: string | null
@@ -11220,6 +14715,7 @@ export namespace Prisma {
     staff?: UserCreateNestedManyWithoutShopInput
     followers?: ShopFollowCreateNestedManyWithoutShopInput
     updateRequests?: ShopUpdateRequestCreateNestedManyWithoutShopInput
+    penaltyRecords?: ShopPenaltyRecordCreateNestedManyWithoutShopInput
   }
 
   export type ShopUncheckedCreateWithoutOwnerInput = {
@@ -11232,6 +14728,13 @@ export namespace Prisma {
     status?: string
     blockedUntil?: Date | string | null
     blockReason?: string | null
+    penaltyPoints?: number
+    lateDispatchCount?: number
+    sellerCancelCount?: number
+    lostDisputeCount?: number
+    penaltyTier?: string
+    flashSaleBlockedUntil?: Date | string | null
+    lastPenaltyAt?: Date | string | null
     email?: string | null
     phoneNumber?: string | null
     pickupAddress?: string | null
@@ -11241,6 +14744,7 @@ export namespace Prisma {
     staff?: UserUncheckedCreateNestedManyWithoutShopInput
     followers?: ShopFollowUncheckedCreateNestedManyWithoutShopInput
     updateRequests?: ShopUpdateRequestUncheckedCreateNestedManyWithoutShopInput
+    penaltyRecords?: ShopPenaltyRecordUncheckedCreateNestedManyWithoutShopInput
   }
 
   export type ShopCreateOrConnectWithoutOwnerInput = {
@@ -11331,6 +14835,13 @@ export namespace Prisma {
     status?: StringFieldUpdateOperationsInput | string
     blockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     blockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    penaltyPoints?: IntFieldUpdateOperationsInput | number
+    lateDispatchCount?: IntFieldUpdateOperationsInput | number
+    sellerCancelCount?: IntFieldUpdateOperationsInput | number
+    lostDisputeCount?: IntFieldUpdateOperationsInput | number
+    penaltyTier?: StringFieldUpdateOperationsInput | string
+    flashSaleBlockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastPenaltyAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     email?: NullableStringFieldUpdateOperationsInput | string | null
     phoneNumber?: NullableStringFieldUpdateOperationsInput | string | null
     pickupAddress?: NullableStringFieldUpdateOperationsInput | string | null
@@ -11340,6 +14851,7 @@ export namespace Prisma {
     owner?: UserUpdateOneRequiredWithoutOwnedShopNestedInput
     followers?: ShopFollowUpdateManyWithoutShopNestedInput
     updateRequests?: ShopUpdateRequestUpdateManyWithoutShopNestedInput
+    penaltyRecords?: ShopPenaltyRecordUpdateManyWithoutShopNestedInput
   }
 
   export type ShopUncheckedUpdateWithoutStaffInput = {
@@ -11353,6 +14865,13 @@ export namespace Prisma {
     status?: StringFieldUpdateOperationsInput | string
     blockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     blockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    penaltyPoints?: IntFieldUpdateOperationsInput | number
+    lateDispatchCount?: IntFieldUpdateOperationsInput | number
+    sellerCancelCount?: IntFieldUpdateOperationsInput | number
+    lostDisputeCount?: IntFieldUpdateOperationsInput | number
+    penaltyTier?: StringFieldUpdateOperationsInput | string
+    flashSaleBlockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastPenaltyAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     email?: NullableStringFieldUpdateOperationsInput | string | null
     phoneNumber?: NullableStringFieldUpdateOperationsInput | string | null
     pickupAddress?: NullableStringFieldUpdateOperationsInput | string | null
@@ -11361,6 +14880,7 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     followers?: ShopFollowUncheckedUpdateManyWithoutShopNestedInput
     updateRequests?: ShopUpdateRequestUncheckedUpdateManyWithoutShopNestedInput
+    penaltyRecords?: ShopPenaltyRecordUncheckedUpdateManyWithoutShopNestedInput
   }
 
   export type ShopUpsertWithoutOwnerInput = {
@@ -11384,6 +14904,13 @@ export namespace Prisma {
     status?: StringFieldUpdateOperationsInput | string
     blockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     blockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    penaltyPoints?: IntFieldUpdateOperationsInput | number
+    lateDispatchCount?: IntFieldUpdateOperationsInput | number
+    sellerCancelCount?: IntFieldUpdateOperationsInput | number
+    lostDisputeCount?: IntFieldUpdateOperationsInput | number
+    penaltyTier?: StringFieldUpdateOperationsInput | string
+    flashSaleBlockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastPenaltyAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     email?: NullableStringFieldUpdateOperationsInput | string | null
     phoneNumber?: NullableStringFieldUpdateOperationsInput | string | null
     pickupAddress?: NullableStringFieldUpdateOperationsInput | string | null
@@ -11393,6 +14920,7 @@ export namespace Prisma {
     staff?: UserUpdateManyWithoutShopNestedInput
     followers?: ShopFollowUpdateManyWithoutShopNestedInput
     updateRequests?: ShopUpdateRequestUpdateManyWithoutShopNestedInput
+    penaltyRecords?: ShopPenaltyRecordUpdateManyWithoutShopNestedInput
   }
 
   export type ShopUncheckedUpdateWithoutOwnerInput = {
@@ -11405,6 +14933,13 @@ export namespace Prisma {
     status?: StringFieldUpdateOperationsInput | string
     blockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     blockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    penaltyPoints?: IntFieldUpdateOperationsInput | number
+    lateDispatchCount?: IntFieldUpdateOperationsInput | number
+    sellerCancelCount?: IntFieldUpdateOperationsInput | number
+    lostDisputeCount?: IntFieldUpdateOperationsInput | number
+    penaltyTier?: StringFieldUpdateOperationsInput | string
+    flashSaleBlockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastPenaltyAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     email?: NullableStringFieldUpdateOperationsInput | string | null
     phoneNumber?: NullableStringFieldUpdateOperationsInput | string | null
     pickupAddress?: NullableStringFieldUpdateOperationsInput | string | null
@@ -11414,6 +14949,7 @@ export namespace Prisma {
     staff?: UserUncheckedUpdateManyWithoutShopNestedInput
     followers?: ShopFollowUncheckedUpdateManyWithoutShopNestedInput
     updateRequests?: ShopUpdateRequestUncheckedUpdateManyWithoutShopNestedInput
+    penaltyRecords?: ShopPenaltyRecordUncheckedUpdateManyWithoutShopNestedInput
   }
 
   export type ShopFollowUpsertWithWhereUniqueWithoutUserInput = {
@@ -11486,12 +15022,22 @@ export namespace Prisma {
     status?: string
     blockedUntil?: Date | string | null
     blockReason?: string | null
+    codFailCount?: number
+    codBlockedUntil?: Date | string | null
+    codBlockReason?: string | null
+    lastCodFailAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     avatar?: string | null
     gender?: string | null
     birthday?: string | null
     phoneNumber?: string | null
+    mustChangePassword?: boolean
+    emailVerified?: boolean
+    failedLoginAttempts?: number
+    loginLockedUntil?: Date | string | null
+    lastLoginAt?: Date | string | null
+    lastLoginIp?: string | null
     hubId?: string | null
     shop?: ShopCreateNestedOneWithoutStaffInput
     follows?: ShopFollowCreateNestedManyWithoutUserInput
@@ -11507,12 +15053,22 @@ export namespace Prisma {
     status?: string
     blockedUntil?: Date | string | null
     blockReason?: string | null
+    codFailCount?: number
+    codBlockedUntil?: Date | string | null
+    codBlockReason?: string | null
+    lastCodFailAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     avatar?: string | null
     gender?: string | null
     birthday?: string | null
     phoneNumber?: string | null
+    mustChangePassword?: boolean
+    emailVerified?: boolean
+    failedLoginAttempts?: number
+    loginLockedUntil?: Date | string | null
+    lastLoginAt?: Date | string | null
+    lastLoginIp?: string | null
     shopId?: string | null
     hubId?: string | null
     follows?: ShopFollowUncheckedCreateNestedManyWithoutUserInput
@@ -11533,12 +15089,22 @@ export namespace Prisma {
     status?: string
     blockedUntil?: Date | string | null
     blockReason?: string | null
+    codFailCount?: number
+    codBlockedUntil?: Date | string | null
+    codBlockReason?: string | null
+    lastCodFailAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     avatar?: string | null
     gender?: string | null
     birthday?: string | null
     phoneNumber?: string | null
+    mustChangePassword?: boolean
+    emailVerified?: boolean
+    failedLoginAttempts?: number
+    loginLockedUntil?: Date | string | null
+    lastLoginAt?: Date | string | null
+    lastLoginIp?: string | null
     hubId?: string | null
     ownedShop?: ShopCreateNestedOneWithoutOwnerInput
     follows?: ShopFollowCreateNestedManyWithoutUserInput
@@ -11554,12 +15120,22 @@ export namespace Prisma {
     status?: string
     blockedUntil?: Date | string | null
     blockReason?: string | null
+    codFailCount?: number
+    codBlockedUntil?: Date | string | null
+    codBlockReason?: string | null
+    lastCodFailAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     avatar?: string | null
     gender?: string | null
     birthday?: string | null
     phoneNumber?: string | null
+    mustChangePassword?: boolean
+    emailVerified?: boolean
+    failedLoginAttempts?: number
+    loginLockedUntil?: Date | string | null
+    lastLoginAt?: Date | string | null
+    lastLoginIp?: string | null
     hubId?: string | null
     ownedShop?: ShopUncheckedCreateNestedOneWithoutOwnerInput
     follows?: ShopFollowUncheckedCreateNestedManyWithoutUserInput
@@ -11634,6 +15210,36 @@ export namespace Prisma {
     skipDuplicates?: boolean
   }
 
+  export type ShopPenaltyRecordCreateWithoutShopInput = {
+    id?: string
+    points: number
+    reasonType: string
+    orderId?: string | null
+    description: string
+    actor?: string
+    createdAt?: Date | string
+  }
+
+  export type ShopPenaltyRecordUncheckedCreateWithoutShopInput = {
+    id?: string
+    points: number
+    reasonType: string
+    orderId?: string | null
+    description: string
+    actor?: string
+    createdAt?: Date | string
+  }
+
+  export type ShopPenaltyRecordCreateOrConnectWithoutShopInput = {
+    where: ShopPenaltyRecordWhereUniqueInput
+    create: XOR<ShopPenaltyRecordCreateWithoutShopInput, ShopPenaltyRecordUncheckedCreateWithoutShopInput>
+  }
+
+  export type ShopPenaltyRecordCreateManyShopInputEnvelope = {
+    data: ShopPenaltyRecordCreateManyShopInput | ShopPenaltyRecordCreateManyShopInput[]
+    skipDuplicates?: boolean
+  }
+
   export type UserUpsertWithoutOwnedShopInput = {
     update: XOR<UserUpdateWithoutOwnedShopInput, UserUncheckedUpdateWithoutOwnedShopInput>
     create: XOR<UserCreateWithoutOwnedShopInput, UserUncheckedCreateWithoutOwnedShopInput>
@@ -11654,12 +15260,22 @@ export namespace Prisma {
     status?: StringFieldUpdateOperationsInput | string
     blockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     blockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    codFailCount?: IntFieldUpdateOperationsInput | number
+    codBlockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    codBlockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    lastCodFailAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     avatar?: NullableStringFieldUpdateOperationsInput | string | null
     gender?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableStringFieldUpdateOperationsInput | string | null
     phoneNumber?: NullableStringFieldUpdateOperationsInput | string | null
+    mustChangePassword?: BoolFieldUpdateOperationsInput | boolean
+    emailVerified?: BoolFieldUpdateOperationsInput | boolean
+    failedLoginAttempts?: IntFieldUpdateOperationsInput | number
+    loginLockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginIp?: NullableStringFieldUpdateOperationsInput | string | null
     hubId?: NullableStringFieldUpdateOperationsInput | string | null
     shop?: ShopUpdateOneWithoutStaffNestedInput
     follows?: ShopFollowUpdateManyWithoutUserNestedInput
@@ -11675,12 +15291,22 @@ export namespace Prisma {
     status?: StringFieldUpdateOperationsInput | string
     blockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     blockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    codFailCount?: IntFieldUpdateOperationsInput | number
+    codBlockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    codBlockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    lastCodFailAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     avatar?: NullableStringFieldUpdateOperationsInput | string | null
     gender?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableStringFieldUpdateOperationsInput | string | null
     phoneNumber?: NullableStringFieldUpdateOperationsInput | string | null
+    mustChangePassword?: BoolFieldUpdateOperationsInput | boolean
+    emailVerified?: BoolFieldUpdateOperationsInput | boolean
+    failedLoginAttempts?: IntFieldUpdateOperationsInput | number
+    loginLockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginIp?: NullableStringFieldUpdateOperationsInput | string | null
     shopId?: NullableStringFieldUpdateOperationsInput | string | null
     hubId?: NullableStringFieldUpdateOperationsInput | string | null
     follows?: ShopFollowUncheckedUpdateManyWithoutUserNestedInput
@@ -11715,12 +15341,22 @@ export namespace Prisma {
     status?: StringFilter<"User"> | string
     blockedUntil?: DateTimeNullableFilter<"User"> | Date | string | null
     blockReason?: StringNullableFilter<"User"> | string | null
+    codFailCount?: IntFilter<"User"> | number
+    codBlockedUntil?: DateTimeNullableFilter<"User"> | Date | string | null
+    codBlockReason?: StringNullableFilter<"User"> | string | null
+    lastCodFailAt?: DateTimeNullableFilter<"User"> | Date | string | null
     createdAt?: DateTimeFilter<"User"> | Date | string
     updatedAt?: DateTimeFilter<"User"> | Date | string
     avatar?: StringNullableFilter<"User"> | string | null
     gender?: StringNullableFilter<"User"> | string | null
     birthday?: StringNullableFilter<"User"> | string | null
     phoneNumber?: StringNullableFilter<"User"> | string | null
+    mustChangePassword?: BoolFilter<"User"> | boolean
+    emailVerified?: BoolFilter<"User"> | boolean
+    failedLoginAttempts?: IntFilter<"User"> | number
+    loginLockedUntil?: DateTimeNullableFilter<"User"> | Date | string | null
+    lastLoginAt?: DateTimeNullableFilter<"User"> | Date | string | null
+    lastLoginIp?: StringNullableFilter<"User"> | string | null
     shopId?: StringNullableFilter<"User"> | string | null
     hubId?: StringNullableFilter<"User"> | string | null
   }
@@ -11774,6 +15410,168 @@ export namespace Prisma {
     updatedAt?: DateTimeFilter<"ShopUpdateRequest"> | Date | string
   }
 
+  export type ShopPenaltyRecordUpsertWithWhereUniqueWithoutShopInput = {
+    where: ShopPenaltyRecordWhereUniqueInput
+    update: XOR<ShopPenaltyRecordUpdateWithoutShopInput, ShopPenaltyRecordUncheckedUpdateWithoutShopInput>
+    create: XOR<ShopPenaltyRecordCreateWithoutShopInput, ShopPenaltyRecordUncheckedCreateWithoutShopInput>
+  }
+
+  export type ShopPenaltyRecordUpdateWithWhereUniqueWithoutShopInput = {
+    where: ShopPenaltyRecordWhereUniqueInput
+    data: XOR<ShopPenaltyRecordUpdateWithoutShopInput, ShopPenaltyRecordUncheckedUpdateWithoutShopInput>
+  }
+
+  export type ShopPenaltyRecordUpdateManyWithWhereWithoutShopInput = {
+    where: ShopPenaltyRecordScalarWhereInput
+    data: XOR<ShopPenaltyRecordUpdateManyMutationInput, ShopPenaltyRecordUncheckedUpdateManyWithoutShopInput>
+  }
+
+  export type ShopPenaltyRecordScalarWhereInput = {
+    AND?: ShopPenaltyRecordScalarWhereInput | ShopPenaltyRecordScalarWhereInput[]
+    OR?: ShopPenaltyRecordScalarWhereInput[]
+    NOT?: ShopPenaltyRecordScalarWhereInput | ShopPenaltyRecordScalarWhereInput[]
+    id?: StringFilter<"ShopPenaltyRecord"> | string
+    shopId?: StringFilter<"ShopPenaltyRecord"> | string
+    points?: IntFilter<"ShopPenaltyRecord"> | number
+    reasonType?: StringFilter<"ShopPenaltyRecord"> | string
+    orderId?: StringNullableFilter<"ShopPenaltyRecord"> | string | null
+    description?: StringFilter<"ShopPenaltyRecord"> | string
+    actor?: StringFilter<"ShopPenaltyRecord"> | string
+    createdAt?: DateTimeFilter<"ShopPenaltyRecord"> | Date | string
+  }
+
+  export type ShopCreateWithoutPenaltyRecordsInput = {
+    id?: string
+    name: string
+    logo?: string | null
+    description?: string | null
+    responseRate?: number
+    responseTime?: string
+    status?: string
+    blockedUntil?: Date | string | null
+    blockReason?: string | null
+    penaltyPoints?: number
+    lateDispatchCount?: number
+    sellerCancelCount?: number
+    lostDisputeCount?: number
+    penaltyTier?: string
+    flashSaleBlockedUntil?: Date | string | null
+    lastPenaltyAt?: Date | string | null
+    email?: string | null
+    phoneNumber?: string | null
+    pickupAddress?: string | null
+    shippingSettings?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    owner: UserCreateNestedOneWithoutOwnedShopInput
+    staff?: UserCreateNestedManyWithoutShopInput
+    followers?: ShopFollowCreateNestedManyWithoutShopInput
+    updateRequests?: ShopUpdateRequestCreateNestedManyWithoutShopInput
+  }
+
+  export type ShopUncheckedCreateWithoutPenaltyRecordsInput = {
+    id?: string
+    name: string
+    logo?: string | null
+    description?: string | null
+    ownerId: string
+    responseRate?: number
+    responseTime?: string
+    status?: string
+    blockedUntil?: Date | string | null
+    blockReason?: string | null
+    penaltyPoints?: number
+    lateDispatchCount?: number
+    sellerCancelCount?: number
+    lostDisputeCount?: number
+    penaltyTier?: string
+    flashSaleBlockedUntil?: Date | string | null
+    lastPenaltyAt?: Date | string | null
+    email?: string | null
+    phoneNumber?: string | null
+    pickupAddress?: string | null
+    shippingSettings?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    staff?: UserUncheckedCreateNestedManyWithoutShopInput
+    followers?: ShopFollowUncheckedCreateNestedManyWithoutShopInput
+    updateRequests?: ShopUpdateRequestUncheckedCreateNestedManyWithoutShopInput
+  }
+
+  export type ShopCreateOrConnectWithoutPenaltyRecordsInput = {
+    where: ShopWhereUniqueInput
+    create: XOR<ShopCreateWithoutPenaltyRecordsInput, ShopUncheckedCreateWithoutPenaltyRecordsInput>
+  }
+
+  export type ShopUpsertWithoutPenaltyRecordsInput = {
+    update: XOR<ShopUpdateWithoutPenaltyRecordsInput, ShopUncheckedUpdateWithoutPenaltyRecordsInput>
+    create: XOR<ShopCreateWithoutPenaltyRecordsInput, ShopUncheckedCreateWithoutPenaltyRecordsInput>
+    where?: ShopWhereInput
+  }
+
+  export type ShopUpdateToOneWithWhereWithoutPenaltyRecordsInput = {
+    where?: ShopWhereInput
+    data: XOR<ShopUpdateWithoutPenaltyRecordsInput, ShopUncheckedUpdateWithoutPenaltyRecordsInput>
+  }
+
+  export type ShopUpdateWithoutPenaltyRecordsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    logo?: NullableStringFieldUpdateOperationsInput | string | null
+    description?: NullableStringFieldUpdateOperationsInput | string | null
+    responseRate?: IntFieldUpdateOperationsInput | number
+    responseTime?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    blockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    blockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    penaltyPoints?: IntFieldUpdateOperationsInput | number
+    lateDispatchCount?: IntFieldUpdateOperationsInput | number
+    sellerCancelCount?: IntFieldUpdateOperationsInput | number
+    lostDisputeCount?: IntFieldUpdateOperationsInput | number
+    penaltyTier?: StringFieldUpdateOperationsInput | string
+    flashSaleBlockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastPenaltyAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    phoneNumber?: NullableStringFieldUpdateOperationsInput | string | null
+    pickupAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    shippingSettings?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    owner?: UserUpdateOneRequiredWithoutOwnedShopNestedInput
+    staff?: UserUpdateManyWithoutShopNestedInput
+    followers?: ShopFollowUpdateManyWithoutShopNestedInput
+    updateRequests?: ShopUpdateRequestUpdateManyWithoutShopNestedInput
+  }
+
+  export type ShopUncheckedUpdateWithoutPenaltyRecordsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    logo?: NullableStringFieldUpdateOperationsInput | string | null
+    description?: NullableStringFieldUpdateOperationsInput | string | null
+    ownerId?: StringFieldUpdateOperationsInput | string
+    responseRate?: IntFieldUpdateOperationsInput | number
+    responseTime?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    blockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    blockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    penaltyPoints?: IntFieldUpdateOperationsInput | number
+    lateDispatchCount?: IntFieldUpdateOperationsInput | number
+    sellerCancelCount?: IntFieldUpdateOperationsInput | number
+    lostDisputeCount?: IntFieldUpdateOperationsInput | number
+    penaltyTier?: StringFieldUpdateOperationsInput | string
+    flashSaleBlockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastPenaltyAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    phoneNumber?: NullableStringFieldUpdateOperationsInput | string | null
+    pickupAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    shippingSettings?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    staff?: UserUncheckedUpdateManyWithoutShopNestedInput
+    followers?: ShopFollowUncheckedUpdateManyWithoutShopNestedInput
+    updateRequests?: ShopUpdateRequestUncheckedUpdateManyWithoutShopNestedInput
+  }
+
   export type UserCreateWithoutFollowsInput = {
     id?: string
     email: string
@@ -11783,12 +15581,22 @@ export namespace Prisma {
     status?: string
     blockedUntil?: Date | string | null
     blockReason?: string | null
+    codFailCount?: number
+    codBlockedUntil?: Date | string | null
+    codBlockReason?: string | null
+    lastCodFailAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     avatar?: string | null
     gender?: string | null
     birthday?: string | null
     phoneNumber?: string | null
+    mustChangePassword?: boolean
+    emailVerified?: boolean
+    failedLoginAttempts?: number
+    loginLockedUntil?: Date | string | null
+    lastLoginAt?: Date | string | null
+    lastLoginIp?: string | null
     hubId?: string | null
     shop?: ShopCreateNestedOneWithoutStaffInput
     ownedShop?: ShopCreateNestedOneWithoutOwnerInput
@@ -11804,12 +15612,22 @@ export namespace Prisma {
     status?: string
     blockedUntil?: Date | string | null
     blockReason?: string | null
+    codFailCount?: number
+    codBlockedUntil?: Date | string | null
+    codBlockReason?: string | null
+    lastCodFailAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     avatar?: string | null
     gender?: string | null
     birthday?: string | null
     phoneNumber?: string | null
+    mustChangePassword?: boolean
+    emailVerified?: boolean
+    failedLoginAttempts?: number
+    loginLockedUntil?: Date | string | null
+    lastLoginAt?: Date | string | null
+    lastLoginIp?: string | null
     shopId?: string | null
     hubId?: string | null
     ownedShop?: ShopUncheckedCreateNestedOneWithoutOwnerInput
@@ -11831,6 +15649,13 @@ export namespace Prisma {
     status?: string
     blockedUntil?: Date | string | null
     blockReason?: string | null
+    penaltyPoints?: number
+    lateDispatchCount?: number
+    sellerCancelCount?: number
+    lostDisputeCount?: number
+    penaltyTier?: string
+    flashSaleBlockedUntil?: Date | string | null
+    lastPenaltyAt?: Date | string | null
     email?: string | null
     phoneNumber?: string | null
     pickupAddress?: string | null
@@ -11840,6 +15665,7 @@ export namespace Prisma {
     owner: UserCreateNestedOneWithoutOwnedShopInput
     staff?: UserCreateNestedManyWithoutShopInput
     updateRequests?: ShopUpdateRequestCreateNestedManyWithoutShopInput
+    penaltyRecords?: ShopPenaltyRecordCreateNestedManyWithoutShopInput
   }
 
   export type ShopUncheckedCreateWithoutFollowersInput = {
@@ -11853,6 +15679,13 @@ export namespace Prisma {
     status?: string
     blockedUntil?: Date | string | null
     blockReason?: string | null
+    penaltyPoints?: number
+    lateDispatchCount?: number
+    sellerCancelCount?: number
+    lostDisputeCount?: number
+    penaltyTier?: string
+    flashSaleBlockedUntil?: Date | string | null
+    lastPenaltyAt?: Date | string | null
     email?: string | null
     phoneNumber?: string | null
     pickupAddress?: string | null
@@ -11861,6 +15694,7 @@ export namespace Prisma {
     updatedAt?: Date | string
     staff?: UserUncheckedCreateNestedManyWithoutShopInput
     updateRequests?: ShopUpdateRequestUncheckedCreateNestedManyWithoutShopInput
+    penaltyRecords?: ShopPenaltyRecordUncheckedCreateNestedManyWithoutShopInput
   }
 
   export type ShopCreateOrConnectWithoutFollowersInput = {
@@ -11888,12 +15722,22 @@ export namespace Prisma {
     status?: StringFieldUpdateOperationsInput | string
     blockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     blockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    codFailCount?: IntFieldUpdateOperationsInput | number
+    codBlockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    codBlockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    lastCodFailAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     avatar?: NullableStringFieldUpdateOperationsInput | string | null
     gender?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableStringFieldUpdateOperationsInput | string | null
     phoneNumber?: NullableStringFieldUpdateOperationsInput | string | null
+    mustChangePassword?: BoolFieldUpdateOperationsInput | boolean
+    emailVerified?: BoolFieldUpdateOperationsInput | boolean
+    failedLoginAttempts?: IntFieldUpdateOperationsInput | number
+    loginLockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginIp?: NullableStringFieldUpdateOperationsInput | string | null
     hubId?: NullableStringFieldUpdateOperationsInput | string | null
     shop?: ShopUpdateOneWithoutStaffNestedInput
     ownedShop?: ShopUpdateOneWithoutOwnerNestedInput
@@ -11909,12 +15753,22 @@ export namespace Prisma {
     status?: StringFieldUpdateOperationsInput | string
     blockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     blockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    codFailCount?: IntFieldUpdateOperationsInput | number
+    codBlockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    codBlockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    lastCodFailAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     avatar?: NullableStringFieldUpdateOperationsInput | string | null
     gender?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableStringFieldUpdateOperationsInput | string | null
     phoneNumber?: NullableStringFieldUpdateOperationsInput | string | null
+    mustChangePassword?: BoolFieldUpdateOperationsInput | boolean
+    emailVerified?: BoolFieldUpdateOperationsInput | boolean
+    failedLoginAttempts?: IntFieldUpdateOperationsInput | number
+    loginLockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginIp?: NullableStringFieldUpdateOperationsInput | string | null
     shopId?: NullableStringFieldUpdateOperationsInput | string | null
     hubId?: NullableStringFieldUpdateOperationsInput | string | null
     ownedShop?: ShopUncheckedUpdateOneWithoutOwnerNestedInput
@@ -11942,6 +15796,13 @@ export namespace Prisma {
     status?: StringFieldUpdateOperationsInput | string
     blockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     blockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    penaltyPoints?: IntFieldUpdateOperationsInput | number
+    lateDispatchCount?: IntFieldUpdateOperationsInput | number
+    sellerCancelCount?: IntFieldUpdateOperationsInput | number
+    lostDisputeCount?: IntFieldUpdateOperationsInput | number
+    penaltyTier?: StringFieldUpdateOperationsInput | string
+    flashSaleBlockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastPenaltyAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     email?: NullableStringFieldUpdateOperationsInput | string | null
     phoneNumber?: NullableStringFieldUpdateOperationsInput | string | null
     pickupAddress?: NullableStringFieldUpdateOperationsInput | string | null
@@ -11951,6 +15812,7 @@ export namespace Prisma {
     owner?: UserUpdateOneRequiredWithoutOwnedShopNestedInput
     staff?: UserUpdateManyWithoutShopNestedInput
     updateRequests?: ShopUpdateRequestUpdateManyWithoutShopNestedInput
+    penaltyRecords?: ShopPenaltyRecordUpdateManyWithoutShopNestedInput
   }
 
   export type ShopUncheckedUpdateWithoutFollowersInput = {
@@ -11964,6 +15826,13 @@ export namespace Prisma {
     status?: StringFieldUpdateOperationsInput | string
     blockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     blockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    penaltyPoints?: IntFieldUpdateOperationsInput | number
+    lateDispatchCount?: IntFieldUpdateOperationsInput | number
+    sellerCancelCount?: IntFieldUpdateOperationsInput | number
+    lostDisputeCount?: IntFieldUpdateOperationsInput | number
+    penaltyTier?: StringFieldUpdateOperationsInput | string
+    flashSaleBlockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastPenaltyAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     email?: NullableStringFieldUpdateOperationsInput | string | null
     phoneNumber?: NullableStringFieldUpdateOperationsInput | string | null
     pickupAddress?: NullableStringFieldUpdateOperationsInput | string | null
@@ -11972,6 +15841,7 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     staff?: UserUncheckedUpdateManyWithoutShopNestedInput
     updateRequests?: ShopUpdateRequestUncheckedUpdateManyWithoutShopNestedInput
+    penaltyRecords?: ShopPenaltyRecordUncheckedUpdateManyWithoutShopNestedInput
   }
 
   export type UserCreateWithoutAddressesInput = {
@@ -11983,12 +15853,22 @@ export namespace Prisma {
     status?: string
     blockedUntil?: Date | string | null
     blockReason?: string | null
+    codFailCount?: number
+    codBlockedUntil?: Date | string | null
+    codBlockReason?: string | null
+    lastCodFailAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     avatar?: string | null
     gender?: string | null
     birthday?: string | null
     phoneNumber?: string | null
+    mustChangePassword?: boolean
+    emailVerified?: boolean
+    failedLoginAttempts?: number
+    loginLockedUntil?: Date | string | null
+    lastLoginAt?: Date | string | null
+    lastLoginIp?: string | null
     hubId?: string | null
     shop?: ShopCreateNestedOneWithoutStaffInput
     ownedShop?: ShopCreateNestedOneWithoutOwnerInput
@@ -12004,12 +15884,22 @@ export namespace Prisma {
     status?: string
     blockedUntil?: Date | string | null
     blockReason?: string | null
+    codFailCount?: number
+    codBlockedUntil?: Date | string | null
+    codBlockReason?: string | null
+    lastCodFailAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     avatar?: string | null
     gender?: string | null
     birthday?: string | null
     phoneNumber?: string | null
+    mustChangePassword?: boolean
+    emailVerified?: boolean
+    failedLoginAttempts?: number
+    loginLockedUntil?: Date | string | null
+    lastLoginAt?: Date | string | null
+    lastLoginIp?: string | null
     shopId?: string | null
     hubId?: string | null
     ownedShop?: ShopUncheckedCreateNestedOneWithoutOwnerInput
@@ -12041,12 +15931,22 @@ export namespace Prisma {
     status?: StringFieldUpdateOperationsInput | string
     blockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     blockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    codFailCount?: IntFieldUpdateOperationsInput | number
+    codBlockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    codBlockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    lastCodFailAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     avatar?: NullableStringFieldUpdateOperationsInput | string | null
     gender?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableStringFieldUpdateOperationsInput | string | null
     phoneNumber?: NullableStringFieldUpdateOperationsInput | string | null
+    mustChangePassword?: BoolFieldUpdateOperationsInput | boolean
+    emailVerified?: BoolFieldUpdateOperationsInput | boolean
+    failedLoginAttempts?: IntFieldUpdateOperationsInput | number
+    loginLockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginIp?: NullableStringFieldUpdateOperationsInput | string | null
     hubId?: NullableStringFieldUpdateOperationsInput | string | null
     shop?: ShopUpdateOneWithoutStaffNestedInput
     ownedShop?: ShopUpdateOneWithoutOwnerNestedInput
@@ -12062,12 +15962,22 @@ export namespace Prisma {
     status?: StringFieldUpdateOperationsInput | string
     blockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     blockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    codFailCount?: IntFieldUpdateOperationsInput | number
+    codBlockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    codBlockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    lastCodFailAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     avatar?: NullableStringFieldUpdateOperationsInput | string | null
     gender?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableStringFieldUpdateOperationsInput | string | null
     phoneNumber?: NullableStringFieldUpdateOperationsInput | string | null
+    mustChangePassword?: BoolFieldUpdateOperationsInput | boolean
+    emailVerified?: BoolFieldUpdateOperationsInput | boolean
+    failedLoginAttempts?: IntFieldUpdateOperationsInput | number
+    loginLockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginIp?: NullableStringFieldUpdateOperationsInput | string | null
     shopId?: NullableStringFieldUpdateOperationsInput | string | null
     hubId?: NullableStringFieldUpdateOperationsInput | string | null
     ownedShop?: ShopUncheckedUpdateOneWithoutOwnerNestedInput
@@ -12084,6 +15994,13 @@ export namespace Prisma {
     status?: string
     blockedUntil?: Date | string | null
     blockReason?: string | null
+    penaltyPoints?: number
+    lateDispatchCount?: number
+    sellerCancelCount?: number
+    lostDisputeCount?: number
+    penaltyTier?: string
+    flashSaleBlockedUntil?: Date | string | null
+    lastPenaltyAt?: Date | string | null
     email?: string | null
     phoneNumber?: string | null
     pickupAddress?: string | null
@@ -12093,6 +16010,7 @@ export namespace Prisma {
     owner: UserCreateNestedOneWithoutOwnedShopInput
     staff?: UserCreateNestedManyWithoutShopInput
     followers?: ShopFollowCreateNestedManyWithoutShopInput
+    penaltyRecords?: ShopPenaltyRecordCreateNestedManyWithoutShopInput
   }
 
   export type ShopUncheckedCreateWithoutUpdateRequestsInput = {
@@ -12106,6 +16024,13 @@ export namespace Prisma {
     status?: string
     blockedUntil?: Date | string | null
     blockReason?: string | null
+    penaltyPoints?: number
+    lateDispatchCount?: number
+    sellerCancelCount?: number
+    lostDisputeCount?: number
+    penaltyTier?: string
+    flashSaleBlockedUntil?: Date | string | null
+    lastPenaltyAt?: Date | string | null
     email?: string | null
     phoneNumber?: string | null
     pickupAddress?: string | null
@@ -12114,6 +16039,7 @@ export namespace Prisma {
     updatedAt?: Date | string
     staff?: UserUncheckedCreateNestedManyWithoutShopInput
     followers?: ShopFollowUncheckedCreateNestedManyWithoutShopInput
+    penaltyRecords?: ShopPenaltyRecordUncheckedCreateNestedManyWithoutShopInput
   }
 
   export type ShopCreateOrConnectWithoutUpdateRequestsInput = {
@@ -12142,6 +16068,13 @@ export namespace Prisma {
     status?: StringFieldUpdateOperationsInput | string
     blockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     blockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    penaltyPoints?: IntFieldUpdateOperationsInput | number
+    lateDispatchCount?: IntFieldUpdateOperationsInput | number
+    sellerCancelCount?: IntFieldUpdateOperationsInput | number
+    lostDisputeCount?: IntFieldUpdateOperationsInput | number
+    penaltyTier?: StringFieldUpdateOperationsInput | string
+    flashSaleBlockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastPenaltyAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     email?: NullableStringFieldUpdateOperationsInput | string | null
     phoneNumber?: NullableStringFieldUpdateOperationsInput | string | null
     pickupAddress?: NullableStringFieldUpdateOperationsInput | string | null
@@ -12151,6 +16084,7 @@ export namespace Prisma {
     owner?: UserUpdateOneRequiredWithoutOwnedShopNestedInput
     staff?: UserUpdateManyWithoutShopNestedInput
     followers?: ShopFollowUpdateManyWithoutShopNestedInput
+    penaltyRecords?: ShopPenaltyRecordUpdateManyWithoutShopNestedInput
   }
 
   export type ShopUncheckedUpdateWithoutUpdateRequestsInput = {
@@ -12164,6 +16098,13 @@ export namespace Prisma {
     status?: StringFieldUpdateOperationsInput | string
     blockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     blockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    penaltyPoints?: IntFieldUpdateOperationsInput | number
+    lateDispatchCount?: IntFieldUpdateOperationsInput | number
+    sellerCancelCount?: IntFieldUpdateOperationsInput | number
+    lostDisputeCount?: IntFieldUpdateOperationsInput | number
+    penaltyTier?: StringFieldUpdateOperationsInput | string
+    flashSaleBlockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastPenaltyAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     email?: NullableStringFieldUpdateOperationsInput | string | null
     phoneNumber?: NullableStringFieldUpdateOperationsInput | string | null
     pickupAddress?: NullableStringFieldUpdateOperationsInput | string | null
@@ -12172,6 +16113,7 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     staff?: UserUncheckedUpdateManyWithoutShopNestedInput
     followers?: ShopFollowUncheckedUpdateManyWithoutShopNestedInput
+    penaltyRecords?: ShopPenaltyRecordUncheckedUpdateManyWithoutShopNestedInput
   }
 
   export type ShopFollowCreateManyUserInput = {
@@ -12267,12 +16209,22 @@ export namespace Prisma {
     status?: string
     blockedUntil?: Date | string | null
     blockReason?: string | null
+    codFailCount?: number
+    codBlockedUntil?: Date | string | null
+    codBlockReason?: string | null
+    lastCodFailAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     avatar?: string | null
     gender?: string | null
     birthday?: string | null
     phoneNumber?: string | null
+    mustChangePassword?: boolean
+    emailVerified?: boolean
+    failedLoginAttempts?: number
+    loginLockedUntil?: Date | string | null
+    lastLoginAt?: Date | string | null
+    lastLoginIp?: string | null
     hubId?: string | null
   }
 
@@ -12295,6 +16247,16 @@ export namespace Prisma {
     updatedAt?: Date | string
   }
 
+  export type ShopPenaltyRecordCreateManyShopInput = {
+    id?: string
+    points: number
+    reasonType: string
+    orderId?: string | null
+    description: string
+    actor?: string
+    createdAt?: Date | string
+  }
+
   export type UserUpdateWithoutShopInput = {
     id?: StringFieldUpdateOperationsInput | string
     email?: StringFieldUpdateOperationsInput | string
@@ -12304,12 +16266,22 @@ export namespace Prisma {
     status?: StringFieldUpdateOperationsInput | string
     blockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     blockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    codFailCount?: IntFieldUpdateOperationsInput | number
+    codBlockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    codBlockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    lastCodFailAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     avatar?: NullableStringFieldUpdateOperationsInput | string | null
     gender?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableStringFieldUpdateOperationsInput | string | null
     phoneNumber?: NullableStringFieldUpdateOperationsInput | string | null
+    mustChangePassword?: BoolFieldUpdateOperationsInput | boolean
+    emailVerified?: BoolFieldUpdateOperationsInput | boolean
+    failedLoginAttempts?: IntFieldUpdateOperationsInput | number
+    loginLockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginIp?: NullableStringFieldUpdateOperationsInput | string | null
     hubId?: NullableStringFieldUpdateOperationsInput | string | null
     ownedShop?: ShopUpdateOneWithoutOwnerNestedInput
     follows?: ShopFollowUpdateManyWithoutUserNestedInput
@@ -12325,12 +16297,22 @@ export namespace Prisma {
     status?: StringFieldUpdateOperationsInput | string
     blockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     blockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    codFailCount?: IntFieldUpdateOperationsInput | number
+    codBlockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    codBlockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    lastCodFailAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     avatar?: NullableStringFieldUpdateOperationsInput | string | null
     gender?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableStringFieldUpdateOperationsInput | string | null
     phoneNumber?: NullableStringFieldUpdateOperationsInput | string | null
+    mustChangePassword?: BoolFieldUpdateOperationsInput | boolean
+    emailVerified?: BoolFieldUpdateOperationsInput | boolean
+    failedLoginAttempts?: IntFieldUpdateOperationsInput | number
+    loginLockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginIp?: NullableStringFieldUpdateOperationsInput | string | null
     hubId?: NullableStringFieldUpdateOperationsInput | string | null
     ownedShop?: ShopUncheckedUpdateOneWithoutOwnerNestedInput
     follows?: ShopFollowUncheckedUpdateManyWithoutUserNestedInput
@@ -12346,12 +16328,22 @@ export namespace Prisma {
     status?: StringFieldUpdateOperationsInput | string
     blockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     blockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    codFailCount?: IntFieldUpdateOperationsInput | number
+    codBlockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    codBlockReason?: NullableStringFieldUpdateOperationsInput | string | null
+    lastCodFailAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     avatar?: NullableStringFieldUpdateOperationsInput | string | null
     gender?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableStringFieldUpdateOperationsInput | string | null
     phoneNumber?: NullableStringFieldUpdateOperationsInput | string | null
+    mustChangePassword?: BoolFieldUpdateOperationsInput | boolean
+    emailVerified?: BoolFieldUpdateOperationsInput | boolean
+    failedLoginAttempts?: IntFieldUpdateOperationsInput | number
+    loginLockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginIp?: NullableStringFieldUpdateOperationsInput | string | null
     hubId?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
@@ -12410,6 +16402,36 @@ export namespace Prisma {
     reviewedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ShopPenaltyRecordUpdateWithoutShopInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    points?: IntFieldUpdateOperationsInput | number
+    reasonType?: StringFieldUpdateOperationsInput | string
+    orderId?: NullableStringFieldUpdateOperationsInput | string | null
+    description?: StringFieldUpdateOperationsInput | string
+    actor?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ShopPenaltyRecordUncheckedUpdateWithoutShopInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    points?: IntFieldUpdateOperationsInput | number
+    reasonType?: StringFieldUpdateOperationsInput | string
+    orderId?: NullableStringFieldUpdateOperationsInput | string | null
+    description?: StringFieldUpdateOperationsInput | string
+    actor?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ShopPenaltyRecordUncheckedUpdateManyWithoutShopInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    points?: IntFieldUpdateOperationsInput | number
+    reasonType?: StringFieldUpdateOperationsInput | string
+    orderId?: NullableStringFieldUpdateOperationsInput | string | null
+    description?: StringFieldUpdateOperationsInput | string
+    actor?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
 

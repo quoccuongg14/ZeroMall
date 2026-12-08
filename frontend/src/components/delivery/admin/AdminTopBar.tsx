@@ -62,12 +62,33 @@ export const AdminTopBar: React.FC<AdminTopBarProps> = ({
         {/* Right: Hub Selector & SLA Health Indicator & Refresh */}
         <div className="flex items-center gap-3 w-full md:w-auto justify-end">
           {/* SLA Badge */}
-          <div className="hidden lg:flex items-center gap-2 px-3 py-1.5 bg-emerald-50 border border-emerald-200 rounded-xl text-xs">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="text-emerald-950 font-bold">SLA Giao Hàng:</span>
-            <span className="font-black text-emerald-700 font-mono">{slaRate}%</span>
-            <span className="text-[10px] text-emerald-600">Đạt chuẩn</span>
-          </div>
+          {(() => {
+            const isSlaMet = Number(slaRate) >= 95
+            return (
+              <div
+                className={`hidden lg:flex items-center gap-2 px-3 py-1.5 border rounded-xl text-xs ${
+                  isSlaMet
+                    ? 'bg-emerald-50 border-emerald-200'
+                    : 'bg-rose-50 border-rose-200'
+                }`}
+              >
+                <span
+                  className={`w-2 h-2 rounded-full animate-pulse ${
+                    isSlaMet ? 'bg-emerald-500' : 'bg-rose-500'
+                  }`}
+                />
+                <span className={isSlaMet ? 'text-emerald-950 font-bold' : 'text-rose-950 font-bold'}>
+                  SLA Giao Hàng:
+                </span>
+                <span className={`font-black font-mono ${isSlaMet ? 'text-emerald-700' : 'text-rose-700'}`}>
+                  {slaRate}%
+                </span>
+                <span className={`text-[10px] font-bold ${isSlaMet ? 'text-emerald-600' : 'text-rose-600'}`}>
+                  {isSlaMet ? 'Đạt chuẩn' : 'Cần xử lý'}
+                </span>
+              </div>
+            )
+          })()}
 
           {/* Hub Filter Dropdown */}
           <div className="flex items-center gap-1.5">

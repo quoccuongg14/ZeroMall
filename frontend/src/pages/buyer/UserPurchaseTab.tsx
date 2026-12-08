@@ -19,6 +19,16 @@ import { PurchaseOrderCard } from '../../components/buyer/purchase/PurchaseOrder
 import { PurchaseCancelModal } from '../../components/buyer/purchase/PurchaseCancelModal'
 import { PurchaseTrackingModal } from '../../components/buyer/purchase/PurchaseTrackingModal'
 import { PurchaseOrderDetailModal } from '../../components/buyer/purchase/PurchaseOrderDetailModal'
+import {
+  getDemoHelperPin,
+  isDemoFastDeliveryEnabled,
+  subscribeDemoOrderUpdated,
+} from '../../utils/demoHelperState'
+import {
+  DEFAULT_VIETQR_EXPIRE_MINUTES,
+  getOrderPaymentDeadline,
+  getPaymentCountdown,
+} from '../../utils/paymentExpiry'
 
 interface UserPurchaseTabProps {
   user: any
@@ -120,6 +130,12 @@ export const UserPurchaseTab: React.FC<UserPurchaseTabProps> = ({ user }) => {
     fetchOrders()
   }, [user])
 
+  useEffect(() => {
+    return subscribeDemoOrderUpdated(() => {
+      fetchOrders()
+    })
+  }, [user])
+
   // Sync routeOrderId with selectedOrderForDetail
   useEffect(() => {
     if (routeOrderId && orders.length > 0) {
@@ -180,6 +196,13 @@ export const UserPurchaseTab: React.FC<UserPurchaseTabProps> = ({ user }) => {
           const res = await fetch(`${API_BASE_URL}/payments/status/${rePayOrder.id}`)
           if (res.ok) {
             const data = await res.json()
+            if (data.status === 'EXPIRED' || data.status === 'FAILED') {
+              clearInterval(intervalId)
+              setShowRePayModal(false)
+              setRePayOrder(null)
+              fetchOrders()
+              return
+            }
             if (data.status === 'SUCCESS') {
               clearInterval(intervalId)
               setShowRePayModal(false)
@@ -214,6 +237,14 @@ export const UserPurchaseTab: React.FC<UserPurchaseTabProps> = ({ user }) => {
   }
 
   const handleRePaySepay = async (order: Order) => {
+    const countdown = getPaymentCountdown(order.createdAt)
+    if (countdown.isExpired) {
+      alert(
+        `Đơn hàng #${order.id} đã quá hạn thanh toán ${DEFAULT_VIETQR_EXPIRE_MINUTES} phút và đang được hệ thống tự động hủy để hoàn tồn kho.`,
+      )
+      fetchOrders()
+      return
+    }
     try {
       const configRes = await fetch(`${API_BASE_URL}/payments/sepay-config`)
       if (!configRes.ok) throw new Error('Không lấy được config')
@@ -294,17 +325,56 @@ export const UserPurchaseTab: React.FC<UserPurchaseTabProps> = ({ user }) => {
   }
 
   const handleConfirmReceived = async (order: Order, isCompleted = true) => {
-    const targetStatus = isCompleted ? 'COMPLETED' : 'DELIVERED'
+    if (!isCompleted) {
+      const pin = getDemoHelperPin()
+      if (!pin || !isDemoFastDeliveryEnabled()) {
+        alert('Chế độ Giao Nhanh Demo chưa được bật hoặc thiếu mã PIN hỗ trợ ẩn.')
+        return
+      }
+
+      const demoMsg =
+        'Xác nhận tua nhanh toàn bộ 7 chặng ZeroExpress sang trạng thái Shipper đã giao hàng thành công (DELIVERED)? Đơn vẫn giữ nút "Đã nhận được hàng" và "Yêu cầu Trả hàng/Hoàn tiền" để bạn demo.'
+      if (!window.confirm(demoMsg)) return
+
+      try {
+        const res = await fetch(
+          `${API_BASE_URL}/delivery/route-accounts/fast-forward/${encodeURIComponent(order.id)}`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-demo-pin': pin,
+            },
+            body: JSON.stringify({ settleCod: true }),
+          },
+        )
+        const data = await res.json().catch(() => ({}))
+        if (!res.ok) {
+          throw new Error(data.message || 'Không thể tua nhanh hành trình vận đơn.')
+        }
+        alert(
+          `Đã hoàn tất 7 chặng giao hàng ZeroExpress (${data.trackingNumber || order.id})! Đơn đã chuyển sang Đã giao (DELIVERED) — bạn có thể bấm Trả hàng/Hoàn tiền hoặc Đã nhận được hàng để chốt hoàn tất.`,
+        )
+        fetchOrders()
+        if (selectedOrderForDetail?.id === order.id) {
+          setSelectedOrderForDetail({ ...selectedOrderForDetail, status: 'DELIVERED' })
+        }
+      } catch (err: any) {
+        alert('Lỗi khi tua nhanh giao hàng: ' + err.message)
+      }
+      return
+    }
+
     const confirmMsg =
       'Bạn xác nhận đã nhận được hàng đầy đủ và nguyên vẹn từ Shop? Sau khi bấm đã nhận được hàng mọi khiếu nại của bạn đều vô nghĩa và không thể đổi trả hàng. Hãy XÁC NHẬN.'
 
     if (window.confirm(confirmMsg)) {
       try {
-        await orderService.updateOrderStatus(order.id, targetStatus)
-        alert(isCompleted ? 'Cảm ơn bạn đã xác nhận! Đơn hàng đã hoàn tất. Vui lòng đánh giá sản phẩm.' : 'Cảm ơn bạn đã xác nhận! Đơn hàng đã chuyển sang trạng thái Đã Giao.')
+        await orderService.updateOrderStatus(order.id, 'COMPLETED')
+        alert('Cảm ơn bạn đã xác nhận! Đơn hàng đã hoàn tất. Vui lòng đánh giá sản phẩm.')
         fetchOrders()
         if (selectedOrderForDetail?.id === order.id) {
-          setSelectedOrderForDetail({ ...selectedOrderForDetail, status: targetStatus })
+          setSelectedOrderForDetail({ ...selectedOrderForDetail, status: 'COMPLETED' })
         }
       } catch (err: any) {
         alert('Lỗi khi xác nhận nhận hàng: ' + err.message)
@@ -315,8 +385,18 @@ export const UserPurchaseTab: React.FC<UserPurchaseTabProps> = ({ user }) => {
   const handleConfirmReturnShipped = async (order: Order) => {
     if (window.confirm('Bạn xác nhận đã đóng gói và gửi hàng trả lại cho Shop?')) {
       try {
-        await orderService.updateOrderStatus(order.id, 'RETURN_SHIPPED')
-        alert('Xác nhận đã gửi trả hàng thành công!')
+        let activeReturn = returnsMap[order.id]
+        if (!activeReturn) {
+          const retList = await returnService.getReturns({ orderId: order.id }).catch(() => [])
+          activeReturn = retList.find((r) => !['CANCELLED', 'REJECTED', 'COMPLETED'].includes(r.status)) || retList[0]
+        }
+        if (activeReturn) {
+          const res = await returnService.buyerShipReturn(activeReturn.id, { returnMethod: 'ZMX_PICKUP' })
+          alert(res.message || 'Xác nhận đã gửi trả hàng thành công!')
+        } else {
+          await orderService.updateOrderStatus(order.id, 'RETURN_SHIPPED')
+          alert('Xác nhận đã gửi trả hàng thành công!')
+        }
         fetchOrders()
       } catch (err: any) {
         alert('Lỗi: ' + err.message)
@@ -477,6 +557,9 @@ export const UserPurchaseTab: React.FC<UserPurchaseTabProps> = ({ user }) => {
           qrUrl={rePayQrUrl}
           memo={rePayMemo}
           amount={rePayOrder.totalAmount}
+          expiresAt={getOrderPaymentDeadline(rePayOrder.createdAt)}
+          expireMinutes={DEFAULT_VIETQR_EXPIRE_MINUTES}
+          onExpired={() => fetchOrders()}
         />
       )}
 

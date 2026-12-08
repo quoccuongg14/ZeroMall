@@ -8,6 +8,7 @@ export class CreateVoucherDto {
   minSpend: number;
   maxDiscount?: number | null;
   usageLimit: number;
+  monthlyUserLimit?: number | null;
   budgetLimit?: number | null;
   targetUserId?: string | null;
   isClaimable?: boolean;

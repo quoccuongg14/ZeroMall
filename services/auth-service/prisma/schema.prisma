@@ -16,6 +16,10 @@ model User {
   status    String   @default("ACTIVE") // "ACTIVE" | "BLOCKED"
   blockedUntil DateTime?
   blockReason  String?
+  codFailCount    Int       @default(0)
+  codBlockedUntil DateTime?
+  codBlockReason  String?
+  lastCodFailAt   DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -61,6 +65,13 @@ model Shop {
   status           String       @default("DRAFT") // "DRAFT" | "PENDING_APPROVAL" | "APPROVED" | "REJECTED" | "BLOCKED"
   blockedUntil     DateTime?
   blockReason      String?
+  penaltyPoints         Int       @default(0)
+  lateDispatchCount     Int       @default(0)
+  sellerCancelCount     Int       @default(0)
+  lostDisputeCount      Int       @default(0)
+  penaltyTier           String    @default("GOOD") // "GOOD" | "WARNING" | "RESTRICTED" | "SEVERE"
+  flashSaleBlockedUntil DateTime?
+  lastPenaltyAt         DateTime?
   email            String?
   phoneNumber      String?
   pickupAddress    String?      @db.Text
@@ -69,8 +80,23 @@ model Shop {
   updatedAt        DateTime     @updatedAt
 
   // Người dùng theo dõi shop này
-  followers    ShopFollow[]
+  followers      ShopFollow[]
   updateRequests ShopUpdateRequest[]
+  penaltyRecords ShopPenaltyRecord[]
+}
+
+model ShopPenaltyRecord {
+  id          String   @id @default(uuid())
+  shopId      String
+  shop        Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  points      Int
+  reasonType  String   // "SLA_48H_EXPIRED" | "SELLER_CANCEL" | "DISPUTE_LOST" | "CS_MANUAL_PENALTY" | "CS_APPEAL_FORGIVE"
+  orderId     String?
+  description String
+  actor       String   @default("Hệ thống SLA ZeroMall")
+  createdAt   DateTime @default(now())
+
+  @@index([shopId, createdAt])
 }
 
 model ShopFollow {

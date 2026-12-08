@@ -136,6 +136,8 @@ exports.Prisma.OrderScalarFieldEnum = {
   checkoutGroupId: 'checkoutGroupId',
   shopDiscountAmount: 'shopDiscountAmount',
   platformDiscountAmount: 'platformDiscountAmount',
+  platformShippingDiscount: 'platformShippingDiscount',
+  isFreeshipXtraVoucher: 'isFreeshipXtraVoucher',
   shopVoucherCode: 'shopVoucherCode',
   platformVoucherCode: 'platformVoucherCode',
   appliedVoucherIds: 'appliedVoucherIds',

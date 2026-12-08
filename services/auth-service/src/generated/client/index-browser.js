@@ -129,12 +129,22 @@ exports.Prisma.UserScalarFieldEnum = {
   status: 'status',
   blockedUntil: 'blockedUntil',
   blockReason: 'blockReason',
+  codFailCount: 'codFailCount',
+  codBlockedUntil: 'codBlockedUntil',
+  codBlockReason: 'codBlockReason',
+  lastCodFailAt: 'lastCodFailAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt',
   avatar: 'avatar',
   gender: 'gender',
   birthday: 'birthday',
   phoneNumber: 'phoneNumber',
+  mustChangePassword: 'mustChangePassword',
+  emailVerified: 'emailVerified',
+  failedLoginAttempts: 'failedLoginAttempts',
+  loginLockedUntil: 'loginLockedUntil',
+  lastLoginAt: 'lastLoginAt',
+  lastLoginIp: 'lastLoginIp',
   shopId: 'shopId',
   hubId: 'hubId'
 };
@@ -150,12 +160,30 @@ exports.Prisma.ShopScalarFieldEnum = {
   status: 'status',
   blockedUntil: 'blockedUntil',
   blockReason: 'blockReason',
+  penaltyPoints: 'penaltyPoints',
+  lateDispatchCount: 'lateDispatchCount',
+  sellerCancelCount: 'sellerCancelCount',
+  lostDisputeCount: 'lostDisputeCount',
+  penaltyTier: 'penaltyTier',
+  flashSaleBlockedUntil: 'flashSaleBlockedUntil',
+  lastPenaltyAt: 'lastPenaltyAt',
   email: 'email',
   phoneNumber: 'phoneNumber',
   pickupAddress: 'pickupAddress',
   shippingSettings: 'shippingSettings',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
+};
+
+exports.Prisma.ShopPenaltyRecordScalarFieldEnum = {
+  id: 'id',
+  shopId: 'shopId',
+  points: 'points',
+  reasonType: 'reasonType',
+  orderId: 'orderId',
+  description: 'description',
+  actor: 'actor',
+  createdAt: 'createdAt'
 };
 
 exports.Prisma.ShopFollowScalarFieldEnum = {
@@ -208,6 +236,17 @@ exports.Prisma.ShopUpdateRequestScalarFieldEnum = {
   updatedAt: 'updatedAt'
 };
 
+exports.Prisma.EmailOtpScalarFieldEnum = {
+  id: 'id',
+  email: 'email',
+  purpose: 'purpose',
+  codeHash: 'codeHash',
+  attempts: 'attempts',
+  expiresAt: 'expiresAt',
+  usedAt: 'usedAt',
+  createdAt: 'createdAt'
+};
+
 exports.Prisma.SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -237,10 +276,12 @@ exports.Prisma.JsonNullValueFilter = {
 exports.Prisma.ModelName = {
   User: 'User',
   Shop: 'Shop',
+  ShopPenaltyRecord: 'ShopPenaltyRecord',
   ShopFollow: 'ShopFollow',
   AuditLog: 'AuditLog',
   UserAddress: 'UserAddress',
-  ShopUpdateRequest: 'ShopUpdateRequest'
+  ShopUpdateRequest: 'ShopUpdateRequest',
+  EmailOtp: 'EmailOtp'
 };
 
 /**

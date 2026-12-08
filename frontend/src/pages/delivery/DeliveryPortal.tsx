@@ -193,6 +193,7 @@ export const DeliveryPortal: React.FC<DeliveryPortalProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           status,
+          driverId: currentDriver?.id,
           failureReason,
           proofImage,
           hubId,
@@ -201,10 +202,25 @@ export const DeliveryPortal: React.FC<DeliveryPortalProps> = ({
         }),
       })
       if (res.ok) {
-        alert('Cập nhật trạng thái bưu kiện thành công!')
+        const updated = await res.json().catch(() => null)
+        if (updated?.autoRtoTriggered) {
+          const strikeMsg = updated?.codStrikeResult?.codBlocked
+            ? '\n🚫 Tài khoản người mua đã đủ 3 đơn bom COD và tự động bị khóa COD 30 ngày!'
+            : updated?.codStrikeResult?.recorded
+            ? `\n⚠️ Đã ghi nhận cảnh báo bom COD lần ${updated.codStrikeResult.codFailCount}/${updated.codStrikeResult.maxAllowedFails} cho người mua.`
+            : ''
+          alert(
+            `🔄 Giao thất bại đủ 3/3 lần! Hệ thống đã TỰ ĐỘNG CHUYỂN HOÀN (RTO) về Shop và hủy thu hộ COD.${strikeMsg}`,
+          )
+        } else if (status === 'DELIVERY_FAILED') {
+          alert(
+            `❌ Đã ghi nhận giao thất bại (Lần ${updated?.attemptsCount || 1}/3). Kiện hàng giữ tại bưu cục để phát lại.`,
+          )
+        } else {
+          alert('Cập nhật trạng thái bưu kiện thành công!')
+        }
         await fetchAllData()
-        if (selectedShipment && selectedShipment.id === shipmentId) {
-          const updated = await res.json()
+        if (selectedShipment && selectedShipment.id === shipmentId && updated) {
           setSelectedShipment(updated)
         }
       }

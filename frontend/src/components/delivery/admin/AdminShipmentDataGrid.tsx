@@ -556,7 +556,9 @@ export const AdminShipmentDataGrid: React.FC<AdminShipmentDataGridProps> = ({
                           {s.status === 'DELIVERY_ASSIGNED' && 'Chờ Shipper Nhận Phát'}
                           {s.status === 'OUT_FOR_DELIVERY' && 'Đang Giao Hàng (Last-Mile)'}
                           {s.status === 'DELIVERED' && 'Giao Thành Công'}
-                          {s.status === 'DELIVERY_FAILED' && 'Giao Thất Bại'}
+                          {s.status === 'DELIVERY_FAILED' && `Giao Thất Bại (${s.attempts?.length || 1}/3)`}
+                          {s.status === 'RETURNING' && 'Đang Hoàn Về Shop (RTO)'}
+                          {s.status === 'RETURNED' && 'Đã Hoàn Về Shop (RTO)'}
                         </span>
 
                         {/* Chi tiết điều phối chính xác */}

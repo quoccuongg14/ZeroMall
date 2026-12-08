@@ -8,36 +8,38 @@ generator client {
 }
 
 model Order {
-  id                     String      @id @default(uuid())
-  invoiceNo              String? // Mã hóa đơn điện tử chính quy (VD: HD20261008-123456)
-  buyerId                String
-  buyerEmail             String
-  buyerName              String
-  buyerPhone             String
-  shippingAddress        String
-  totalAmount            Float
-  shippingFee            Float
-  paymentMethod          String // "cod" | "zeropay" | "card" | "gpay" | "napas"
-  status                 String      @default("PENDING_PAYMENT") // "PENDING_PAYMENT" | "PROCESSING" | "SHIPPING" | "COMPLETED" | "CANCELLED"
-  shopId                 String? // Shop sở hữu đơn hàng (1 Order = 1 Shop)
-  checkoutGroupId        String? // Nhóm các đơn cùng 1 lần checkout
-  shopDiscountAmount     Float       @default(0)
-  platformDiscountAmount Float       @default(0)
-  shopVoucherCode        String?
-  platformVoucherCode    String?
-  appliedVoucherIds      String? // JSON array các voucher IDs đã áp dụng
-  ghnDistrictId          Int?
-  ghnWardCode            String?
-  ghnOrderCode           String?
-  refundReason           String?
-  refundDescription      String?
-  refundEmail            String?
-  refundProofImages      String?
-  commissionRate         Float       @default(5) // Tỷ lệ chiết khấu bảo lưu tại thời điểm đặt hàng
-  idempotencyKey         String?     @unique // Khóa chống nhân đôi đơn hàng (Idempotency Key)
-  createdAt              DateTime    @default(now())
-  updatedAt              DateTime    @updatedAt
-  items                  OrderItem[]
+  id                       String      @id @default(uuid())
+  invoiceNo                String? // Mã hóa đơn điện tử chính quy (VD: HD20261008-123456)
+  buyerId                  String
+  buyerEmail               String
+  buyerName                String
+  buyerPhone               String
+  shippingAddress          String
+  totalAmount              Float
+  shippingFee              Float
+  paymentMethod            String // "cod" | "zeropay" | "card" | "gpay" | "napas"
+  status                   String      @default("PENDING_PAYMENT") // "PENDING_PAYMENT" | "PROCESSING" | "SHIPPING" | "COMPLETED" | "CANCELLED"
+  shopId                   String? // Shop sở hữu đơn hàng (1 Order = 1 Shop)
+  checkoutGroupId          String? // Nhóm các đơn cùng 1 lần checkout
+  shopDiscountAmount       Float       @default(0)
+  platformDiscountAmount   Float       @default(0)
+  platformShippingDiscount Float       @default(0)
+  isFreeshipXtraVoucher    Boolean     @default(false)
+  shopVoucherCode          String?
+  platformVoucherCode      String?
+  appliedVoucherIds        String? // JSON array các voucher IDs đã áp dụng
+  ghnDistrictId            Int?
+  ghnWardCode              String?
+  ghnOrderCode             String?
+  refundReason             String?
+  refundDescription        String?
+  refundEmail              String?
+  refundProofImages        String?
+  commissionRate           Float       @default(5) // Tỷ lệ chiết khấu bảo lưu tại thời điểm đặt hàng
+  idempotencyKey           String?     @unique // Khóa chống nhân đôi đơn hàng (Idempotency Key)
+  createdAt                DateTime    @default(now())
+  updatedAt                DateTime    @updatedAt
+  items                    OrderItem[]
 
   @@index([shopId, status, createdAt])
   @@index([buyerId, createdAt])

@@ -82,6 +82,40 @@ export const ShopOrders: React.FC<ShopOrdersProps> = ({ user, token, activeSubMe
 
   // Returns map (orderId -> ReturnData)
   const [returnsMap, setReturnsMap] = useState<Record<string, ReturnData>>({})
+  const [slaNowMs, setSlaNowMs] = useState<number>(() => Date.now())
+
+  useEffect(() => {
+    const timer = setInterval(() => setSlaNowMs(Date.now()), 60000)
+    return () => clearInterval(timer)
+  }, [])
+
+  const getSellerSlaBadge = (order: Order) => {
+    if (!['PENDING', 'PROCESSING'].includes(order.status) || !order.createdAt) return null
+    const deadlineMs = new Date(order.createdAt).getTime() + 48 * 60 * 60 * 1000
+    if (isNaN(deadlineMs)) return null
+    const remainingMs = deadlineMs - slaNowMs
+    if (remainingMs <= 0) {
+      return (
+        <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-rose-600 text-white animate-pulse">
+          🚨 Quá hạn SLA 48h (Đang tự hủy &amp; +2 Sao Quả Tạ)
+        </span>
+      )
+    }
+    const hoursLeft = Math.floor(remainingMs / (60 * 60 * 1000))
+    const minsLeft = Math.floor((remainingMs % (60 * 60 * 1000)) / (60 * 1000))
+    const isUrgent = remainingMs <= 6 * 60 * 60 * 1000
+    return (
+      <span
+        className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${
+          isUrgent
+            ? 'bg-rose-50 text-rose-700 border-rose-200 animate-pulse'
+            : 'bg-amber-50 text-amber-800 border-amber-200'
+        }`}
+      >
+        {isUrgent ? '🔥' : '⏳'} Hạn bàn giao SLA 48h: Còn {hoursLeft}g {minsLeft}p
+      </span>
+    )
+  }
 
   const fetchOrders = async () => {
     if (!shopId) {
@@ -182,7 +216,10 @@ export const ShopOrders: React.FC<ShopOrdersProps> = ({ user, token, activeSubMe
   }
 
   const handleCancelOrderBySeller = async (order: Order) => {
-    const reason = window.prompt('Nhập lý do hủy đơn hàng (ví dụ: Hết hàng trong kho, Người mua yêu cầu hủy):', 'Người bán hết hàng trong kho')
+    const reason = window.prompt(
+      'Nhập lý do hủy đơn hàng.\n⚠️ Lưu ý: Tự hủy do lỗi của Shop (Hết hàng, không giao được...) sẽ bị cộng +1 điểm Sao Quả Tạ (nhập "Khách yêu cầu hủy" nếu do người mua đề nghị):',
+      'Người bán hết hàng trong kho',
+    )
     if (!reason) return
     setUpdatingOrderId(order.id)
     try {
@@ -220,7 +257,9 @@ export const ShopOrders: React.FC<ShopOrdersProps> = ({ user, token, activeSubMe
               shippingAddress: order.shippingAddress,
               codAmount: order.paymentMethod === 'cod' ? order.totalAmount : 0,
               declaredValue: order.totalAmount,
-              shippingFee: order.shippingFee || 25000,
+              shippingFee: (order as any).isFreeshipXtraVoucher
+                ? Number(order.shippingFee || 0)
+                : Number(order.shippingFee || 0) + Number((order as any).platformShippingDiscount || 0),
               paymentMethod: order.paymentMethod,
               itemsSummary,
             }),
@@ -231,15 +270,14 @@ export const ShopOrders: React.FC<ShopOrdersProps> = ({ user, token, activeSubMe
             alert(`🚚 Đã chuyển đơn sang ZeroMall Express (ZMX) thành công!\nMã vận đơn: ${zmxTrackingCode}\nTài xế ZMX sẽ sớm đến lấy hàng.`)
           } else {
             const errJson = await delRes.json().catch(() => ({}))
-            console.error('Delivery create returned error:', errJson)
+            throw new Error(errJson.message || 'Không thể khởi tạo vận đơn ZeroExpress. Vui lòng thử lại!')
           }
-        } catch (delErr) {
-          console.error('Failed to create delivery order on ZMX:', delErr)
+        } catch (delErr: any) {
+          throw new Error(delErr?.message || 'Không thể kết nối ZeroMall Express để tạo vận đơn!')
         }
 
         if (!zmxTrackingCode) {
-          const randomNum = Math.floor(100000000 + Math.random() * 900000000)
-          zmxTrackingCode = `ZMX-VN-${randomNum}`
+          throw new Error('ZeroMall Express chưa trả về mã vận đơn. Vui lòng thử lại!')
         }
       }
 
@@ -279,6 +317,9 @@ export const ShopOrders: React.FC<ShopOrdersProps> = ({ user, token, activeSubMe
     if (activeTab === 'SHIPPING') return order.status === 'SHIPPING' || order.status === 'SHIPPED' || order.status === 'IN_TRANSIT'
     if (activeTab === 'DELIVERED') return order.status === 'DELIVERED'
     if (activeTab === 'COMPLETED') return order.status === 'COMPLETED' || order.status === 'SUCCESS'
+    if (activeTab === 'REFUND_DISPUTED') {
+      return order.status === 'REFUND_DISPUTED' || order.status === 'RETURN_DISPUTED'
+    }
     if (activeTab === 'CANCELLED') return order.status === 'CANCELLED' || order.status === 'CANCELED'
     return order.status === activeTab
   })
@@ -317,10 +358,13 @@ export const ShopOrders: React.FC<ShopOrdersProps> = ({ user, token, activeSubMe
       case 'DELIVERED_TO_SELLER':
         return <span className="bg-orange-100 text-orange-800 px-2.5 py-1 rounded-full text-[10px] font-bold animate-pulse">Hàng về kho • Cần kiểm hàng</span>
       case 'REFUND_DISPUTED':
+      case 'RETURN_DISPUTED':
         return <span className="bg-red-105 text-red-700 px-2.5 py-1 rounded-full text-[10px] font-bold">Tranh chấp khiếu nại</span>
+      case 'RETURNING':
+        return <span className="bg-amber-100 text-amber-800 px-2.5 py-1 rounded-full text-[10px] font-bold">🔄 Giao Thất Bại • Đang Hoàn Shop (RTO)</span>
       case 'REFUNDED':
       case 'RETURNED':
-        return <span className="bg-rose-100 text-rose-700 px-2.5 py-1 rounded-full text-[10px] font-bold">Đã hoàn tiền</span>
+        return <span className="bg-rose-100 text-rose-700 px-2.5 py-1 rounded-full text-[10px] font-bold">Đã hoàn hàng / hoàn tiền</span>
       case 'CANCELLED':
         return <span className="bg-rose-100 text-rose-700 px-2.5 py-1 rounded-full text-[10px] font-bold">Đã hủy</span>
       default:
@@ -431,7 +475,8 @@ export const ShopOrders: React.FC<ShopOrdersProps> = ({ user, token, activeSubMe
               order.status.startsWith('RETURN_') ||
               order.status.startsWith('REFUND_') ||
               order.status === 'REFUNDED' ||
-              order.status === 'RETURNED'
+              order.status === 'RETURNED' ||
+              order.status === 'RETURNING'
             )
 
             return (
@@ -468,6 +513,7 @@ export const ShopOrders: React.FC<ShopOrdersProps> = ({ user, token, activeSubMe
                       </span>
                     )}
                     {getStatusBadge(order.status)}
+                    {getSellerSlaBadge(order)}
                     <span className="text-[10px] text-slate-400 font-bold bg-slate-100 px-2 py-0.5 rounded-sm uppercase">
                       {order.paymentMethod === 'cod' ? 'Thanh toán COD' : 'Thanh toán ZeroPay'}
                     </span>
@@ -686,18 +732,20 @@ export const ShopOrders: React.FC<ShopOrdersProps> = ({ user, token, activeSubMe
                         >
                           Hủy đơn
                         </button>
-                        <button
-                          onClick={() => handleUpdateStatus(order.id, 'PROCESSING')}
-                          disabled={updatingOrderId !== null}
-                          className="bg-[#ee4d2d] hover:bg-[#d03d20] text-white font-bold px-4 py-2 rounded-xl text-xs shadow-xs hover:shadow-md transition duration-200 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                        >
-                          {updatingOrderId === order.id ? (
-                            <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                          ) : (
-                            <span>✅</span>
-                          )}
-                          Xác nhận đơn hàng
-                        </button>
+                        {order.status === 'PENDING' && (
+                          <button
+                            onClick={() => handleUpdateStatus(order.id, 'PROCESSING')}
+                            disabled={updatingOrderId !== null}
+                            className="bg-[#ee4d2d] hover:bg-[#d03d20] text-white font-bold px-4 py-2 rounded-xl text-xs shadow-xs hover:shadow-md transition duration-200 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                          >
+                            {updatingOrderId === order.id ? (
+                              <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                            ) : (
+                              <span>✅</span>
+                            )}
+                            Xác nhận đơn hàng
+                          </button>
+                        )}
                       </>
                     )}
 

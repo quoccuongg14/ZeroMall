@@ -4,6 +4,7 @@ import {
   clearDemoHelperPin,
   getDemoHelperPin,
   isDemoHelperEnabled,
+  notifyDemoOrderUpdated,
   subscribeDemoHelper,
 } from '../../utils/demoHelperState';
 
@@ -61,6 +62,8 @@ export const DemoNextStepButton: React.FC<DemoNextStepButtonProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [hint, setHint] = useState<NextStepResponse | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [fastForwarding, setFastForwarding] = useState(false);
+  const [fastMsg, setFastMsg] = useState<string | null>(null);
 
   useEffect(() => {
     setEnabled(isDemoHelperEnabled());
@@ -78,6 +81,7 @@ export const DemoNextStepButton: React.FC<DemoNextStepButtonProps> = ({
     setIsOpen(true);
     setLoading(true);
     setError(null);
+    setFastMsg(null);
 
     try {
       const qs = new URLSearchParams();
@@ -113,6 +117,52 @@ export const DemoNextStepButton: React.FC<DemoNextStepButtonProps> = ({
   const openTargetPortal = (target: 'seller' | 'delivery') => {
     const url = target === 'seller' ? getSellerPortalUrl() : getDeliveryPortalUrl();
     window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleFastForward = async () => {
+    const pin = getDemoHelperPin();
+    const targetId = hint?.order?.id || identifier;
+    if (!pin || !targetId || fastForwarding) return;
+    setFastForwarding(true);
+    setError(null);
+    setFastMsg(null);
+    try {
+      const res = await fetch(
+        `${API_BASE_URL}/delivery/route-accounts/fast-forward/${encodeURIComponent(targetId)}`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-demo-pin': pin,
+          },
+          body: JSON.stringify({ settleCod: true }),
+        },
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || 'Không thể tua nhanh vận đơn.');
+      }
+      setFastMsg(
+        `Đã tua nhanh ${data.trackingNumber || targetId} sang ĐÃ GIAO THÀNH CÔNG (+${
+          data.addedStagesCount ?? 0
+        } chặng).`,
+      );
+      const qs = new URLSearchParams();
+      if (portal) qs.set('portal', portal);
+      if (hubId) qs.set('hubId', hubId);
+      const hintRes = await fetch(
+        `${API_BASE_URL}/delivery/route-accounts/next-step/${encodeURIComponent(targetId)}?${qs.toString()}`,
+        { headers: { 'x-demo-pin': pin } },
+      );
+      if (hintRes.ok) {
+        setHint(await hintRes.json());
+      }
+      notifyDemoOrderUpdated(data.orderId || targetId);
+    } catch (err: any) {
+      setError(err.message || 'Lỗi khi tua nhanh vận đơn.');
+    } finally {
+      setFastForwarding(false);
+    }
   };
 
   return (
@@ -265,6 +315,28 @@ export const DemoNextStepButton: React.FC<DemoNextStepButtonProps> = ({
                   </div>
                 </>
               ) : null}
+
+              {fastMsg && (
+                <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold">
+                  ✅ {fastMsg}
+                </div>
+              )}
+
+              {hint?.shipment &&
+                !hint.completed &&
+                hint.shipment.status !== 'DELIVERED' &&
+                hint.shipment.status !== 'CANCELLED' && (
+                  <button
+                    type="button"
+                    disabled={fastForwarding}
+                    onClick={handleFastForward}
+                    className="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                  >
+                    {fastForwarding
+                      ? 'Đang ghi 7 chặng Express...'
+                      : '⚡ Tua nhanh hoàn tất Express (Đã giao)'}
+                  </button>
+                )}
 
               <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-400">
                 <button

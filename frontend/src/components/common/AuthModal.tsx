@@ -30,6 +30,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [confirmPassword, setConfirmPassword] = useState('')
   const [otpCode, setOtpCode] = useState('')
   const [name, setName] = useState('')
+  const [phoneNumber, setPhoneNumber] = useState('')
   const googleBtnRef = useRef<HTMLDivElement | null>(null)
   
   // Status states
@@ -43,6 +44,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setTab(initialTab)
       setOtpCode('')
       setConfirmPassword('')
+      setPhoneNumber('')
       setError(null)
       setSuccessMsg(null)
     }
@@ -118,6 +120,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setConfirmPassword('')
     setOtpCode('')
     setName('')
+    setPhoneNumber('')
     setError(null)
     setSuccessMsg(null)
   }
@@ -126,6 +129,22 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     e.preventDefault()
     setError(null)
     setSuccessMsg(null)
+
+    if (tab === 'register') {
+      const cleanPhone = phoneNumber.replace(/\s+/g, '').trim()
+      if (!/^0\d{9}$/.test(cleanPhone)) {
+        setError('Số điện thoại không hợp lệ (vui lòng nhập 10 chữ số bắt đầu bằng số 0).')
+        return
+      }
+      if (password.length < 6) {
+        setError('Mật khẩu phải có ít nhất 6 ký tự.')
+        return
+      }
+      if (password !== confirmPassword) {
+        setError('Mật khẩu và Xác nhận mật khẩu không khớp.')
+        return
+      }
+    }
 
     if (tab === 'forgot') {
       if (password.length < 6) {
@@ -140,6 +159,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
     setLoading(true)
 
+    const cleanPhone = phoneNumber.replace(/\s+/g, '').trim()
     const endpoint =
       tab === 'login' ? 'login' : tab === 'register' ? 'register' : 'reset-password'
     const payload =
@@ -150,6 +170,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             email,
             password,
             name,
+            phoneNumber: cleanPhone,
             otpCode,
             role: 'BUYER',
           }
@@ -187,6 +208,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       } else if (tab === 'register') {
         setSuccessMsg('Đăng ký & xác thực Gmail thành công! Đang chuyển sang Đăng nhập...')
         setOtpCode('')
+        setConfirmPassword('')
+        setPhoneNumber('')
         setTimeout(() => {
           setTab('login')
           setError(null)
@@ -294,7 +317,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <div className="flex border-b border-slate-100 mb-6">
                 <button 
                   type="button"
-                  onClick={() => { setTab('login'); setOtpCode(''); setError(null); setSuccessMsg(null); }}
+                  onClick={() => { setTab('login'); setOtpCode(''); setConfirmPassword(''); setError(null); setSuccessMsg(null); }}
                   className={`flex-1 pb-3 text-center font-black text-sm transition cursor-pointer ${
                     tab === 'login' 
                       ? 'text-emerald-600 border-b-2 border-emerald-600' 
@@ -305,7 +328,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </button>
                 <button 
                   type="button"
-                  onClick={() => { setTab('register'); setOtpCode(''); setError(null); setSuccessMsg(null); }}
+                  onClick={() => { setTab('register'); setOtpCode(''); setConfirmPassword(''); setError(null); setSuccessMsg(null); }}
                   className={`flex-1 pb-3 text-center font-black text-sm transition cursor-pointer ${
                     tab === 'register' 
                       ? 'text-emerald-600 border-b-2 border-emerald-600' 
@@ -339,7 +362,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               {/* Form Input Fields */}
               <form onSubmit={handleSubmit} className="space-y-4">
                 {tab === 'register' && (
-                  <>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1.5">Họ và Tên</label>
                       <input 
@@ -351,7 +374,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:bg-white focus:ring-1 focus:ring-emerald-500 transition"
                       />
                     </div>
-                  </>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1.5">Số Điện Thoại</label>
+                      <input 
+                        type="tel" 
+                        required
+                        placeholder="VD: 0912345678"
+                        value={phoneNumber}
+                        onChange={(e) => setPhoneNumber(e.target.value)}
+                        className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:bg-white focus:ring-1 focus:ring-emerald-500 transition"
+                      />
+                    </div>
+                  </div>
                 )}
 
                 <div>
@@ -421,18 +455,35 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   />
                 </div>
 
-                {tab === 'forgot' && (
+                {(tab === 'register' || tab === 'forgot') && (
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1.5">Xác Nhận Mật Khẩu Mới</label>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      {tab === 'forgot' ? 'Xác Nhận Mật Khẩu Mới' : 'Xác Nhận Mật Khẩu'}
+                    </label>
                     <input
                       type="password"
                       required
                       minLength={6}
-                      placeholder="Nhập lại mật khẩu mới"
+                      placeholder={tab === 'forgot' ? 'Nhập lại mật khẩu mới' : 'Nhập lại mật khẩu'}
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
-                      className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:bg-white focus:ring-1 focus:ring-emerald-500 transition"
+                      className={`w-full px-4 py-2.5 bg-slate-50 border rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:bg-white focus:ring-1 transition ${
+                        confirmPassword.length > 0 && confirmPassword !== password
+                          ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-400'
+                          : 'border-slate-200 focus:border-emerald-600 focus:ring-emerald-500'
+                      }`}
                     />
+                    {confirmPassword.length > 0 && (
+                      <p
+                        className={`text-[11px] font-bold mt-1 ${
+                          confirmPassword === password ? 'text-emerald-600' : 'text-rose-600'
+                        }`}
+                      >
+                        {confirmPassword === password
+                          ? '✅ Mật khẩu trùng khớp'
+                          : '⚠️ Mật khẩu xác nhận không khớp'}
+                      </p>
+                    )}
                   </div>
                 )}
 
@@ -479,7 +530,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     Chưa có tài khoản?{' '}
                     <button
                       type="button"
-                      onClick={() => { setTab('register'); setError(null); }}
+                      onClick={() => { setTab('register'); setConfirmPassword(''); setError(null); }}
                       className="text-emerald-600 hover:text-emerald-700 font-extrabold cursor-pointer hover:underline inline"
                     >
                       Đăng ký ngay
@@ -490,7 +541,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     Đã có tài khoản?{' '}
                     <button
                       type="button"
-                      onClick={() => { setTab('login'); setError(null); }}
+                      onClick={() => { setTab('login'); setConfirmPassword(''); setError(null); }}
                       className="text-emerald-600 hover:text-emerald-700 font-extrabold cursor-pointer hover:underline inline"
                     >
                       Đăng nhập

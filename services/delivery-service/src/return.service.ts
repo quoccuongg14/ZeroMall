@@ -746,6 +746,32 @@ export class ReturnDeliveryService {
       await this.executePaymentRefund(ret.orderId, ret.buyerId, ret.sellerId, ret.refundAmount, `CS phán quyết: ${dto.note}`);
       await this.syncOrderStatus(ret.orderId, 'REFUNDED');
 
+      // Phán quyết nghiêng về Người mua -> cộng +2 điểm Sao Quả Tạ cho Shop do thua tranh chấp
+      if (ret.sellerId) {
+        try {
+          const authUrl = process.env.AUTH_SERVICE_URL || 'http://auth-service:3001';
+          await fetch(
+            `${authUrl}/auth/shops/${encodeURIComponent(ret.sellerId)}/penalties`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                points: 2,
+                reasonType: 'DISPUTE_LOST',
+                orderId: ret.orderId,
+                description: `Thua tranh chấp hoàn trả #${ret.returnNumber} — CS phán quyết hoàn tiền cho Người mua${dto.note ? `: ${dto.note}` : ''}`,
+                actor: dto.csAgentId || 'CSKH Sàn ZeroMall',
+              }),
+            },
+          );
+        } catch (penErr) {
+          console.warn(
+            `[ReturnService] Failed to record DISPUTE_LOST penalty for shop ${ret.sellerId}:`,
+            penErr,
+          );
+        }
+      }
+
       return {
         success: true,
         status: 'COMPLETED',
@@ -802,6 +828,8 @@ export class ReturnDeliveryService {
     } catch (e) {
       console.warn('Failed to unfreeze escrow:', e);
     }
+
+    await this.syncOrderStatus(ret.orderId, 'DELIVERED');
 
     return {
       success: true,

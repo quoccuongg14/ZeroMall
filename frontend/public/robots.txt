@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /cs-support
+Disallow: /user/
+Disallow: /checkout
+
+Sitemap: https://zeromall.id.vn/sitemap.xml

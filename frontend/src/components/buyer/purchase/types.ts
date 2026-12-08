@@ -42,8 +42,10 @@ export const mapStatusToTab = (status: string): string => {
     case 'RETURN_IN_TRANSIT':
     case 'DELIVERED_TO_SELLER':
     case 'REFUND_DISPUTED':
+    case 'RETURN_DISPUTED':
     case 'REFUNDED':
     case 'RETURNED':
+    case 'RETURNING':
       return 'REFUND'
     case 'CANCELLED':
     case 'CANCELED':
@@ -90,10 +92,13 @@ export const getStatusText = (status: string): string => {
     case 'DELIVERED_TO_SELLER':
       return 'TRẢ HÀNG (SHOP KIỂM HÀNG)'
     case 'REFUND_DISPUTED':
+    case 'RETURN_DISPUTED':
       return 'TRẢ HÀNG (TRANH CHẤP)'
+    case 'RETURNING':
+      return 'GIAO THẤT BẠI (ĐANG HOÀN SHOP)'
     case 'REFUNDED':
     case 'RETURNED':
-      return 'TRẢ HÀNG (ĐÃ HOÀN TIỀN)'
+      return 'ĐÃ HOÀN HÀNG / HOÀN TIỀN'
     default:
       return status
   }

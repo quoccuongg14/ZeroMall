@@ -1,5 +1,6 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { API_BASE_URL } from '../../config/api.config'
+import { VoucherBreakEvenCard } from './vouchers/VoucherBreakEvenCard'
 
 interface CreatePlatformVoucherModalProps {
   isOpen: boolean
@@ -7,6 +8,8 @@ interface CreatePlatformVoucherModalProps {
   onCreated: () => void
   triggerAuditLog: (action: string) => Promise<void>
   platformFundBalance: number
+  unallocatedFund?: number
+  commissionRate?: number
 }
 
 export const CreatePlatformVoucherModal: React.FC<CreatePlatformVoucherModalProps> = ({
@@ -15,6 +18,8 @@ export const CreatePlatformVoucherModal: React.FC<CreatePlatformVoucherModalProp
   onCreated,
   triggerAuditLog,
   platformFundBalance,
+  unallocatedFund,
+  commissionRate,
 }) => {
   const [newVoucherCode, setNewVoucherCode] = useState('')
   const [newVoucherName, setNewVoucherName] = useState('')
@@ -25,14 +30,48 @@ export const CreatePlatformVoucherModal: React.FC<CreatePlatformVoucherModalProp
   const [maxDiscount, setMaxDiscount] = useState<number | ''>('')
   const [minSpend, setMinSpend] = useState<number | ''>(0)
   const [usageLimit, setUsageLimit] = useState<number | ''>(1000)
+  const [monthlyUserLimit, setMonthlyUserLimit] = useState<number | ''>('')
   const [budgetLimit, setBudgetLimit] = useState<number | ''>('')
   const [validDays, setValidDays] = useState<number>(30)
   const [isClaimable, setIsClaimable] = useState<boolean>(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [fetchedRate, setFetchedRate] = useState<number>(0)
+
+  useEffect(() => {
+    if (!isOpen || (commissionRate !== undefined && commissionRate > 0)) return
+    let active = true
+    fetch(`${API_BASE_URL}/payments/commission-rate`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data) {
+          const r = Number(data.rate ?? data.commissionRate ?? data.value ?? 0)
+          if (r > 0) setFetchedRate(r)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [isOpen, commissionRate])
+
+  useEffect(() => {
+    if (!isOpen) return
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isSubmitting) onClose()
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [isOpen, isSubmitting, onClose])
 
   if (!isOpen) return null
 
+  const effectiveCommissionRate =
+    commissionRate !== undefined && commissionRate > 0 ? commissionRate : fetchedRate
+
   const isXtraFreeship = category === 'FREESHIP' && applyScope === 'FREESHIP_XTRA_ONLY'
+  const availableToAllocate = Math.max(0, unallocatedFund ?? platformFundBalance)
+  const numericBudget = budgetLimit !== '' ? Number(budgetLimit) : 0
+  const isExceedingFund = !isXtraFreeship && numericBudget > 0 && numericBudget > availableToAllocate
 
   const handleCategoryChange = (nextCategory: 'DISCOUNT' | 'FREESHIP') => {
     setCategory(nextCategory)
@@ -41,9 +80,11 @@ export const CreatePlatformVoucherModal: React.FC<CreatePlatformVoucherModalProp
       setApplyScope('ALL_SHOPS')
       setNewVoucherDiscount(15000)
       setMaxDiscount('')
+      setMonthlyUserLimit('')
     } else {
       setApplyScope('ALL_SHOPS')
       setNewVoucherDiscount('')
+      setMonthlyUserLimit('')
     }
   }
 
@@ -52,6 +93,7 @@ export const CreatePlatformVoucherModal: React.FC<CreatePlatformVoucherModalProp
     if (category === 'FREESHIP' && discountType === 'fixed') {
       setNewVoucherDiscount(nextScope === 'FREESHIP_XTRA_ONLY' ? 35000 : 15000)
     }
+    setMonthlyUserLimit(nextScope === 'FREESHIP_XTRA_ONLY' ? 6 : '')
   }
 
   const resetForm = () => {
@@ -64,6 +106,7 @@ export const CreatePlatformVoucherModal: React.FC<CreatePlatformVoucherModalProp
     setMaxDiscount('')
     setMinSpend(0)
     setUsageLimit(1000)
+    setMonthlyUserLimit('')
     setBudgetLimit('')
     setValidDays(30)
     setIsClaimable(false)
@@ -94,6 +137,12 @@ export const CreatePlatformVoucherModal: React.FC<CreatePlatformVoucherModalProp
       alert('Ngân sách tối đa (VNĐ) phải lớn hơn 0 hoặc để trống!')
       return
     }
+    if (!isXtraFreeship && budgetVal !== null && budgetVal > availableToAllocate) {
+      alert(
+        `Ngân sách cấp cho mã (${budgetVal.toLocaleString('vi-VN')}đ) vượt quá số dư Quỹ Sàn chưa phân bổ (${availableToAllocate.toLocaleString('vi-VN')}đ). Vui lòng giảm hạn mức hoặc nạp thêm Quỹ Sàn trước!`,
+      )
+      return
+    }
 
     setIsSubmitting(true)
     try {
@@ -119,6 +168,10 @@ export const CreatePlatformVoucherModal: React.FC<CreatePlatformVoucherModalProp
           maxDiscount: maxDiscVal,
           minSpend: minSpendVal,
           usageLimit: limitVal,
+          monthlyUserLimit:
+            monthlyUserLimit !== '' && Number(monthlyUserLimit) > 0
+              ? Math.floor(Number(monthlyUserLimit))
+              : null,
           budgetLimit: budgetVal,
           isClaimable: Boolean(isClaimable),
           startDate: new Date().toISOString(),
@@ -155,8 +208,14 @@ export const CreatePlatformVoucherModal: React.FC<CreatePlatformVoucherModalProp
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-xs text-slate-800">
-      <div className="bg-white border border-slate-200 rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-xs text-slate-800"
+      onClick={() => !isSubmitting && onClose()}
+    >
+      <div
+        className="bg-white border border-slate-200 rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Header */}
         <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/60 shrink-0">
           <div>
@@ -368,22 +427,58 @@ export const CreatePlatformVoucherModal: React.FC<CreatePlatformVoucherModalProp
               </div>
             )}
 
+            <div className="sm:col-span-2">
+              <VoucherBreakEvenCard
+                commissionRate={effectiveCommissionRate}
+                category={category}
+                isXtraFreeship={isXtraFreeship}
+                discountType={discountType}
+                discountValue={Number(newVoucherDiscount) || 0}
+                maxDiscount={
+                  discountType === 'percentage' && maxDiscount !== '' ? Number(maxDiscount) : null
+                }
+                minSpend={Number(minSpend) || 0}
+                onApplyMinSpend={(val) => setMinSpend(val)}
+              />
+            </div>
+
             <div className="space-y-1">
-              <label className="text-xs font-bold text-emerald-700">
-                {isXtraFreeship ? 'Hạn Mức Theo Dõi ZMX (VNĐ)' : 'Ngân Sách Tối Đa Cho Mã (VNĐ)'}
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-bold text-emerald-700">
+                  {isXtraFreeship ? 'Hạn Mức Theo Dõi ZMX (VNĐ)' : 'Ngân Sách Cấp Từ Quỹ Sàn (VNĐ)'}
+                </label>
+                {!isXtraFreeship && availableToAllocate > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setBudgetLimit(availableToAllocate)}
+                    className="text-[10px] font-bold text-emerald-600 hover:underline cursor-pointer"
+                  >
+                    Dùng tối đa ({availableToAllocate.toLocaleString('vi-VN')}đ)
+                  </button>
+                )}
+              </div>
               <input
                 type="number"
-                placeholder="VD: 2000000 (trống = không giới hạn)"
+                placeholder="VD: 20000000"
                 value={budgetLimit}
                 onChange={(e) => setBudgetLimit(e.target.value ? Number(e.target.value) : '')}
-                className="w-full px-3 py-2 bg-emerald-50/40 border border-emerald-200 rounded-xl text-xs font-black text-emerald-800 focus:outline-none focus:border-emerald-600 focus:bg-white"
+                className={`w-full px-3 py-2 border rounded-xl text-xs font-black focus:outline-none focus:bg-white ${
+                  isExceedingFund
+                    ? 'bg-rose-50 border-rose-400 text-rose-700 focus:border-rose-500'
+                    : 'bg-emerald-50/40 border-emerald-200 text-emerald-800 focus:border-emerald-600'
+                }`}
               />
-              <p className="text-[10px] text-slate-500">
-                {isXtraFreeship
-                  ? 'Không trừ vào Quỹ Sàn (bù từ phí 7% Shop).'
-                  : `Số dư Quỹ Voucher Sàn hiện có: ${platformFundBalance.toLocaleString('vi-VN')}đ`}
-              </p>
+              {isExceedingFund ? (
+                <p className="text-[10px] text-rose-600 font-bold">
+                  Vượt quỹ chưa phân bổ ({availableToAllocate.toLocaleString('vi-VN')}đ). Hãy giảm hạn mức hoặc nạp thêm Quỹ Sàn!
+                </p>
+              ) : (
+                <p className="text-[10px] text-slate-500">
+                  {isXtraFreeship
+                    ? 'Không trừ vào Quỹ Sàn (bù từ phí 7% Shop).'
+                    : `Quỹ chưa phân bổ: ${availableToAllocate.toLocaleString('vi-VN')}đ / Số dư két: ${platformFundBalance.toLocaleString('vi-VN')}đ`}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1">
@@ -394,6 +489,20 @@ export const CreatePlatformVoucherModal: React.FC<CreatePlatformVoucherModalProp
                 onChange={(e) => setUsageLimit(e.target.value ? Number(e.target.value) : '')}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white"
               />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-teal-700">Số Lượt / Khách / Tháng</label>
+              <input
+                type="number"
+                placeholder="VD: 6 (trống = 1 lần/khách)"
+                value={monthlyUserLimit}
+                onChange={(e) => setMonthlyUserLimit(e.target.value ? Number(e.target.value) : '')}
+                className="w-full px-3 py-2 bg-teal-50/40 border border-teal-200 rounded-xl text-xs font-bold text-teal-800 focus:outline-none focus:border-teal-600 focus:bg-white"
+              />
+              <p className="text-[10px] text-slate-500">
+                Làm mới mỗi đầu tháng (chuẩn Freeship Xtra: 6 lượt/tháng).
+              </p>
             </div>
 
             <div className="space-y-1">

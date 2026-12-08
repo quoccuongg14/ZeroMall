@@ -1,5 +1,12 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from './prisma.service';
+import { resolveSocCodeForProvince } from './vietnam-regions';
 
 export interface RouteAccountInfo {
   name: string;
@@ -36,6 +43,8 @@ export interface RouteStageSummary {
 
 @Injectable()
 export class RouteAccountsService {
+  private readonly logger = new Logger(RouteAccountsService.name);
+
   constructor(private readonly prisma: PrismaService) {}
 
   verifyPin(pin?: string) {
@@ -87,9 +96,13 @@ export class RouteAccountsService {
 
     const scoreHub = (hub: any): number => {
       let score = 0;
-      if (hub.type === preferredType) score += 25;
-      else if (preferredType !== 'SORTING_CENTER' && hub.type !== 'SORTING_CENTER') score += 10;
-      else if (preferredType === 'SORTING_CENTER' && hub.type !== 'SORTING_CENTER') return -1;
+      if (preferredType === 'SORTING_CENTER') {
+        if (hub.type !== 'SORTING_CENTER') return -1;
+        score += 25;
+      } else {
+        if (hub.type === 'SORTING_CENTER') return -1;
+        score += hub.type === preferredType ? 25 : 15;
+      }
 
       const hubDist = this.normalizeText(hub.district);
       const hubProv = this.normalizeText(hub.province);
@@ -175,20 +188,25 @@ export class RouteAccountsService {
     return { originHub, destHub, sealNumber };
   }
 
-  private rankLocalDrivers(
+  private rankDriverEntities(
     drivers: any[],
     userById: Map<string, any>,
     targetHubId: string | undefined,
     addressText: string,
     districtHint?: string,
     provinceHint?: string,
-  ): RouteAccountInfo[] {
+    requireLinkedEmail = true,
+  ): any[] {
     const addrNorm = this.normalizeText(addressText);
     const distNorm = this.normalizeText(districtHint);
     const provNorm = this.normalizeText(provinceHint);
 
-    const scored = drivers
-      .filter((d) => d.vehicleType !== 'TRUCK' && Boolean(d.userId && userById.get(d.userId)?.email))
+    return drivers
+      .filter(
+        (d) =>
+          d.vehicleType !== 'TRUCK' &&
+          (!requireLinkedEmail || Boolean(d.userId && userById.get(d.userId)?.email)),
+      )
       .map((d) => {
         let score = 0;
         if (targetHubId && d.hubId === targetHubId) score += 80;
@@ -212,9 +230,28 @@ export class RouteAccountsService {
       })
       .filter((x) => x.score > 0)
       .sort((a, b) => b.score - a.score)
-      .slice(0, 1);
+      .map((x) => x.d);
+  }
 
-    return scored.map(({ d }) => this.toDriverAccount(d, userById, false));
+  private rankLocalDrivers(
+    drivers: any[],
+    userById: Map<string, any>,
+    targetHubId: string | undefined,
+    addressText: string,
+    districtHint?: string,
+    provinceHint?: string,
+  ): RouteAccountInfo[] {
+    return this.rankDriverEntities(
+      drivers,
+      userById,
+      targetHubId,
+      addressText,
+      districtHint,
+      provinceHint,
+      true,
+    )
+      .slice(0, 1)
+      .map((d) => this.toDriverAccount(d, userById, false));
   }
 
   private toDriverAccount(driver: any, userById: Map<string, any>, isAssigned: boolean): RouteAccountInfo {
@@ -511,11 +548,13 @@ export class RouteAccountsService {
           pickupProvince,
         );
 
-    // 3. Origin SOC
+    // 3. Origin SOC (hỗ trợ đủ 8 Mega SOC cho 63 tỉnh thành)
     const socHubs = allHubs.filter((h) => h.type === 'SORTING_CENTER');
+    const expectedOriginSocCode = resolveSocCodeForProvince(pickupProvince || pickupAddressText);
     const originSoc =
       (originHub?.parentSocId && allHubs.find((h) => h.id === originHub.parentSocId)) ||
       this.pickBestHub(socHubs, pickupAddressText, 'SORTING_CENTER', pickupDistrict, pickupProvince) ||
+      socHubs.find((h) => h.code === expectedOriginSocCode) ||
       socHubs[0] ||
       null;
 
@@ -530,13 +569,15 @@ export class RouteAccountsService {
     const destHub =
       (assignedDelivery?.driver?.hubId && allHubs.find((h) => h.id === assignedDelivery.driver.hubId)) ||
       this.pickBestHub(allHubs, deliveryAddrText, 'DESTINATION_HUB') ||
-      allHubs.find((h) => h.type === 'DESTINATION_HUB') ||
+      allHubs.find((h) => h.type !== 'SORTING_CENTER') ||
       null;
 
     // 5. Destination SOC
+    const expectedDestSocCode = resolveSocCodeForProvince(deliveryAddrText);
     const destSoc =
       (destHub?.parentSocId && allHubs.find((h) => h.id === destHub.parentSocId)) ||
       this.pickBestHub(socHubs, deliveryAddrText, 'SORTING_CENTER') ||
+      socHubs.find((h) => h.code === expectedDestSocCode) ||
       originSoc;
 
     const isCrossSoc = Boolean(originSoc && destSoc && originSoc.id !== destSoc.id);
@@ -677,9 +718,59 @@ export class RouteAccountsService {
 
     const linehaulTarget = this.extractLatestLinehaulTarget(shipment?.trackingLogs, allHubs);
 
+    const pickupDriverEntity =
+      assignedPickup?.driver ||
+      this.rankDriverEntities(
+        allDrivers,
+        userById,
+        originHub?.id,
+        pickupAddressText,
+        pickupDistrict,
+        pickupProvince,
+        false,
+      )[0] ||
+      allDrivers.find((d) => d.vehicleType !== 'TRUCK' && originHub && d.hubId === originHub.id) ||
+      allDrivers.find((d) => d.vehicleType !== 'TRUCK') ||
+      null;
+
+    const deliveryDriverEntity =
+      assignedDelivery?.driver ||
+      this.rankDriverEntities(
+        allDrivers,
+        userById,
+        destHub?.id,
+        deliveryAddrText,
+        undefined,
+        undefined,
+        false,
+      )[0] ||
+      allDrivers.find((d) => d.vehicleType !== 'TRUCK' && destHub && d.hubId === destHub.id) ||
+      allDrivers.find((d) => d.vehicleType !== 'TRUCK') ||
+      null;
+
+    const linehaulDriverEntity = originSoc
+      ? allDrivers.find((d) => d.hubId === originSoc.id && d.vehicleType === 'TRUCK') || null
+      : null;
+
     return {
       linehaulTarget,
       hubUsersMap,
+      entities: {
+        order,
+        shipment,
+        originHub,
+        originSoc,
+        destSoc,
+        destHub,
+        isCrossSoc,
+        assignedPickup,
+        assignedDelivery,
+        pickupDriverEntity,
+        deliveryDriverEntity,
+        linehaulDriverEntity,
+        pickupAddressText,
+        deliveryAddrText,
+      },
       trace: {
         order: {
           id: order.id,
@@ -954,6 +1045,568 @@ export class RouteAccountsService {
       'DELIVERY_DRIVER',
       'Mở cổng Giao Vận để kiểm tra và xử lý chặng tiếp theo của đơn hàng.',
     );
+  }
+
+  private async syncOrderStatus(orderId: string, status: string, trackingNumber?: string): Promise<void> {
+    const orderServiceUrl = process.env.ORDER_SERVICE_URL || 'http://order-service:3004';
+    const res = await fetch(`${orderServiceUrl}/orders/${encodeURIComponent(orderId)}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        status,
+        ...(trackingNumber ? { ghnOrderCode: trackingNumber } : {}),
+      }),
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      throw new BadRequestException(
+        `Không thể đồng bộ trạng thái đơn hàng sang ${status} (${res.status}): ${text || res.statusText}`,
+      );
+    }
+  }
+
+  private async syncOrderStatusToDelivered(orderId: string, trackingNumber?: string): Promise<void> {
+    return this.syncOrderStatus(orderId, 'DELIVERED', trackingNumber);
+  }
+
+  private async syncCodPaymentSuccess(orderId: string, buyerId: string, codAmount: number): Promise<void> {
+    if (!(codAmount > 0)) return;
+    try {
+      const paymentUrl = process.env.PAYMENT_SERVICE_URL || 'http://payment-service:3005';
+      const res = await fetch(`${paymentUrl}/payments/charge`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderId,
+          buyerId,
+          amount: codAmount,
+          paymentMethod: 'cod',
+        }),
+      });
+      if (!res.ok) {
+        this.logger.warn(`[FastForward] COD payment sync returned ${res.status} for order ${orderId}`);
+      }
+    } catch (e) {
+      this.logger.warn(`[FastForward] COD payment sync skipped for order ${orderId}: ${(e as Error).message}`);
+    }
+  }
+
+  /**
+   * Tua nhanh toàn bộ 7 chặng vận tải ZeroExpress tới trạng thái DELIVERED cho chế độ Demo ẩn,
+   * đảm bảo ghi đầy đủ ShipmentTracking, HubScan, DeliveryAssignment, CodTransaction & Order.
+   */
+  async fastForwardToDelivered(identifier: string, options?: { settleCod?: boolean }) {
+    const { entities } = await this.buildRouteTrace(identifier);
+    const {
+      order,
+      shipment,
+      originHub,
+      originSoc,
+      destSoc,
+      destHub,
+      isCrossSoc,
+      assignedPickup,
+      assignedDelivery,
+      pickupDriverEntity,
+      deliveryDriverEntity,
+      linehaulDriverEntity,
+      pickupAddressText,
+      deliveryAddrText,
+    } = entities;
+
+    if (!shipment) {
+      throw new BadRequestException(
+        'Đơn hàng chưa được Shop bàn giao cho đơn vị vận chuyển (chưa có vận đơn ZMX).',
+      );
+    }
+    if (shipment.status === 'CANCELLED') {
+      throw new BadRequestException('Vận đơn đã bị hủy, không thể tua nhanh.');
+    }
+
+    const syncableOrderStatuses = [
+      'PENDING',
+      'PROCESSING',
+      'CONFIRMED',
+      'PREPARING',
+      'SHIPPED',
+      'SHIPPING',
+      'DELIVERING',
+      'IN_TRANSIT',
+    ];
+    const currentOrderStatus = (order.orderStatus || '').toUpperCase();
+
+    if (shipment.status === 'DELIVERED') {
+      let syncedOrderStatus = currentOrderStatus;
+      if (syncableOrderStatuses.includes(currentOrderStatus)) {
+        await this.syncOrderStatusToDelivered(order.id, shipment.trackingNumber);
+        syncedOrderStatus = 'DELIVERED';
+      }
+      return {
+        success: true,
+        alreadyDelivered: true,
+        orderId: order.id,
+        trackingNumber: shipment.trackingNumber,
+        shipmentStatus: 'DELIVERED',
+        orderStatus: syncedOrderStatus,
+        addedStagesCount: 0,
+      };
+    }
+
+    const existingLogs = await this.prisma.shipmentTracking.findMany({
+      where: { shipmentId: shipment.id },
+      orderBy: { timestamp: 'asc' },
+    });
+    const existingStatuses = new Set(existingLogs.map((l) => (l.status || '').toUpperCase()));
+
+    const sealCode = `SEAL-${(originSoc?.code || originHub?.code || 'SRC').toUpperCase()}-${(
+      destSoc?.code ||
+      destHub?.code ||
+      'DST'
+    ).toUpperCase()}-${Math.floor(1000 + Math.random() * 9000)}`;
+
+    const stageBlueprint: Array<{
+      status: string;
+      checkKey?: string;
+      title: string;
+      description: string;
+      hubId?: string | null;
+      driverId?: string | null;
+      location?: string | null;
+      scans?: Array<{ scanType: string; hubId?: string | null; note: string }>;
+    }> = [
+      {
+        status: 'PICKED_UP',
+        title: 'Đã lấy hàng thành công',
+        description: `Bưu tá ${pickupDriverEntity?.name || 'ZeroExpress'} đã lấy kiện hàng thành công tại kho người bán`,
+        hubId: originHub?.id || null,
+        driverId: pickupDriverEntity?.id || null,
+        location: originHub?.name || pickupAddressText || null,
+      },
+      {
+        status: 'AT_ORIGIN_HUB',
+        title: 'Đã nhập kho bưu cục lấy hàng',
+        description: `Bưu kiện đã nhập kho tại ${originHub?.name || 'Bưu cục lấy hàng'}`,
+        hubId: originHub?.id || null,
+        location: originHub?.name || null,
+        scans: originHub
+          ? [{ scanType: 'ARRIVED', hubId: originHub.id, note: `Nhập kho ${originHub.name}` }]
+          : [],
+      },
+      {
+        status: 'SORTING',
+        title: 'Đang phân loại tại kho trung chuyển',
+        description: `Bưu kiện đã được phân loại tại ${originSoc?.name || 'Trung tâm khai thác gốc'}`,
+        hubId: originSoc?.id || null,
+        location: originSoc?.name || null,
+        scans: originSoc
+          ? [{ scanType: 'SORTED', hubId: originSoc.id, note: `Phân loại tại ${originSoc.name}` }]
+          : [],
+      },
+      {
+        status: 'IN_TRANSIT',
+        title: 'Đang trung chuyển liên tuyến',
+        description: `Xe tải Linehaul (Seal: ${sealCode}) xuất bến từ ${
+          originSoc?.name || originHub?.name || 'Kho gốc'
+        } đến ${isCrossSoc && destSoc ? destSoc.name : destHub?.name || 'Bưu cục đích'}`,
+        hubId: originSoc?.id || originHub?.id || null,
+        driverId: linehaulDriverEntity?.id || null,
+        location: originSoc?.name || originHub?.name || null,
+        scans:
+          originSoc || originHub
+            ? [
+                {
+                  scanType: 'DEPARTED',
+                  hubId: (originSoc || originHub)!.id,
+                  note: `Xuất bến Linehaul (${sealCode})`,
+                },
+              ]
+            : [],
+      },
+      ...(isCrossSoc && destSoc
+        ? [
+            {
+              status: 'IN_TRANSIT',
+              checkKey: 'IN_TRANSIT_DEST_SOC',
+              title: 'Đã đến trung tâm khai thác đích',
+              description: `Bưu kiện đã tới ${destSoc.name} và hoàn tất phân luồng về ${
+                destHub?.name || 'Bưu cục giao hàng'
+              }`,
+              hubId: destSoc.id,
+              location: destSoc.name,
+              scans: [
+                { scanType: 'ARRIVED', hubId: destSoc.id, note: `Nhập kho ${destSoc.name}` },
+                { scanType: 'SORTED', hubId: destSoc.id, note: `Phân luồng tại ${destSoc.name}` },
+              ],
+            },
+          ]
+        : []),
+      {
+        status: 'AT_DESTINATION_HUB',
+        title: 'Đã đến bưu cục giao hàng',
+        description: `Bưu kiện đã nhập kho tại ${destHub?.name || 'Bưu cục giao hàng'}`,
+        hubId: destHub?.id || null,
+        location: destHub?.name || null,
+        scans: destHub
+          ? [{ scanType: 'ARRIVED', hubId: destHub.id, note: `Nhập kho ${destHub.name}` }]
+          : [],
+      },
+      {
+        status: 'OUT_FOR_DELIVERY',
+        title: 'Đang giao hàng tới người nhận',
+        description: `Bưu tá ${deliveryDriverEntity?.name || 'ZeroExpress'} đang giao bưu kiện tới ${shipment.buyerName}`,
+        hubId: destHub?.id || null,
+        driverId: deliveryDriverEntity?.id || null,
+        location: destHub?.name || deliveryAddrText || shipment.deliveryAddress,
+      },
+      {
+        status: 'DELIVERED',
+        title: 'Giao hàng thành công',
+        description: `Bưu tá ${deliveryDriverEntity?.name || 'ZeroExpress'} đã giao kiện hàng thành công cho ${shipment.buyerName}`,
+        hubId: destHub?.id || null,
+        driverId: deliveryDriverEntity?.id || null,
+        location: shipment.deliveryAddress,
+      },
+    ];
+
+    const missingStages = stageBlueprint.filter((st) => {
+      if (st.checkKey === 'IN_TRANSIT_DEST_SOC') {
+        return !existingLogs.some(
+          (l) => l.status === 'IN_TRANSIT' && destSoc && l.hubId === destSoc.id,
+        );
+      }
+      return !existingStatuses.has(st.status);
+    });
+
+    const now = new Date();
+    const lastLogTs = existingLogs.length
+      ? existingLogs[existingLogs.length - 1].timestamp.getTime()
+      : shipment.createdAt.getTime();
+    const minAnchor = Math.max(shipment.createdAt.getTime() + 1000, lastLogTs + 1000);
+    const totalCount = Math.max(1, missingStages.length);
+    const windowStart = Math.max(minAnchor, now.getTime() - totalCount * 60000);
+    const stepMs =
+      totalCount > 1 ? Math.max(1000, Math.floor((now.getTime() - windowStart) / (totalCount - 1))) : 0;
+
+    const pickedUpStageIdx = missingStages.findIndex((s) => s.status === 'PICKED_UP');
+    const pickedUpAt =
+      shipment.pickedUpAt ||
+      (pickedUpStageIdx >= 0
+        ? new Date(Math.min(now.getTime(), windowStart + pickedUpStageIdx * stepMs))
+        : now);
+
+    const settleCod = options?.settleCod !== false;
+    const codAmount = Number(shipment.codAmount || 0);
+    let finalCodStatus = codAmount > 0 ? (settleCod ? 'SETTLED' : 'COLLECTED') : 'NOT_APPLICABLE';
+
+    await this.prisma.$transaction(async (tx) => {
+      for (let i = 0; i < missingStages.length; i++) {
+        const st = missingStages[i];
+        const ts =
+          i === missingStages.length - 1
+            ? now
+            : new Date(Math.min(now.getTime() - 1000, windowStart + i * stepMs));
+
+        await tx.shipmentTracking.create({
+          data: {
+            shipmentId: shipment.id,
+            status: st.status,
+            hubId: st.hubId || null,
+            driverId: st.driverId || null,
+            title: st.title,
+            description: st.description,
+            location: st.location || null,
+            timestamp: ts,
+          },
+        });
+
+        if (st.scans && st.scans.length > 0) {
+          for (const sc of st.scans) {
+            if (!sc.hubId) continue;
+            await tx.hubScan.create({
+              data: {
+                shipmentId: shipment.id,
+                hubId: sc.hubId,
+                scanType: sc.scanType,
+                note: sc.note,
+                createdAt: ts,
+              },
+            });
+          }
+        }
+      }
+
+      if (assignedPickup) {
+        if (assignedPickup.status !== 'COMPLETED') {
+          await tx.deliveryAssignment.update({
+            where: { id: assignedPickup.id },
+            data: {
+              status: 'COMPLETED',
+              completedAt: assignedPickup.completedAt || pickedUpAt,
+            },
+          });
+        }
+      } else if (pickupDriverEntity) {
+        await tx.deliveryAssignment.create({
+          data: {
+            shipmentId: shipment.id,
+            driverId: pickupDriverEntity.id,
+            type: 'PICKUP',
+            status: 'COMPLETED',
+            assignedAt: shipment.createdAt,
+            completedAt: pickedUpAt,
+          },
+        });
+      }
+
+      if (assignedDelivery) {
+        if (assignedDelivery.status !== 'COMPLETED') {
+          await tx.deliveryAssignment.update({
+            where: { id: assignedDelivery.id },
+            data: {
+              status: 'COMPLETED',
+              completedAt: now,
+            },
+          });
+        }
+      } else if (deliveryDriverEntity) {
+        await tx.deliveryAssignment.create({
+          data: {
+            shipmentId: shipment.id,
+            driverId: deliveryDriverEntity.id,
+            type: 'DELIVERY',
+            status: 'COMPLETED',
+            assignedAt: new Date(Math.max(pickedUpAt.getTime(), now.getTime() - 60000)),
+            completedAt: now,
+          },
+        });
+      }
+
+      await tx.shipment.update({
+        where: { id: shipment.id },
+        data: {
+          status: 'DELIVERED',
+          currentHubId: destHub?.id || shipment.currentHubId,
+          pickedUpAt: shipment.pickedUpAt || pickedUpAt,
+          deliveredAt: shipment.deliveredAt || now,
+        },
+      });
+
+      const existingCod = await tx.codTransaction.findUnique({
+        where: { shipmentId: shipment.id },
+      });
+
+      if (codAmount > 0) {
+        if (existingCod) {
+          if (existingCod.status === 'SETTLED') {
+            finalCodStatus = 'SETTLED';
+          } else {
+            await tx.codTransaction.update({
+              where: { id: existingCod.id },
+              data: {
+                status: finalCodStatus,
+                collectedAmount: codAmount,
+                collectedAt: existingCod.collectedAt || now,
+                settledAt: settleCod ? now : existingCod.settledAt,
+              },
+            });
+          }
+        } else {
+          await tx.codTransaction.create({
+            data: {
+              shipmentId: shipment.id,
+              orderId: shipment.orderId,
+              sellerId: shipment.sellerId,
+              codAmount,
+              collectedAmount: codAmount,
+              status: finalCodStatus,
+              collectedAt: now,
+              settledAt: settleCod ? now : null,
+            },
+          });
+        }
+      } else if (existingCod && existingCod.status === 'PENDING') {
+        await tx.codTransaction.update({
+          where: { id: existingCod.id },
+          data: { status: 'NOT_APPLICABLE' },
+        });
+      }
+    });
+
+    let finalOrderStatus = currentOrderStatus;
+    if (syncableOrderStatuses.includes(currentOrderStatus)) {
+      await this.syncOrderStatusToDelivered(order.id, shipment.trackingNumber);
+      finalOrderStatus = 'DELIVERED';
+    }
+
+    if (codAmount > 0) {
+      await this.syncCodPaymentSuccess(shipment.orderId, shipment.buyerId, codAmount);
+    }
+
+    this.logger.log(
+      `[FastForward] Order ${order.id} (${shipment.trackingNumber}) fast-forwarded to DELIVERED (+${missingStages.length} stages, COD=${finalCodStatus})`,
+    );
+
+    return {
+      success: true,
+      orderId: order.id,
+      trackingNumber: shipment.trackingNumber,
+      shipmentStatus: 'DELIVERED',
+      orderStatus: finalOrderStatus,
+      addedStagesCount: missingStages.length,
+      codStatus: finalCodStatus,
+      originHub: originHub?.name || null,
+      destHub: destHub?.name || null,
+      pickupDriver: pickupDriverEntity?.name || null,
+      deliveryDriver: deliveryDriverEntity?.name || null,
+    };
+  }
+
+  /**
+   * Tua nhanh kiện hàng hoàn trả về kho Người Bán (DELIVERED_TO_SELLER) cho chế độ Demo ẩn,
+   * ghi đầy đủ ShipmentTracking, HubScan & Return.sellerInspectDeadline để Shop mở kiện kiểm tra & RESTOCK.
+   */
+  async fastForwardReturnToSeller(identifier: string) {
+    const cleanId = (identifier || '').trim();
+    if (!cleanId) {
+      throw new BadRequestException('Vui lòng cung cấp mã yêu cầu trả hàng hoặc mã đơn hàng.');
+    }
+
+    const ret = await this.prisma.return.findFirst({
+      where: {
+        OR: [{ id: cleanId }, { returnNumber: cleanId }, { orderId: cleanId }],
+        status: { notIn: ['CANCELLED', 'REJECTED', 'COMPLETED'] },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (!ret) {
+      throw new NotFoundException(`Không tìm thấy yêu cầu trả hàng đang xử lý với mã "${cleanId}".`);
+    }
+
+    const { entities } = await this.buildRouteTrace(ret.orderId);
+    const { shipment, originHub, destHub, pickupDriverEntity, deliveryDriverEntity } = entities;
+    if (!shipment) {
+      throw new NotFoundException('Không tìm thấy vận đơn gắn với yêu cầu trả hàng này.');
+    }
+
+    const now = new Date();
+    const yy = String(now.getFullYear()).slice(2);
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    const rand = Math.floor(1000 + Math.random() * 9000);
+    const returnTrackingNumber = ret.returnTrackingNumber || `RTX${yy}${mm}${dd}${rand}`;
+    const sellerInspectDeadline = new Date(now.getTime() + 48 * 60 * 60 * 1000);
+
+    const existingLogs = await this.prisma.shipmentTracking.findMany({
+      where: { shipmentId: shipment.id },
+      orderBy: { timestamp: 'asc' },
+    });
+    const existingStatuses = new Set(existingLogs.map((l) => (l.status || '').toUpperCase()));
+
+    const stagesToAdd: Array<{
+      status: string;
+      title: string;
+      description: string;
+      hubId?: string | null;
+      driverId?: string | null;
+      location?: string | null;
+      scanHubId?: string | null;
+      offsetMs: number;
+    }> = [];
+
+    if (!existingStatuses.has('RETURN_IN_TRANSIT')) {
+      stagesToAdd.push({
+        status: 'RETURN_IN_TRANSIT',
+        title: 'Shipper ZMX đã thu hồi hàng hoàn từ Người Mua',
+        description: `Bưu tá ${deliveryDriverEntity?.name || 'ZeroExpress'} đã lấy kiện hàng hoàn #${returnTrackingNumber} và đang trung chuyển về kho Shop.`,
+        hubId: destHub?.id || null,
+        driverId: deliveryDriverEntity?.id || null,
+        location: destHub?.name || 'Bưu cục thu hồi ZMX',
+        offsetMs: -120000,
+      });
+    }
+    if (!existingStatuses.has('RETURN_AT_HUB')) {
+      stagesToAdd.push({
+        status: 'RETURN_AT_HUB',
+        title: `Kiện hàng hoàn đã nhập kho Bưu Cục ${originHub?.name || 'ZeroExpress'}`,
+        description: `Nhân viên kho đã quét nhận kiện hoàn #${returnTrackingNumber} và phân tuyến giao trả về kho Người Bán.`,
+        hubId: originHub?.id || destHub?.id || null,
+        location: originHub?.name || destHub?.name || 'Bưu cục ZMX',
+        scanHubId: originHub?.id || destHub?.id || null,
+        offsetMs: -60000,
+      });
+    }
+    if (!existingStatuses.has('DELIVERED_TO_SELLER')) {
+      stagesToAdd.push({
+        status: 'DELIVERED_TO_SELLER',
+        title: 'Hàng hoàn đã được giao đến Người Bán',
+        description: `Bưu tá ${pickupDriverEntity?.name || 'ZeroExpress'} đã bàn giao kiện hoàn #${returnTrackingNumber} về kho Người Bán. Người bán có 48 giờ để kiểm tra hàng.`,
+        hubId: originHub?.id || null,
+        driverId: pickupDriverEntity?.id || null,
+        location: originHub?.name ? `Kho Người Bán (${originHub.name})` : 'Kho Người Bán',
+        offsetMs: 0,
+      });
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      for (const st of stagesToAdd) {
+        const ts = new Date(now.getTime() + st.offsetMs);
+        await tx.shipmentTracking.create({
+          data: {
+            shipmentId: shipment.id,
+            status: st.status,
+            hubId: st.hubId || null,
+            driverId: st.driverId || null,
+            title: st.title,
+            description: st.description,
+            location: st.location || null,
+            timestamp: ts,
+          },
+        });
+        if (st.scanHubId) {
+          await tx.hubScan.create({
+            data: {
+              shipmentId: shipment.id,
+              hubId: st.scanHubId,
+              scanType: 'ARRIVED',
+              note: `Nhập kho xử lý kiện hoàn #${returnTrackingNumber}`,
+              createdAt: ts,
+            },
+          });
+        }
+      }
+
+      await tx.return.update({
+        where: { id: ret.id },
+        data: {
+          status: 'DELIVERED_TO_SELLER',
+          returnTrackingNumber,
+          sellerInspectDeadline,
+        },
+      });
+
+      if (originHub?.id) {
+        await tx.shipment.update({
+          where: { id: shipment.id },
+          data: { currentHubId: originHub.id },
+        });
+      }
+    });
+
+    await this.syncOrderStatus(ret.orderId, 'DELIVERED_TO_SELLER');
+
+    this.logger.log(
+      `[FastForwardReturn] Return ${ret.returnNumber} (${returnTrackingNumber}) delivered to seller for order ${ret.orderId}`,
+    );
+
+    return {
+      success: true,
+      returnId: ret.id,
+      returnNumber: ret.returnNumber,
+      returnTrackingNumber,
+      orderId: ret.orderId,
+      status: 'DELIVERED_TO_SELLER',
+    };
   }
 
   private async findHubIdByCode(code?: string): Promise<string | null> {

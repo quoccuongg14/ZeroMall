@@ -40,6 +40,11 @@ interface FlashSaleItem {
 export const ShopFlashSale: React.FC<ShopFlashSaleProps> = ({ user }) => {
   const [flashSales, setFlashSales] = useState<FlashSaleItem[]>([])
   const [slots, setSlots] = useState<FlashSaleSlot[]>([])
+  const [penaltyInfo, setPenaltyInfo] = useState<{
+    penaltyPoints: number
+    flashSaleAllowed: boolean
+    flashSaleBlockedUntil: string | null
+  } | null>(null)
   const [loading, setLoading] = useState(false)
   const [showCreateModal, setShowCreateModal] = useState(false)
   const [products, setProducts] = useState<any[]>([])
@@ -116,6 +121,14 @@ export const ShopFlashSale: React.FC<ShopFlashSaleProps> = ({ user }) => {
     fetchShopFlashSales()
     fetchSlots()
     fetchProducts()
+    if (user?.shopId) {
+      fetch(`${API_BASE_URL}/auth/shops/${encodeURIComponent(user.shopId)}/penalty-summary`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d) setPenaltyInfo(d)
+        })
+        .catch(() => {})
+    }
   }, [user?.shopId])
 
   const handleCreateFlashSale = async (e: React.FormEvent) => {
@@ -240,17 +253,42 @@ export const ShopFlashSale: React.FC<ShopFlashSaleProps> = ({ user }) => {
           </p>
         </div>
         <button
+          disabled={Boolean(penaltyInfo && !penaltyInfo.flashSaleAllowed)}
           onClick={() => {
             fetchSlots()
             fetchProducts()
             setSaleDate(getTodayDateString())
             setShowCreateModal(true)
           }}
-          className="bg-white text-orange-600 hover:bg-amber-50 font-black text-xs px-5 py-3 rounded-2xl shadow-lg transition cursor-pointer shrink-0"
+          className="bg-white text-orange-600 hover:bg-amber-50 disabled:opacity-50 disabled:cursor-not-allowed font-black text-xs px-5 py-3 rounded-2xl shadow-lg transition cursor-pointer shrink-0"
         >
-          ➕ Đăng Ký Flash Sale Mới
+          {penaltyInfo && !penaltyInfo.flashSaleAllowed
+            ? '🚫 Đang Khóa Đăng Ký'
+            : '➕ Đăng Ký Flash Sale Mới'}
         </button>
       </div>
+
+      {penaltyInfo && !penaltyInfo.flashSaleAllowed && (
+        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-800 space-y-1">
+          <p className="font-black flex items-center gap-1.5">
+            <span>🚫</span>
+            <span>Gian hàng đang bị tạm khóa quyền tham gia Flash Sale mới</span>
+          </p>
+          <p className="text-[11px] leading-relaxed text-rose-700">
+            Shop hiện có <b>{penaltyInfo.penaltyPoints} điểm Sao Quả Tạ</b> (ngưỡng hạn chế: ≥ 6 điểm).
+            {penaltyInfo.flashSaleBlockedUntil && (
+              <>
+                {' '}Hạn mở khóa tự động:{' '}
+                <b>
+                  {new Date(penaltyInfo.flashSaleBlockedUntil).toLocaleString('vi-VN')}
+                </b>
+                .
+              </>
+            )}{' '}
+            Vui lòng đảm bảo bàn giao đơn đúng hạn 48 giờ hoặc liên hệ CSKH để xem xét gỡ điểm.
+          </p>
+        </div>
+      )}
 
       {/* LIST OF CAMPAIGNS */}
       <div className="bg-white border border-slate-200/60 rounded-3xl p-6 shadow-2xs space-y-4">

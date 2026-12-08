@@ -160,6 +160,11 @@ exports.Prisma.WithdrawRequestScalarFieldEnum = {
   accountName: 'accountName',
   status: 'status',
   idempotencyKey: 'idempotencyKey',
+  processedBy: 'processedBy',
+  processedAt: 'processedAt',
+  payoutChannel: 'payoutChannel',
+  bankReference: 'bankReference',
+  reviewNote: 'reviewNote',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 };

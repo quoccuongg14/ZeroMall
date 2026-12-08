@@ -61,6 +61,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       usedCount: number;
       budgetLimit?: number | null;
       budgetUsed?: number;
+      monthlyUserLimit?: number | null;
     },
     ttlSeconds: number = 600,
   ): Promise<void> {
@@ -72,6 +73,10 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       const remainingBudget = hasBudget
         ? Math.max(0, Math.round(Number(voucher.budgetLimit) - Number(voucher.budgetUsed || 0)))
         : 0;
+      const monthlyLimit =
+        voucher.monthlyUserLimit !== null && voucher.monthlyUserLimit !== undefined && Number(voucher.monthlyUserLimit) > 0
+          ? Math.floor(Number(voucher.monthlyUserLimit))
+          : 0;
 
       await this.client
         .multi()
@@ -79,6 +84,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
           remainingUses: String(remainingUses),
           hasBudget: hasBudget ? '1' : '0',
           remainingBudget: String(remainingBudget),
+          monthlyUserLimit: String(monthlyLimit),
         })
         .expire(key, ttlSeconds)
         .exec();
@@ -112,7 +118,8 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
           return -1
         end
         local uid = ARGV[2]
-        if uid ~= '' and redis.call('SISMEMBER', KEYS[2], uid) == 1 then
+        local monthlyLimit = tonumber(redis.call('HGET', KEYS[1], 'monthlyUserLimit') or '0')
+        if monthlyLimit == 0 and uid ~= '' and redis.call('SISMEMBER', KEYS[2], uid) == 1 then
           return -4
         end
         local remUses = tonumber(redis.call('HGET', KEYS[1], 'remainingUses') or '0')
@@ -129,7 +136,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
           redis.call('HINCRBY', KEYS[1], 'remainingBudget', -reqAmt)
         end
         redis.call('HINCRBY', KEYS[1], 'remainingUses', -1)
-        if uid ~= '' then
+        if monthlyLimit == 0 and uid ~= '' then
           redis.call('SADD', KEYS[2], uid)
           redis.call('EXPIRE', KEYS[2], 600)
         end

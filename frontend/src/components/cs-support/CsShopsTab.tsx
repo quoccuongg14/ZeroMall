@@ -37,6 +37,7 @@ export const CsShopsTab: React.FC<CsShopsTabProps> = ({
   const countApproved = shops.filter((s) => s.status === 'APPROVED').length
   const countBlocked = shops.filter((s) => s.status === 'BLOCKED').length
   const countRejected = shops.filter((s) => s.status === 'REJECTED').length
+  const countPenalized = shops.filter((s) => (s.penaltyPoints || 0) > 0).length
 
   // Hàm tính toán và định dạng thời gian khóa còn lại
   const getBanCountdown = (blockedUntil?: string | null) => {
@@ -158,6 +159,59 @@ export const CsShopsTab: React.FC<CsShopsTabProps> = ({
     }
   }
 
+  const handleAdjustShopPenalty = async (shop: any) => {
+    const curPts = shop.penaltyPoints || 0
+    const raw = window.prompt(
+      `Điều chỉnh Sao Quả Tạ cho Shop "${shop.name}" (Hiện có: ${curPts} điểm).\nNhập số điểm cộng/trừ (VD: -2, +2) hoặc RESET để xóa về 0:`,
+      curPts > 0 ? 'RESET' : '2',
+    )
+    if (!raw || !raw.trim()) return
+
+    const trimmed = raw.trim().toUpperCase()
+    const isReset = trimmed === 'RESET'
+    const delta = isReset ? undefined : Number(trimmed)
+    if (!isReset && (!Number.isFinite(delta) || delta === 0)) {
+      alert('Vui lòng nhập số nguyên khác 0 (VD: -2, +2) hoặc RESET.')
+      return
+    }
+
+    const reason = window.prompt(
+      'Nhập lý do xử lý khiếu nại / điều chỉnh Sao Quả Tạ:',
+      isReset ? 'CSKH gỡ điểm Sao Quả Tạ cho Shop sau khi xác minh hợp lệ' : 'CSKH điều chỉnh điểm vi phạm vận hành',
+    )
+    if (reason === null) return
+
+    setActionLoadingId(shop.id)
+    try {
+      const res = await fetch(
+        `${API_BASE_URL}/auth/shops/${encodeURIComponent(shop.id)}/penalties/adjust`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            resetAll: isReset,
+            deltaPoints: delta,
+            reason,
+            actorName: 'CSKH ZeroMall',
+          }),
+        },
+      )
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        throw new Error(data.message || 'Lỗi điều chỉnh Sao Quả Tạ')
+      }
+      await triggerAuditLog(
+        `[CS PORTAL] Điều chỉnh Sao Quả Tạ Shop "${shop.name}" (${isReset ? 'RESET -> 0đ' : `${delta! > 0 ? `+${delta}` : delta}đ -> ${data.penaltyPoints}đ`})`,
+      )
+      alert(`✅ Đã cập nhật Sao Quả Tạ Shop "${shop.name}": còn ${data.penaltyPoints} điểm [${data.penaltyTier}]`)
+      fetchShops()
+    } catch (err: any) {
+      alert(err.message || 'Lỗi kết nối khi điều chỉnh Sao Quả Tạ')
+    } finally {
+      setActionLoadingId(null)
+    }
+  }
+
   // Lọc danh sách theo từ khóa tìm kiếm và bộ lọc trạng thái
   const filteredShops = shops.filter((s) => {
     const q = searchTerm.toLowerCase().trim()
@@ -170,7 +224,12 @@ export const CsShopsTab: React.FC<CsShopsTabProps> = ({
       s.phoneNumber?.includes(q) ||
       s.email?.toLowerCase().includes(q)
 
-    const matchStatus = statusFilter === 'ALL' || s.status === statusFilter
+    const matchStatus =
+      statusFilter === 'ALL'
+        ? true
+        : statusFilter === 'PENALIZED'
+        ? (s.penaltyPoints || 0) > 0
+        : s.status === statusFilter
 
     return matchQuery && matchStatus
   })
@@ -250,6 +309,7 @@ export const CsShopsTab: React.FC<CsShopsTabProps> = ({
             { id: 'PENDING_APPROVAL', label: `⏳ Chờ phê duyệt (${countPending})` },
             { id: 'APPROVED', label: `✅ Đang hoạt động (${countApproved})` },
             { id: 'BLOCKED', label: `🔒 Đang bị khóa (${countBlocked})` },
+            { id: 'PENALIZED', label: `⭐ Có Sao Quả Tạ (${countPenalized})` },
             { id: 'REJECTED', label: `❌ Bị từ chối (${countRejected})` },
             { id: 'ALL', label: `🌐 Tất cả (${countAll})` },
           ].map((filter) => (
@@ -353,6 +413,29 @@ export const CsShopsTab: React.FC<CsShopsTabProps> = ({
                         : shop.status}
                     </span>
                   </div>
+
+                  {(shop.penaltyPoints || 0) > 0 && (
+                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[10px]">
+                      <span
+                        className={`px-2 py-0.5 rounded-md font-black border ${
+                          shop.penaltyPoints >= 12
+                            ? 'bg-rose-50 text-rose-700 border-rose-200'
+                            : shop.penaltyPoints >= 6
+                            ? 'bg-orange-50 text-orange-700 border-orange-200'
+                            : 'bg-amber-50 text-amber-800 border-amber-200'
+                        }`}
+                      >
+                        ⭐ {shop.penaltyPoints} điểm Sao Quả Tạ (SLA 48h: {shop.lateDispatchCount || 0} • Tự hủy: {shop.sellerCancelCount || 0} • Tranh chấp: {shop.lostDisputeCount || 0})
+                      </span>
+                      {(shop.penaltyPoints >= 6 ||
+                        (shop.flashSaleBlockedUntil &&
+                          new Date(shop.flashSaleBlockedUntil).getTime() > currentTime)) && (
+                        <span className="px-2 py-0.5 rounded-md font-bold bg-rose-100 text-rose-700">
+                          🚫 Khóa Flash Sale
+                        </span>
+                      )}
+                    </div>
+                  )}
 
                   {/* BAN NOTIFICATION BANNER (Hiển thị nổi bật khi shop bị khóa) */}
                   {shop.status === 'BLOCKED' && countdown && (
@@ -512,6 +595,15 @@ export const CsShopsTab: React.FC<CsShopsTabProps> = ({
                       >
                         <span>👁️</span> Hồ sơ
                       </button>
+                      <button
+                        disabled={actionLoadingId === shop.id}
+                        type="button"
+                        onClick={() => handleAdjustShopPenalty(shop)}
+                        className="px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold rounded-lg text-xs cursor-pointer transition flex items-center gap-1 disabled:opacity-50"
+                        title="Điều chỉnh hoặc gỡ điểm Sao Quả Tạ"
+                      >
+                        <span>⭐</span> Sao Quả Tạ
+                      </button>
                     </>
                   )}
 
@@ -540,6 +632,15 @@ export const CsShopsTab: React.FC<CsShopsTabProps> = ({
                         title="Xem chi tiết hồ sơ cửa hàng"
                       >
                         <span>👁️</span> Hồ sơ
+                      </button>
+                      <button
+                        disabled={actionLoadingId === shop.id}
+                        type="button"
+                        onClick={() => handleAdjustShopPenalty(shop)}
+                        className="px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold rounded-lg text-xs cursor-pointer transition flex items-center gap-1 disabled:opacity-50"
+                        title="Điều chỉnh hoặc gỡ điểm Sao Quả Tạ"
+                      >
+                        <span>⭐</span> Sao Quả Tạ
                       </button>
                     </>
                   )}
@@ -571,6 +672,15 @@ export const CsShopsTab: React.FC<CsShopsTabProps> = ({
                       >
                         <span>👁️</span> Hồ sơ
                       </button>
+                      <button
+                        disabled={actionLoadingId === shop.id}
+                        type="button"
+                        onClick={() => handleAdjustShopPenalty(shop)}
+                        className="px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold rounded-lg text-xs cursor-pointer transition flex items-center gap-1 disabled:opacity-50"
+                        title="Điều chỉnh hoặc gỡ điểm Sao Quả Tạ"
+                      >
+                        <span>⭐</span> Sao Quả Tạ
+                      </button>
                     </>
                   )}
 
@@ -592,6 +702,15 @@ export const CsShopsTab: React.FC<CsShopsTabProps> = ({
                         title="Xem chi tiết hồ sơ cửa hàng"
                       >
                         <span>👁️</span> Hồ sơ
+                      </button>
+                      <button
+                        disabled={actionLoadingId === shop.id}
+                        type="button"
+                        onClick={() => handleAdjustShopPenalty(shop)}
+                        className="px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold rounded-lg text-xs cursor-pointer transition flex items-center gap-1 disabled:opacity-50"
+                        title="Điều chỉnh hoặc gỡ điểm Sao Quả Tạ"
+                      >
+                        <span>⭐</span> Sao Quả Tạ
                       </button>
                     </>
                   )}

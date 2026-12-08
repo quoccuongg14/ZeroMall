@@ -116,6 +116,56 @@ export const ShopsTab: React.FC<ShopsTabProps> = ({ shops, fetchShops, triggerAu
     }
   }
 
+  const handleAdjustShopPenalty = async (shop: any) => {
+    const curPts = shop.penaltyPoints || 0
+    const raw = window.prompt(
+      `Điều chỉnh điểm Sao Quả Tạ cho "${shop.name}" (Hiện có: ${curPts} điểm).\nNhập số điểm tăng/giảm (VD: -2, +2) hoặc nhập RESET để xóa toàn bộ về 0:`,
+      curPts > 0 ? 'RESET' : '2',
+    )
+    if (!raw || !raw.trim()) return
+
+    const trimmed = raw.trim().toUpperCase()
+    const isReset = trimmed === 'RESET'
+    const delta = isReset ? undefined : Number(trimmed)
+    if (!isReset && (!Number.isFinite(delta) || delta === 0)) {
+      alert('Vui lòng nhập số nguyên khác 0 (VD: -2, +2) hoặc RESET.')
+      return
+    }
+
+    const reason = window.prompt(
+      'Nhập lý do điều chỉnh điểm Sao Quả Tạ:',
+      isReset ? 'Admin xóa điểm Sao Quả Tạ sau khi xem xét khiếu nại' : 'Admin điều chỉnh điểm vận hành Shop',
+    )
+    if (reason === null) return
+
+    try {
+      const res = await fetch(
+        `${API_BASE_URL}/auth/shops/${encodeURIComponent(shop.id)}/penalties/adjust`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            resetAll: isReset,
+            deltaPoints: delta,
+            reason,
+            actorName: 'Admin ZeroMall',
+          }),
+        },
+      )
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        throw new Error(data.message || 'Lỗi điều chỉnh Sao Quả Tạ')
+      }
+      await triggerAuditLog(
+        `Điều chỉnh Sao Quả Tạ Shop "${shop.name}" (${isReset ? 'RESET -> 0đ' : `${delta! > 0 ? `+${delta}` : delta}đ -> ${data.penaltyPoints}đ`})`,
+      )
+      alert(`✅ Đã cập nhật Sao Quả Tạ cho "${shop.name}": còn ${data.penaltyPoints} điểm [${data.penaltyTier}]`)
+      fetchShops()
+    } catch (err: any) {
+      alert(err.message || 'Lỗi điều chỉnh Sao Quả Tạ')
+    }
+  }
+
   // Mở trang Storefront gian hàng kèm thanh điều hành ZERO CONTROL
   const handleOpenStorefront = (shopId: string) => {
     openShopStorefront(shopId)
@@ -132,7 +182,12 @@ export const ShopsTab: React.FC<ShopsTabProps> = ({ shops, fetchShops, triggerAu
       s.ownerId?.toLowerCase().includes(q) ||
       s.phoneNumber?.includes(q)
 
-    const matchStatus = statusFilter === 'ALL' || s.status === statusFilter
+    const matchStatus =
+      statusFilter === 'ALL'
+        ? true
+        : statusFilter === 'PENALIZED'
+        ? (s.penaltyPoints || 0) > 0
+        : s.status === statusFilter
 
     return matchQuery && matchStatus
   })
@@ -167,6 +222,7 @@ export const ShopsTab: React.FC<ShopsTabProps> = ({ shops, fetchShops, triggerAu
             <option value="ALL">Tất cả trạng thái ({shops.length})</option>
             <option value="APPROVED">Đang hoạt động ({shops.filter((s) => s.status === 'APPROVED').length})</option>
             <option value="BLOCKED">Đang bị khóa ({shops.filter((s) => s.status === 'BLOCKED').length})</option>
+            <option value="PENALIZED">⭐ Có Sao Quả Tạ ({shops.filter((s) => (s.penaltyPoints || 0) > 0).length})</option>
             <option value="PENDING_APPROVAL">Chờ CSKH duyệt ({shops.filter((s) => s.status === 'PENDING_APPROVAL').length})</option>
           </select>
         </div>
@@ -282,6 +338,28 @@ export const ShopsTab: React.FC<ShopsTabProps> = ({ shops, fetchShops, triggerAu
                             )}
                           </div>
                         )}
+
+                        {(s.penaltyPoints || 0) > 0 && (
+                          <div className="flex flex-wrap gap-1 mt-0.5">
+                            <span
+                              className={`px-2 py-0.5 rounded text-[10px] font-black border ${
+                                s.penaltyPoints >= 12
+                                  ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                  : s.penaltyPoints >= 6
+                                  ? 'bg-orange-50 text-orange-700 border-orange-200'
+                                  : 'bg-amber-50 text-amber-800 border-amber-200'
+                              }`}
+                              title={`Trễ SLA 48h: ${s.lateDispatchCount || 0} • Shop hủy: ${s.sellerCancelCount || 0} • Thua tranh chấp: ${s.lostDisputeCount || 0}`}
+                            >
+                              ⭐ {s.penaltyPoints} Sao Quả Tạ
+                            </span>
+                            {(s.penaltyPoints >= 6 || (s.flashSaleBlockedUntil && new Date(s.flashSaleBlockedUntil).getTime() > currentTime)) && (
+                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-700">
+                                🚫 Khóa Flash Sale
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </TableCell>
 
@@ -308,6 +386,16 @@ export const ShopsTab: React.FC<ShopsTabProps> = ({ shops, fetchShops, triggerAu
                           title="Xem chi tiết hồ sơ cửa hàng, địa chỉ kho & kênh giao hàng"
                         >
                           <span>👁️</span> Chi Tiết
+                        </Button>
+
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleAdjustShopPenalty(s)}
+                          className="h-7 text-[10px] px-2 border-amber-300 text-amber-800 hover:bg-amber-50"
+                          title="Cộng hoặc gỡ điểm Sao Quả Tạ cho gian hàng"
+                        >
+                          <span>⭐</span> Sao Quả Tạ
                         </Button>
 
                         {isBlocked ? (

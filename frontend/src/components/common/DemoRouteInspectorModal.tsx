@@ -3,7 +3,11 @@ import { API_BASE_URL, getDeliveryPortalUrl, getSellerPortalUrl } from '../../co
 import {
   clearDemoHelperPin,
   getDemoHelperPin,
+  isDemoFastDeliveryEnabled,
+  notifyDemoOrderUpdated,
+  setDemoFastDeliveryEnabled,
   setDemoHelperPin,
+  subscribeDemoHelper,
 } from '../../utils/demoHelperState';
 
 interface RouteAccountInfo {
@@ -116,6 +120,14 @@ export const DemoRouteInspectorModal: React.FC = () => {
   const [loadingTrace, setLoadingTrace] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [fastDeliveryOn, setFastDeliveryOn] = useState<boolean>(() => isDemoFastDeliveryEnabled());
+  const [fastForwarding, setFastForwarding] = useState(false);
+  const [fastForwardMsg, setFastForwardMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    setFastDeliveryOn(isDemoFastDeliveryEnabled());
+    return subscribeDemoHelper(() => setFastDeliveryOn(isDemoFastDeliveryEnabled()));
+  }, []);
 
   const fetchOrders = useCallback(async (activePin: string, query = '', preferredIdentifier?: string) => {
     setLoadingOrders(true);
@@ -238,6 +250,45 @@ export const DemoRouteInspectorModal: React.FC = () => {
     setTimeout(() => setCopiedKey((prev) => (prev === idKey ? null : prev)), 1500);
   };
 
+  const handleFastForward = async (identifier: string) => {
+    const activePin = pin || getDemoHelperPin();
+    if (!activePin || !identifier || fastForwarding) return;
+    setFastForwarding(true);
+    setErrorMsg(null);
+    setFastForwardMsg(null);
+    try {
+      const res = await fetch(
+        `${API_BASE_URL}/delivery/route-accounts/fast-forward/${encodeURIComponent(identifier)}`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-demo-pin': activePin,
+          },
+          body: JSON.stringify({ settleCod: true }),
+        },
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || 'Không thể tua nhanh vận đơn.');
+      }
+      setFastForwardMsg(
+        `Đã tua nhanh ${data.trackingNumber || identifier} sang ĐÃ GIAO THÀNH CÔNG (+${
+          data.addedStagesCount ?? 0
+        } chặng).`,
+      );
+      await Promise.all([
+        fetchTrace(activePin, identifier),
+        fetchOrders(activePin, searchTerm, identifier),
+      ]);
+      notifyDemoOrderUpdated(data.orderId || identifier);
+    } catch (e: any) {
+      setErrorMsg(e.message || 'Lỗi khi tua nhanh vận đơn.');
+    } finally {
+      setFastForwarding(false);
+    }
+  };
+
   const openPortal = (portal: 'seller' | 'delivery') => {
     const url = portal === 'seller' ? getSellerPortalUrl() : getDeliveryPortalUrl();
     window.open(url, '_blank', 'noopener,noreferrer');
@@ -259,20 +310,34 @@ export const DemoRouteInspectorModal: React.FC = () => {
               <p className="text-[11px] text-slate-400">Phím tắt: Option/Alt + Shift + D • Đóng: Esc</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap justify-end">
             {isUnlocked && (
-              <button
-                type="button"
-                onClick={() => {
-                  clearDemoHelperPin();
-                  setPin('');
-                  setIsUnlocked(false);
-                  setIsOpen(false);
-                }}
-                className="px-2.5 py-1 rounded-lg bg-rose-500/80 hover:bg-rose-500 text-white text-[11px] font-bold cursor-pointer transition"
-              >
-                Tắt gợi ý
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => setDemoFastDeliveryEnabled(!fastDeliveryOn)}
+                  title="Khi bật: trang Đơn Mua hiển thị ngay nút Đã nhận được hàng cho đơn đã bàn giao vận chuyển (tua nhanh 7 chặng)"
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition border ${
+                    fastDeliveryOn
+                      ? 'bg-amber-500 text-slate-950 border-amber-400 hover:bg-amber-400'
+                      : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'
+                  }`}
+                >
+                  ⚡ Giao nhanh: {fastDeliveryOn ? 'BẬT' : 'TẮT'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearDemoHelperPin();
+                    setPin('');
+                    setIsUnlocked(false);
+                    setIsOpen(false);
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-rose-500/80 hover:bg-rose-500 text-white text-[11px] font-bold cursor-pointer transition"
+                >
+                  Tắt gợi ý
+                </button>
+              </>
             )}
             <button
               type="button"
@@ -394,6 +459,12 @@ export const DemoRouteInspectorModal: React.FC = () => {
                 </div>
               )}
 
+              {fastForwardMsg && (
+                <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
+                  ✅ {fastForwardMsg}
+                </div>
+              )}
+
               {loadingTrace ? (
                 <div className="py-12 text-center text-xs text-slate-400">Đang truy vết 7 chặng tài khoản...</div>
               ) : trace ? (
@@ -415,13 +486,27 @@ export const DemoRouteInspectorModal: React.FC = () => {
                         Khách: <b>{trace.order.buyerName}</b> • Giao tới: {trace.order.shippingAddress}
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => fetchTrace(pin, trace.order.id)}
-                      className="px-2.5 py-1 rounded-lg border border-slate-300 hover:bg-slate-100 text-[11px] font-bold cursor-pointer"
-                    >
-                      🔄 Làm mới chặng
-                    </button>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {trace.shipment &&
+                        trace.shipment.status !== 'DELIVERED' &&
+                        trace.shipment.status !== 'CANCELLED' && (
+                          <button
+                            type="button"
+                            disabled={fastForwarding}
+                            onClick={() => handleFastForward(trace.order.id)}
+                            className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer disabled:opacity-50 transition"
+                          >
+                            {fastForwarding ? 'Đang tua nhanh...' : '⚡ Tua nhanh tới Đã giao (7 chặng)'}
+                          </button>
+                        )}
+                      <button
+                        type="button"
+                        onClick={() => fetchTrace(pin, trace.order.id)}
+                        className="px-2.5 py-1 rounded-lg border border-slate-300 hover:bg-slate-100 text-[11px] font-bold cursor-pointer"
+                      >
+                        🔄 Làm mới chặng
+                      </button>
+                    </div>
                   </div>
 
                   <div className="space-y-2.5">

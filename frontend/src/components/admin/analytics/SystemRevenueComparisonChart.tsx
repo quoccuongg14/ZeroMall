@@ -1,34 +1,60 @@
-import React, { useState, useMemo } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
+import {
+  formatCompactMoney,
+  formatVnd,
+  getOrderCommAmount,
+  getOrderItemSubtotal,
+  isValidGmvOrder,
+} from './reportMetrics'
 
 interface SystemRevenueComparisonChartProps {
   allOrders: any[]
+  filteredOrders: any[]
+  filterPreset: string
+  filterLabel: string
   commissionRate: number
 }
 
 interface DataPoint {
   label: string
-  subLabel?: string
+  subLabel: string
   gmv: number
   commission: number
   orderCount: number
   completedOrderCount: number
+  takeRate: number
   gmvGrowth?: number | null
-  commissionGrowth?: number | null
+}
+
+const toLocalDayKey = (d: Date) => {
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
 }
 
 export const SystemRevenueComparisonChart: React.FC<SystemRevenueComparisonChartProps> = ({
-  allOrders
+  allOrders,
+  filteredOrders,
+  filterPreset,
+  filterLabel,
 }) => {
-  const [viewMode, setViewMode] = useState<'MONTHLY' | 'YEARLY'>('MONTHLY')
+  const [viewMode, setViewMode] = useState<'DAILY' | 'MONTHLY' | 'YEARLY'>(() =>
+    filterPreset === 'ALL' ? 'MONTHLY' : 'DAILY',
+  )
   const [metricMode, setMetricMode] = useState<'BOTH' | 'GMV' | 'COMMISSION'>('BOTH')
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
   const [displayFormat, setDisplayFormat] = useState<'CHART' | 'TABLE'>('CHART')
 
-  // 1. Phân tích danh sách năm thực tế từ CSDL
+  useEffect(() => {
+    setViewMode(filterPreset === 'ALL' ? 'MONTHLY' : 'DAILY')
+    setHoveredIndex(null)
+  }, [filterPreset])
+
   const availableYears = useMemo(() => {
     const currentY = new Date().getFullYear()
     const years = allOrders
-      .map(o => {
+      .map((o) => {
         try {
           const y = new Date(o.createdAt).getFullYear()
           return isNaN(y) ? null : y
@@ -50,190 +76,231 @@ export const SystemRevenueComparisonChart: React.FC<SystemRevenueComparisonChart
     return new Date().getFullYear()
   })
 
-  // 2. Helpers tính toán GMV và Doanh thu hoa hồng
-  const getOrderItemSubtotal = (o: any) => {
-    if (o.items && Array.isArray(o.items) && o.items.length > 0) {
-      return o.items.reduce((sum: number, item: any) => sum + (Number(item.price) || 0) * (Number(item.quantity) || 1), 0)
-    }
-    return Math.max(0, (Number(o.totalAmount) || 0) - (Number(o.shippingFee) || 0))
-  }
-
-  const isValidGmvOrder = (o: any) => {
-    const invalidStatuses = ['CANCELLED', 'REFUNDED', 'RETURNED', 'REFUND_PENDING', 'RETURN_PENDING', 'PENDING', 'PENDING_PAYMENT', 'UNPAID']
-    return !invalidStatuses.includes(o.status)
-  }
-
-  const getOrderCommAmount = (o: any) => {
-    const itemSubtotal = getOrderItemSubtotal(o)
-    const shopDiscount = Number(o.shopDiscountAmount) || 0
-    const netSubtotal = Math.max(0, itemSubtotal - shopDiscount)
-    const rate = Number(o.commissionRate) || 5
-    return Math.round(netSubtotal * (rate / 100))
-  }
-
-  // 3. Chuẩn bị tập dữ liệu theo Tháng hoặc theo Năm
   const chartData: DataPoint[] = useMemo(() => {
+    const addGrowth = (points: DataPoint[]) =>
+      points.map((p, idx, arr) => {
+        if (idx === 0) return { ...p, gmvGrowth: null }
+        const prev = arr[idx - 1]
+        const gmvGrowth =
+          prev.gmv > 0 ? ((p.gmv - prev.gmv) / prev.gmv) * 100 : p.gmv > 0 ? 100 : 0
+        return { ...p, gmvGrowth }
+      })
+
+    if (viewMode === 'DAILY') {
+      const source = filterPreset === 'ALL' ? allOrders : filteredOrders
+      const map = new Map<
+        string,
+        { date: Date; gmv: number; commission: number; orderCount: number; completedOrderCount: number }
+      >()
+
+      for (const o of source) {
+        if (!o?.createdAt) continue
+        const d = new Date(o.createdAt)
+        if (isNaN(d.getTime())) continue
+        const key = toLocalDayKey(d)
+        if (!map.has(key)) {
+          map.set(key, {
+            date: new Date(d.getFullYear(), d.getMonth(), d.getDate()),
+            gmv: 0,
+            commission: 0,
+            orderCount: 0,
+            completedOrderCount: 0,
+          })
+        }
+        const entry = map.get(key)!
+        if (isValidGmvOrder(o)) {
+          entry.gmv += getOrderItemSubtotal(o)
+          entry.orderCount += 1
+        }
+        if (o.status === 'COMPLETED') {
+          entry.commission += getOrderCommAmount(o)
+          entry.completedOrderCount += 1
+        }
+      }
+
+      const sortedEntries = Array.from(map.entries())
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .slice(-14)
+
+      const points: DataPoint[] = sortedEntries.map(([, entry]) => {
+        const dd = String(entry.date.getDate()).padStart(2, '0')
+        const mm = String(entry.date.getMonth() + 1).padStart(2, '0')
+        const yyyy = entry.date.getFullYear()
+        return {
+          label: `Ngày ${dd}/${mm}/${yyyy}`,
+          subLabel: `${dd}/${mm}`,
+          gmv: entry.gmv,
+          commission: entry.commission,
+          orderCount: entry.orderCount,
+          completedOrderCount: entry.completedOrderCount,
+          takeRate: entry.gmv > 0 ? (entry.commission / entry.gmv) * 100 : 0,
+        }
+      })
+
+      return addGrowth(points)
+    }
+
     if (viewMode === 'MONTHLY') {
-      // 12 Tháng của năm selectedYear
       const points: DataPoint[] = []
       for (let m = 1; m <= 12; m++) {
-        const monthOrders = allOrders.filter(o => {
+        const monthOrders = allOrders.filter((o) => {
           if (!o.createdAt) return false
           const d = new Date(o.createdAt)
           return d.getFullYear() === selectedYear && d.getMonth() + 1 === m
         })
 
         const validOrders = monthOrders.filter(isValidGmvOrder)
-        const completedOrders = monthOrders.filter(o => o.status === 'COMPLETED')
+        const completedOrders = monthOrders.filter((o) => o.status === 'COMPLETED')
 
         const gmv = validOrders.reduce((sum, o) => sum + getOrderItemSubtotal(o), 0)
         const commission = completedOrders.reduce((sum, o) => sum + getOrderCommAmount(o), 0)
 
         points.push({
-          label: `Tháng ${m < 10 ? '0' + m : m}`,
-          subLabel: `T${m}/${selectedYear}`,
+          label: `Tháng ${m < 10 ? '0' + m : m}/${selectedYear}`,
+          subLabel: `T${m}`,
           gmv,
           commission,
           orderCount: validOrders.length,
-          completedOrderCount: completedOrders.length
+          completedOrderCount: completedOrders.length,
+          takeRate: gmv > 0 ? (commission / gmv) * 100 : 0,
         })
       }
 
-      // Tính % tăng trưởng so với tháng trước
-      return points.map((p, idx, arr) => {
-        if (idx === 0) return { ...p, gmvGrowth: null, commissionGrowth: null }
-        const prev = arr[idx - 1]
-        const gmvGrowth = prev.gmv > 0 ? ((p.gmv - prev.gmv) / prev.gmv) * 100 : p.gmv > 0 ? 100 : 0
-        const commGrowth = prev.commission > 0 ? ((p.commission - prev.commission) / prev.commission) * 100 : p.commission > 0 ? 100 : 0
-        return { ...p, gmvGrowth, commissionGrowth: commGrowth }
-      })
-    } else {
-      // THEO TỪNG NĂM (sắp xếp tăng dần theo thời gian)
-      const sortedYears = [...availableYears].sort((a, b) => a - b)
-      const points: DataPoint[] = sortedYears.map(year => {
-        const yearOrders = allOrders.filter(o => {
-          if (!o.createdAt) return false
-          const d = new Date(o.createdAt)
-          return d.getFullYear() === year
-        })
-
-        const validOrders = yearOrders.filter(isValidGmvOrder)
-        const completedOrders = yearOrders.filter(o => o.status === 'COMPLETED')
-
-        const gmv = validOrders.reduce((sum, o) => sum + getOrderItemSubtotal(o), 0)
-        const commission = completedOrders.reduce((sum, o) => sum + getOrderCommAmount(o), 0)
-
-        return {
-          label: `Năm ${year}`,
-          subLabel: `${year}`,
-          gmv,
-          commission,
-          orderCount: validOrders.length,
-          completedOrderCount: completedOrders.length
-        }
-      })
-
-      // Tính % tăng trưởng năm (YoY)
-      return points.map((p, idx, arr) => {
-        if (idx === 0) return { ...p, gmvGrowth: null, commissionGrowth: null }
-        const prev = arr[idx - 1]
-        const gmvGrowth = prev.gmv > 0 ? ((p.gmv - prev.gmv) / prev.gmv) * 100 : p.gmv > 0 ? 100 : 0
-        const commGrowth = prev.commission > 0 ? ((p.commission - prev.commission) / prev.commission) * 100 : p.commission > 0 ? 100 : 0
-        return { ...p, gmvGrowth, commissionGrowth: commGrowth }
-      })
+      return addGrowth(points)
     }
-  }, [allOrders, viewMode, selectedYear, availableYears])
 
-  // 4. Tìm giá trị lớn nhất để làm tỉ lệ chiều cao cột (Max Value)
-  const maxGmv = Math.max(...chartData.map(d => d.gmv), 1000)
-  const maxComm = Math.max(...chartData.map(d => d.commission), 1000)
+    const sortedYears = [...availableYears].sort((a, b) => a - b)
+    const points: DataPoint[] = sortedYears.map((year) => {
+      const yearOrders = allOrders.filter((o) => {
+        if (!o.createdAt) return false
+        const d = new Date(o.createdAt)
+        return d.getFullYear() === year
+      })
 
-  // Làm tròn trần số đẹp cho trục Y
+      const validOrders = yearOrders.filter(isValidGmvOrder)
+      const completedOrders = yearOrders.filter((o) => o.status === 'COMPLETED')
+
+      const gmv = validOrders.reduce((sum, o) => sum + getOrderItemSubtotal(o), 0)
+      const commission = completedOrders.reduce((sum, o) => sum + getOrderCommAmount(o), 0)
+
+      return {
+        label: `Năm ${year}`,
+        subLabel: `${year}`,
+        gmv,
+        commission,
+        orderCount: validOrders.length,
+        completedOrderCount: completedOrders.length,
+        takeRate: gmv > 0 ? (commission / gmv) * 100 : 0,
+      }
+    })
+
+    return addGrowth(points)
+  }, [allOrders, filteredOrders, filterPreset, viewMode, selectedYear, availableYears])
+
+  const maxGmv = Math.max(...chartData.map((d) => d.gmv), 1000)
+  const maxComm = Math.max(...chartData.map((d) => d.commission), 1000)
+
   const roundCeil = (val: number) => {
     if (val <= 1000) return 1000
     const magnitude = Math.pow(10, Math.floor(Math.log10(val)))
     return Math.ceil(val / magnitude) * magnitude
   }
 
-  // Thang đo trục trái & trục phải (Dual-Axis Pattern)
   const leftMax = metricMode === 'COMMISSION' ? roundCeil(maxComm) : roundCeil(maxGmv)
   const rightMax = metricMode === 'BOTH' ? roundCeil(maxComm) : null
 
-  // Format tiền tệ rút gọn cho trục Y (5Tr, 500k, 0đ...)
-  const formatCompactMoney = (val: number) => {
-    if (val >= 1_000_000_000) return `${(val / 1_000_000_000).toFixed(1)}Tỷ`
-    if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(1)}Tr`
-    if (val >= 1_000) return `${(val / 1_000).toFixed(0)}k`
-    return `${val}đ`
-  }
+  const commScaleMax = metricMode === 'BOTH' && rightMax ? rightMax : leftMax
 
-  const formatVND = (val: number) => (val || 0).toLocaleString('vi-VN') + 'đ'
+  const showBars = metricMode === 'BOTH' || metricMode === 'GMV'
+  const showLine = metricMode === 'BOTH' || metricMode === 'COMMISSION'
 
-  // Tính tổng kỳ hiện tại
-  const totalGmvInView = chartData.reduce((sum, d) => sum + d.gmv, 0)
-  const totalCommInView = chartData.reduce((sum, d) => sum + d.commission, 0)
-  const totalOrdersInView = chartData.reduce((sum, d) => sum + d.orderCount, 0)
+  const linePolylinePoints = useMemo(() => {
+    if (chartData.length === 0) return ''
+    return chartData
+      .map((item, idx) => {
+        const x = ((idx + 0.5) / chartData.length) * 1000
+        const pct = commScaleMax > 0 ? Math.min(88, (item.commission / commScaleMax) * 85) : 0
+        const y = 100 - pct
+        return `${x.toFixed(1)},${y.toFixed(2)}`
+      })
+      .join(' ')
+  }, [chartData, commScaleMax])
 
   return (
     <div className="bg-white border border-slate-200/80 rounded-2xl shadow-3xs overflow-hidden">
-      {/* 1. Header Toolbar: Bộ chọn Mốc thời gian & Bộ chọn Chỉ số */}
-      <div className="p-5 border-b border-slate-100 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-slate-50/60">
+      {/* Header Toolbar */}
+      <div className="px-5 py-4 border-b border-slate-100 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3 bg-slate-50/60">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="text-xl">📈</span>
-            <h3 className="text-base font-black text-slate-800 tracking-tight">
-              SO SÁNH DOANH THU & THU NHẬP SÀN
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-lg">📈</span>
+            <h3 className="text-sm font-black text-slate-900 tracking-tight uppercase">
+              Xu Hướng GMV (Cột) &amp; Hoa Hồng Sàn (Đường)
             </h3>
+            <span className="text-[10px] font-bold text-slate-500 bg-white border border-slate-200 px-2 py-0.5 rounded-full">
+              {viewMode === 'DAILY'
+                ? `Theo ngày (${filterLabel})`
+                : viewMode === 'MONTHLY'
+                ? `12 Tháng · ${selectedYear}`
+                : 'Theo Năm'}
+            </span>
           </div>
-          <p className="text-xs text-slate-500 font-medium mt-0.5">
-            GMV Toàn Sàn và Doanh Thu Chiết Khấu Sàn theo chu kỳ
+          <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+            Tách trực quan Cột GMV (trục trái) và Đường Hoa hồng thực thu (trục phải) để theo dõi biến động tăng trưởng
           </p>
         </div>
 
-        {/* Cụm Nút Điều Khiển (1 hàng gọn) */}
         <div className="flex flex-wrap items-center gap-2">
-          {/* Nếu ở chế độ Theo Tháng: Cho phép chọn Năm xem 12 tháng */}
           {viewMode === 'MONTHLY' && (
             <select
               value={selectedYear}
               onChange={(e) => setSelectedYear(Number(e.target.value))}
               className="px-2.5 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-black text-slate-800 shadow-2xs focus:outline-none focus:border-emerald-600 cursor-pointer"
             >
-              {availableYears.map(y => (
-                <option key={y} value={y}>Năm {y}</option>
+              {availableYears.map((y) => (
+                <option key={y} value={y}>
+                  Năm {y}
+                </option>
               ))}
             </select>
           )}
 
-          {/* Chọn Mốc Thời Gian: Tháng vs Năm */}
+          {/* Chế độ Ngày / Tháng / Năm */}
           <div className="flex items-center bg-white p-0.5 rounded-xl border border-slate-200 shadow-2xs text-xs font-bold">
             <button
+              type="button"
+              onClick={() => setViewMode('DAILY')}
+              className={`px-2.5 py-1.5 rounded-lg transition cursor-pointer ${
+                viewMode === 'DAILY' ? 'bg-slate-900 text-white font-black' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Ngày
+            </button>
+            <button
+              type="button"
               onClick={() => setViewMode('MONTHLY')}
-              className={`px-3 py-1.5 rounded-lg transition cursor-pointer select-none ${
-                viewMode === 'MONTHLY'
-                  ? 'bg-slate-900 text-white font-black'
-                  : 'text-slate-600 hover:text-slate-900'
+              className={`px-2.5 py-1.5 rounded-lg transition cursor-pointer ${
+                viewMode === 'MONTHLY' ? 'bg-slate-900 text-white font-black' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               Tháng
             </button>
             <button
+              type="button"
               onClick={() => setViewMode('YEARLY')}
-              className={`px-3 py-1.5 rounded-lg transition cursor-pointer select-none ${
-                viewMode === 'YEARLY'
-                  ? 'bg-slate-900 text-white font-black'
-                  : 'text-slate-600 hover:text-slate-900'
+              className={`px-2.5 py-1.5 rounded-lg transition cursor-pointer ${
+                viewMode === 'YEARLY' ? 'bg-slate-900 text-white font-black' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               Năm
             </button>
           </div>
 
-          {/* Chuyển Đổi Hiển Thị: Biểu đồ vs Bảng */}
+          {/* Chế độ Biểu đồ / Bảng */}
           <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200 shadow-2xs text-xs font-bold">
             <button
+              type="button"
               onClick={() => setDisplayFormat('CHART')}
-              className={`px-3 py-1.5 rounded-lg transition cursor-pointer select-none flex items-center gap-1 ${
+              className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1 ${
                 displayFormat === 'CHART'
                   ? 'bg-emerald-600 text-white shadow-2xs font-black'
                   : 'text-slate-600 hover:text-slate-900'
@@ -242,8 +309,9 @@ export const SystemRevenueComparisonChart: React.FC<SystemRevenueComparisonChart
               <span>📊</span> Biểu đồ
             </button>
             <button
+              type="button"
               onClick={() => setDisplayFormat('TABLE')}
-              className={`px-3 py-1.5 rounded-lg transition cursor-pointer select-none flex items-center gap-1 ${
+              className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1 ${
                 displayFormat === 'TABLE'
                   ? 'bg-emerald-600 text-white shadow-2xs font-black'
                   : 'text-slate-600 hover:text-slate-900'
@@ -255,270 +323,262 @@ export const SystemRevenueComparisonChart: React.FC<SystemRevenueComparisonChart
         </div>
       </div>
 
-      {/* 2. Top Banner Tóm Tắt Nhanh Kỳ Đang Xem */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-100 border-b border-slate-100 bg-white">
-        <div className="p-4 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-lg text-emerald-600 shrink-0 font-bold">
-            🌱
-          </div>
-          <div>
-            <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-              {viewMode === 'MONTHLY' ? `Tổng GMV Cả Năm ${selectedYear}` : `Tổng GMV Các Năm`}
-            </div>
-            <div className="text-lg font-black text-emerald-700 mt-0.5">
-              {formatVND(totalGmvInView)}
-            </div>
-          </div>
-        </div>
-
-        <div className="p-4 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-lg text-indigo-600 shrink-0 font-bold">
-            💰
-          </div>
-          <div>
-            <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-              {viewMode === 'MONTHLY' ? `Doanh Thu Chiết Khấu Sàn ${selectedYear}` : `Tổng Chiết Khấu Các Năm`}
-            </div>
-            <div className="text-lg font-black text-indigo-700 mt-0.5">
-              {formatVND(totalCommInView)}
-            </div>
-          </div>
-        </div>
-
-        <div className="p-4 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-sky-50 border border-sky-100 flex items-center justify-center text-lg text-sky-600 shrink-0 font-bold">
-            📦
-          </div>
-          <div>
-            <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-              Tổng Đơn Hàng Thành Công
-            </div>
-            <div className="text-lg font-black text-slate-900 mt-0.5">
-              {totalOrdersInView} đơn
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* 3. Giao Diện Biểu Đồ Cột Đôi (Interactive SVG Bar Chart) */}
-      {displayFormat === 'CHART' && (
-        <div className="p-6 relative select-none">
-        {/* Chú thích màu sắc (Legend - bấm để ẩn/hiện từng chỉ số) */}
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4 text-xs font-bold text-slate-600">
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              title="Bấm để ẩn/hiện GMV Toàn Sàn"
-              onClick={() =>
-                setMetricMode(metricMode === 'BOTH' ? 'COMMISSION' : metricMode === 'COMMISSION' ? 'BOTH' : 'BOTH')
-              }
-              className={`flex items-center gap-2 px-2 py-1 rounded-lg border transition cursor-pointer ${
-                metricMode === 'BOTH' || metricMode === 'GMV'
-                  ? 'bg-emerald-50/70 border-emerald-200 text-slate-700'
-                  : 'bg-slate-50 border-slate-200 text-slate-400 opacity-50 line-through'
-              }`}
-            >
-              <span className="w-3 h-3 rounded bg-emerald-500 shadow-2xs"></span>
-              <span>
-                Tổng GMV Toàn Sàn{' '}
-                {metricMode === 'BOTH' && (
-                  <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100/80 px-1.5 py-0.5 rounded">
-                    Trục Trái
-                  </span>
-                )}
-              </span>
-            </button>
-            <button
-              type="button"
-              title="Bấm để ẩn/hiện Doanh Thu Chiết Khấu Sàn"
-              onClick={() =>
-                setMetricMode(metricMode === 'BOTH' ? 'GMV' : metricMode === 'GMV' ? 'BOTH' : 'BOTH')
-              }
-              className={`flex items-center gap-2 px-2 py-1 rounded-lg border transition cursor-pointer ${
-                metricMode === 'BOTH' || metricMode === 'COMMISSION'
-                  ? 'bg-indigo-50/70 border-indigo-200 text-slate-700'
-                  : 'bg-slate-50 border-slate-200 text-slate-400 opacity-50 line-through'
-              }`}
-            >
-              <span className="w-3 h-3 rounded bg-indigo-600 shadow-2xs"></span>
-              <span>
-                Doanh Thu Chiết Khấu Sàn{' '}
-                {metricMode === 'BOTH' && (
-                  <span className="text-[10px] font-bold text-indigo-700 bg-indigo-100/80 px-1.5 py-0.5 rounded">
-                    Trục Phải
-                  </span>
-                )}
-              </span>
-            </button>
-          </div>
-          {metricMode === 'BOTH' && (
-            <span className="text-[11px] text-slate-400 font-medium italic hidden sm:inline">
-              * Biểu đồ sử dụng Trục Kép (Dual-Axis) cân đối trực quan giữa 2 thang đo
-            </span>
-          )}
-        </div>
-
-        {/* Khung Biểu Đồ SVG Cố Định Tỉ Lệ */}
-        <div className="h-64 sm:h-72 w-full flex items-end gap-2 pt-6 pb-6 relative border-b border-slate-200">
-          {/* Đường lưới nền nét đứt (Horizontal Grid Lines & Dual Axes) */}
-          <div className="absolute inset-x-0 inset-y-6 flex flex-col justify-between pointer-events-none">
-            {[1, 0.75, 0.5, 0.25, 0].map((ratio) => (
-              <div key={ratio} className="w-full flex items-center justify-between border-b border-slate-200/80 border-dashed">
-                {/* Trục Y Bên Trái */}
-                <span className="text-[10px] font-mono text-slate-400 font-semibold -mt-2 w-12 text-left shrink-0">
-                  {formatCompactMoney(leftMax * ratio)}
+      {displayFormat === 'CHART' ? (
+        <div className="p-5 sm:p-6 relative select-none">
+          {/* Legend */}
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4 text-xs font-bold text-slate-600">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                title="Bấm để bật/tắt GMV Toàn Sàn"
+                onClick={() => setMetricMode((m) => (m === 'BOTH' ? 'COMMISSION' : 'BOTH'))}
+                className={`flex items-center gap-2 px-2.5 py-1 rounded-lg border transition cursor-pointer ${
+                  showBars
+                    ? 'bg-emerald-50/70 border-emerald-200 text-slate-700'
+                    : 'bg-slate-50 border-slate-200 text-slate-400 opacity-60 line-through'
+                }`}
+              >
+                <span className="w-3 h-3 rounded bg-emerald-500" />
+                <span>
+                  Tổng GMV Toàn Sàn{' '}
+                  {metricMode === 'BOTH' && (
+                    <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100/80 px-1.5 py-0.5 rounded">
+                      Cột · Trục Trái
+                    </span>
+                  )}
                 </span>
-                {/* Trục Y Bên Phải (Khi xem Cả hai) */}
-                {metricMode === 'BOTH' && rightMax !== null && (
-                  <span className="text-[10px] font-mono text-indigo-400 font-semibold -mt-2 w-12 text-right shrink-0">
-                    {formatCompactMoney(rightMax * ratio)}
-                  </span>
-                )}
-              </div>
-            ))}
+              </button>
+
+              <button
+                type="button"
+                title="Bấm để bật/tắt Hoa Hồng Sàn"
+                onClick={() => setMetricMode((m) => (m === 'BOTH' ? 'GMV' : 'BOTH'))}
+                className={`flex items-center gap-2 px-2.5 py-1 rounded-lg border transition cursor-pointer ${
+                  showLine
+                    ? 'bg-indigo-50/70 border-indigo-200 text-slate-700'
+                    : 'bg-slate-50 border-slate-200 text-slate-400 opacity-60 line-through'
+                }`}
+              >
+                <span className="w-3 h-0.5 bg-indigo-600 rounded inline-block relative">
+                  <span className="w-2 h-2 rounded-full bg-indigo-600 absolute -top-[3px] left-0.5" />
+                </span>
+                <span>
+                  Hoa Hồng Sàn{' '}
+                  {metricMode === 'BOTH' && (
+                    <span className="text-[10px] font-bold text-indigo-700 bg-indigo-100/80 px-1.5 py-0.5 rounded">
+                      Đường · Trục Phải
+                    </span>
+                  )}
+                </span>
+              </button>
+            </div>
+
+            <span className="text-[11px] text-slate-400 font-medium hidden sm:inline">
+              Rê chuột vào từng mốc để xem chi tiết GMV, hoa hồng và tỷ suất thu (Take-rate)
+            </span>
           </div>
 
-          {/* Các cụm cột dữ liệu */}
-          <div className={`w-full h-full flex items-end justify-around ${metricMode === 'BOTH' ? 'pl-14 pr-14' : 'pl-14 pr-4'} relative z-10`}>
-            {chartData.map((item, idx) => {
-              // Chiều cao tương đối tính theo % (tối đa 85% chiều cao)
-              const gmvHeight = leftMax > 0 ? (item.gmv / leftMax) * 85 : 0
-              // Khi metricMode === 'BOTH': commHeight tính theo rightMax (thang đo hoa hồng độc lập). Khi chỉ xem COMMISSION: tính theo leftMax (vì leftMax = maxComm)
-              const commTargetMax = (metricMode === 'BOTH' && rightMax) ? rightMax : leftMax
-              const commHeight = commTargetMax > 0 ? (item.commission / commTargetMax) * 85 : 0
+          {chartData.length === 0 ? (
+            <div className="h-56 flex items-center justify-center text-xs text-slate-400 font-medium border border-dashed border-slate-200 rounded-xl">
+              Chưa có đơn hàng phát sinh trong khoảng thời gian đang chọn.
+            </div>
+          ) : (
+            <div className="h-64 sm:h-72 w-full relative pt-4 pb-7">
+              {/* Trục Y Trái + Phải + Lưới ngang */}
+              <div className="absolute inset-x-0 top-4 bottom-7 flex flex-col justify-between pointer-events-none">
+                {[1, 0.75, 0.5, 0.25, 0].map((ratio) => (
+                  <div
+                    key={ratio}
+                    className="w-full flex items-center justify-between border-b border-slate-200/80 border-dashed"
+                  >
+                    <span className="text-[10px] font-mono text-slate-400 font-semibold -mt-2 w-12 text-left shrink-0">
+                      {formatCompactMoney(leftMax * ratio)}
+                    </span>
+                    {metricMode === 'BOTH' && rightMax !== null && (
+                      <span className="text-[10px] font-mono text-indigo-400 font-semibold -mt-2 w-12 text-right shrink-0">
+                        {formatCompactMoney(rightMax * ratio)}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
 
-              const isHovered = hoveredIndex === idx
-              const isSingleMode = metricMode !== 'BOTH'
+              {/* Vùng vẽ dữ liệu */}
+              <div
+                className={`relative h-full ${
+                  metricMode === 'BOTH' ? 'ml-13 mr-13' : 'ml-13 mr-3'
+                }`}
+              >
+                {/* Đường xu hướng Hoa hồng SVG */}
+                {showLine && chartData.length > 0 && (
+                  <svg
+                    viewBox="0 0 1000 100"
+                    preserveAspectRatio="none"
+                    className="absolute inset-0 w-full h-full pointer-events-none z-20 overflow-visible"
+                  >
+                    {chartData.length > 1 && (
+                      <polyline
+                        fill="none"
+                        stroke="#4f46e5"
+                        strokeWidth="2.5"
+                        strokeLinejoin="round"
+                        strokeLinecap="round"
+                        vectorEffect="non-scaling-stroke"
+                        points={linePolylinePoints}
+                      />
+                    )}
+                  </svg>
+                )}
 
-              return (
-                <div
-                  key={idx}
-                  onMouseEnter={() => setHoveredIndex(idx)}
-                  onMouseLeave={() => setHoveredIndex(null)}
-                  className="flex-1 max-w-[56px] h-full flex flex-col justify-end items-center group cursor-pointer relative"
-                >
-                  {/* Tooltip Nổi Chi Tiết Khi Rê Chuột */}
-                  {isHovered && (
-                    <div className="absolute bottom-full mb-3 z-50 bg-slate-900 text-white p-3.5 rounded-2xl shadow-2xl text-xs w-60 pointer-events-none animate-in fade-in zoom-in-95 duration-150 text-left">
-                      <div className="font-black text-emerald-400 text-sm border-b border-slate-800 pb-1.5 flex items-center justify-between">
-                        <span>{item.label}</span>
-                        <span className="text-[10px] text-slate-400 font-semibold">{item.orderCount} đơn</span>
-                      </div>
+                {/* Cột GMV + Điểm trên đường + Vùng Hover */}
+                <div className="w-full h-full flex items-end relative z-10">
+                  {chartData.map((item, idx) => {
+                    const gmvHeight = leftMax > 0 ? Math.min(88, (item.gmv / leftMax) * 85) : 0
+                    const commHeight =
+                      commScaleMax > 0 ? Math.min(88, (item.commission / commScaleMax) * 85) : 0
+                    const isHovered = hoveredIndex === idx
+                    const tooltipAlign =
+                      idx <= 1 ? 'left-0' : idx >= chartData.length - 2 ? 'right-0' : 'left-1/2 -translate-x-1/2'
 
-                      <div className="mt-2 space-y-1.5">
-                        <div className="flex justify-between items-center">
-                          <span className="text-slate-400 flex items-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full bg-emerald-400"></span> GMV Toàn Sàn:
-                          </span>
-                          <span className="font-extrabold text-white">{formatVND(item.gmv)}</span>
-                        </div>
+                    return (
+                      <div
+                        key={`${item.label}-${idx}`}
+                        onMouseEnter={() => setHoveredIndex(idx)}
+                        onMouseLeave={() => setHoveredIndex(null)}
+                        className="flex-1 h-full flex flex-col justify-end items-center cursor-pointer relative group"
+                      >
+                        {/* Crosshair hover */}
+                        {isHovered && (
+                          <div className="absolute inset-y-0 w-px bg-slate-300/80 pointer-events-none z-0" />
+                        )}
 
-                        <div className="flex justify-between items-center">
-                          <span className="text-slate-400 flex items-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full bg-indigo-400"></span> Chiết Khấu Sàn:
-                          </span>
-                          <span className="font-extrabold text-indigo-300">{formatVND(item.commission)}</span>
-                        </div>
+                        {/* Tooltip */}
+                        {isHovered && (
+                          <div
+                            className={`absolute bottom-full mb-2 z-50 bg-slate-900 text-white p-3.5 rounded-2xl shadow-2xl text-xs w-60 pointer-events-none text-left ${tooltipAlign}`}
+                          >
+                            <div className="font-black text-emerald-400 text-xs border-b border-slate-800 pb-1.5 flex items-center justify-between">
+                              <span>{item.label}</span>
+                              <span className="text-[10px] text-slate-400 font-semibold">
+                                {item.orderCount} đơn
+                              </span>
+                            </div>
 
-                        {item.gmvGrowth !== null && item.gmvGrowth !== undefined && (
-                          <div className="pt-1.5 mt-1 border-t border-slate-800 flex justify-between items-center text-[11px]">
-                            <span className="text-slate-400">Tăng trưởng GMV:</span>
-                            <span className={`font-bold ${item.gmvGrowth >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                              {item.gmvGrowth >= 0 ? `+${item.gmvGrowth.toFixed(1)}% ↗` : `${item.gmvGrowth.toFixed(1)}% ↘`}
-                            </span>
+                            <div className="mt-2 space-y-1.5">
+                              <div className="flex justify-between items-center">
+                                <span className="text-slate-400 flex items-center gap-1.5">
+                                  <span className="w-2 h-2 rounded-full bg-emerald-400" /> GMV Toàn Sàn:
+                                </span>
+                                <span className="font-extrabold text-white">{formatVnd(item.gmv)}</span>
+                              </div>
+
+                              <div className="flex justify-between items-center">
+                                <span className="text-slate-400 flex items-center gap-1.5">
+                                  <span className="w-2 h-2 rounded-full bg-indigo-400" /> Hoa Hồng Sàn:
+                                </span>
+                                <span className="font-extrabold text-indigo-300">
+                                  {formatVnd(item.commission)}
+                                </span>
+                              </div>
+
+                              <div className="flex justify-between items-center text-[11px]">
+                                <span className="text-slate-400">Tỷ suất thu (Take-rate):</span>
+                                <span className="font-bold text-amber-300">
+                                  {item.takeRate > 0 ? `${item.takeRate.toFixed(2)}%` : '—'}
+                                </span>
+                              </div>
+
+                              {item.gmvGrowth !== null && item.gmvGrowth !== undefined && (
+                                <div className="pt-1.5 mt-1 border-t border-slate-800 flex justify-between items-center text-[11px]">
+                                  <span className="text-slate-400">Tăng trưởng GMV:</span>
+                                  <span
+                                    className={`font-bold ${
+                                      item.gmvGrowth >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                                    }`}
+                                  >
+                                    {item.gmvGrowth >= 0
+                                      ? `+${item.gmvGrowth.toFixed(1)}% ↗`
+                                      : `${item.gmvGrowth.toFixed(1)}% ↘`}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
                           </div>
                         )}
+
+                        {/* Cột GMV */}
+                        {showBars && (
+                          <div
+                            style={{ height: `${Math.max(gmvHeight, item.gmv > 0 ? 3 : 0)}%` }}
+                            className={`w-4 sm:w-6 md:w-7 rounded-t-lg transition-all duration-200 ${
+                              isHovered
+                                ? 'bg-emerald-400 shadow-md ring-2 ring-emerald-300/50'
+                                : 'bg-emerald-500/85 hover:bg-emerald-400'
+                            }`}
+                          />
+                        )}
+
+                        {/* Điểm tròn trên Đường Hoa Hồng */}
+                        {showLine && (
+                          <div
+                            style={{ bottom: `${commHeight}%` }}
+                            className={`absolute w-2.5 h-2.5 rounded-full border-2 border-white -translate-x-0 translate-y-1/2 z-30 transition-transform ${
+                              isHovered ? 'bg-indigo-700 scale-125 ring-2 ring-indigo-300' : 'bg-indigo-600'
+                            }`}
+                          />
+                        )}
+
+                        {/* Nhãn trục X */}
+                        <div className="absolute -bottom-6 text-[10px] font-bold text-slate-500 truncate max-w-full text-center">
+                          {item.subLabel}
+                        </div>
                       </div>
-                    </div>
-                  )}
-
-                  {/* Cụm Cột Song Song */}
-                  <div className="w-full flex items-end justify-center gap-1 h-full pb-1">
-                    {/* Cột 1: GMV Toàn Sàn */}
-                    {(metricMode === 'BOTH' || metricMode === 'GMV') && (
-                      <div
-                        style={{ height: `${Math.max(gmvHeight, item.gmv > 0 ? 4 : 0)}%` }}
-                        className={`${isSingleMode ? 'w-5 sm:w-6' : 'w-2.5 sm:w-3.5'} rounded-t-md transition-all duration-300 ${
-                          isHovered
-                            ? 'bg-emerald-400 shadow-md ring-2 ring-emerald-300/40'
-                            : 'bg-emerald-500/90 hover:bg-emerald-400'
-                        }`}
-                      ></div>
-                    )}
-
-                    {/* Cột 2: Doanh Thu Chiết Khấu Sàn */}
-                    {(metricMode === 'BOTH' || metricMode === 'COMMISSION') && (
-                      <div
-                        style={{ height: `${Math.max(commHeight, item.commission > 0 ? 4 : 0)}%` }}
-                        className={`${isSingleMode ? 'w-5 sm:w-6' : 'w-2.5 sm:w-3.5'} rounded-t-md transition-all duration-300 ${
-                          isHovered
-                            ? 'bg-indigo-500 shadow-md ring-2 ring-indigo-300/40'
-                            : 'bg-indigo-600/90 hover:bg-indigo-500'
-                        }`}
-                      ></div>
-                    )}
-                  </div>
-
-                  {/* Nhãn trục X phía dưới (T01, T02... hoặc 2025, 2026...) */}
-                  <div className="text-[11px] font-bold text-slate-500 mt-2 truncate max-w-full text-center">
-                    {item.subLabel || item.label}
-                  </div>
+                    )
+                  })}
                 </div>
-              )
-            })}
-          </div>
+              </div>
+            </div>
+          )}
         </div>
-      </div>
-      )}
-
-      {/* 4. Bảng Đối Soát Chi Tiết Tăng Trưởng Đi Kèm (Data Breakdown Table) */}
-      {displayFormat === 'TABLE' && (
-        <div className="p-6 bg-slate-50/40 animate-in fade-in">
-          <div className="flex items-center justify-between mb-3">
-            <h4 className="text-xs font-black text-slate-800 uppercase tracking-wide flex items-center gap-1.5">
-              <span>📋</span> Bảng Đối Soát Chi Tiết & Tỷ Lệ Tăng Trưởng
-            </h4>
-            <span className="text-[11px] font-bold text-slate-400">
-              Dữ liệu kết xuất từ CSDL thời gian thực
-            </span>
-          </div>
-
+      ) : (
+        <div className="p-5 bg-slate-50/40">
           <div className="overflow-x-auto rounded-xl border border-slate-200/80 bg-white">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-slate-50/80 border-b border-slate-200/80 text-[11px] font-extrabold text-slate-500 uppercase tracking-wider">
+                <tr className="bg-slate-50/80 border-b border-slate-200/80 text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">
                   <th className="py-3 px-4">Kỳ Báo Cáo</th>
-                  <th className="py-3 px-4">Số Đơn Hàng</th>
-                  <th className="py-3 px-4">Tổng GMV Toàn Sàn</th>
-                  <th className="py-3 px-4">Doanh Thu Chiết Khấu Sàn</th>
+                  <th className="py-3 px-4">Số Đơn</th>
+                  <th className="py-3 px-4 text-right">Tổng GMV</th>
+                  <th className="py-3 px-4 text-right">Hoa Hồng Sàn</th>
+                  <th className="py-3 px-4 text-right">Take-rate</th>
                   <th className="py-3 px-4 text-right">Tăng Trưởng GMV</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
                 {chartData.map((row, i) => (
                   <tr key={i} className="hover:bg-slate-50/60 transition">
-                    <td className="py-3 px-4 font-bold text-slate-900 flex items-center gap-2">
-                      <span className="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
-                      {row.label}
-                    </td>
-                    <td className="py-3 px-4">
+                    <td className="py-2.5 px-4 font-bold text-slate-900">{row.label}</td>
+                    <td className="py-2.5 px-4">
                       <span className="font-bold text-slate-800">{row.orderCount}</span> đơn
                     </td>
-                    <td className="py-3 px-4 font-black text-emerald-700">
-                      {formatVND(row.gmv)}
+                    <td className="py-2.5 px-4 text-right font-black text-emerald-700">
+                      {formatVnd(row.gmv)}
                     </td>
-                    <td className="py-3 px-4 font-black text-indigo-700">
-                      {formatVND(row.commission)}
+                    <td className="py-2.5 px-4 text-right font-black text-indigo-700">
+                      {formatVnd(row.commission)}
                     </td>
-                    <td className="py-3 px-4 text-right">
+                    <td className="py-2.5 px-4 text-right font-bold text-slate-600">
+                      {row.takeRate > 0 ? `${row.takeRate.toFixed(2)}%` : '—'}
+                    </td>
+                    <td className="py-2.5 px-4 text-right">
                       {row.gmvGrowth === null || row.gmvGrowth === undefined ? (
                         <span className="text-slate-400 font-bold">—</span>
                       ) : row.gmvGrowth >= 0 ? (
-                        <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">
                           +{row.gmvGrowth.toFixed(1)}% ↗
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-50 text-rose-700 border border-rose-200">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-50 text-rose-700 border border-rose-200">
                           {row.gmvGrowth.toFixed(1)}% ↘
                         </span>
                       )}

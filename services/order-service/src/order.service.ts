@@ -27,23 +27,49 @@ export class OrderService implements OnModuleInit {
     this.startAutoCancelScanner();
   }
 
+  getVietQrExpireMinutes(): number {
+    const raw = Number(process.env.VIETQR_EXPIRE_MINUTES);
+    if (Number.isFinite(raw) && raw >= 1 && raw <= 1440) {
+      return Math.floor(raw);
+    }
+    return 15;
+  }
+
+  getSellerSlaHours(): number {
+    const raw = Number(process.env.SELLER_SLA_HOURS);
+    if (Number.isFinite(raw) && raw >= 1 && raw <= 336) {
+      return Math.floor(raw);
+    }
+    return 48;
+  }
+
+  getPaymentTimeoutConfig() {
+    return {
+      vietqrExpireMinutes: this.getVietQrExpireMinutes(),
+      sellerSlaHours: this.getSellerSlaHours(),
+      scanIntervalSeconds: 60,
+    };
+  }
+
   private startAutoCancelScanner() {
-    // Quét mỗi 5 phút một lần
+    // Quét mỗi 60 giây để kịp thời hủy đơn VietQR quá hạn và đơn Shop quá hạn SLA 48 giờ
     setInterval(
       async () => {
         try {
           await this.cancelOverdueOrders();
+          await this.cancelOverdueSellerSlaOrders();
         } catch (err) {
           console.error('[AutoCancel] Error scanning overdue orders:', err);
         }
       },
-      5 * 60 * 1000,
+      60 * 1000,
     );
 
     // Chạy kiểm tra ban đầu sau 10 giây
     setTimeout(async () => {
       try {
         await this.cancelOverdueOrders();
+        await this.cancelOverdueSellerSlaOrders();
       } catch (err) {
         console.error('[AutoCancel] Initial scan error:', err);
       }
@@ -51,18 +77,14 @@ export class OrderService implements OnModuleInit {
   }
 
   async cancelOverdueOrders() {
-    const oneDayAgo = new Date();
-    oneDayAgo.setDate(oneDayAgo.getDate() - 1);
-
-    console.log(
-      `[AutoCancel] Scanning for PENDING_PAYMENT orders created before: ${oneDayAgo.toISOString()}`,
-    );
+    const expireMinutes = this.getVietQrExpireMinutes();
+    const cutoffTime = new Date(Date.now() - expireMinutes * 60 * 1000);
 
     const overdueOrders = await this.prisma.order.findMany({
       where: {
         status: 'PENDING_PAYMENT',
         createdAt: {
-          lt: oneDayAgo,
+          lt: cutoffTime,
         },
       },
       include: {
@@ -75,16 +97,31 @@ export class OrderService implements OnModuleInit {
     }
 
     console.log(
-      `[AutoCancel] Found ${overdueOrders.length} overdue orders. Proceeding to cancel...`,
+      `[AutoCancel] Found ${overdueOrders.length} overdue PENDING_PAYMENT orders (>${expireMinutes}m). Proceeding to cancel...`,
     );
 
+    const deliveryServiceUrl =
+      process.env.DELIVERY_SERVICE_URL || 'http://delivery-service:3008';
+    const paymentServiceUrl =
+      process.env.PAYMENT_SERVICE_URL || 'http://payment-service:3005';
+
     for (const order of overdueOrders) {
-      await this.prisma.order.update({
-        where: { id: order.id },
-        data: { status: 'CANCELLED' },
+      // Khóa điều kiện nguyên tử để tránh hủy nhầm đơn vừa được SePay xác nhận thanh toán cùng lúc
+      const cancelResult = await this.prisma.order.updateMany({
+        where: { id: order.id, status: 'PENDING_PAYMENT' },
+        data: {
+          status: 'CANCELLED',
+          refundReason: `Tự động hủy do quá hạn thanh toán VietQR (${expireMinutes} phút)`,
+          refundDescription: `Hệ thống tự động hủy đơn vì chưa ghi nhận chuyển khoản trong thời hạn ${expireMinutes} phút. Tồn kho và mã giảm giá (nếu có) đã được hoàn trả.`,
+        },
       });
+
+      if (cancelResult.count === 0) {
+        continue;
+      }
+
       if (order.appliedVoucherIds) {
-        this.rollbackVouchers(
+        await this.rollbackVouchers(
           order.appliedVoucherIds,
           order.checkoutGroupId || order.id,
           order.buyerId,
@@ -94,23 +131,210 @@ export class OrderService implements OnModuleInit {
         await this.rollbackProductStock(order.items);
       }
 
-      // Hủy shipment và yêu cầu lấy hàng bên delivery-service
+      // Đóng giao dịch PENDING bên payment-service sang EXPIRED (kích hoạt lưới an toàn nếu khách chuyển trễ)
       try {
-        const deliveryServiceUrl =
-          process.env.DELIVERY_SERVICE_URL || 'http://delivery-service:3008';
+        await fetch(`${paymentServiceUrl}/payments/expire/${encodeURIComponent(order.id)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            reason: `Quá hạn thanh toán VietQR (${expireMinutes} phút)`,
+          }),
+        });
+      } catch (payErr) {
+        console.error(
+          `[AutoCancel] Error expiring payment transaction for order ${order.id}:`,
+          payErr,
+        );
+      }
+
+      // Hủy shipment nếu có bên delivery-service
+      try {
         await fetch(
           `${deliveryServiceUrl}/delivery/shipments/cancel-by-order/${order.id}`,
           {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ reason: 'Đơn hàng quá hạn thanh toán (Auto-Cancel)' }),
+            body: JSON.stringify({
+              reason: `Đơn hàng quá hạn thanh toán VietQR ${expireMinutes} phút (Auto-Cancel)`,
+            }),
           },
         );
       } catch (delErr) {
-        console.error(`[AutoCancel] Error cancelling delivery shipment for order ${order.id}:`, delErr);
+        console.error(
+          `[AutoCancel] Error cancelling delivery shipment for order ${order.id}:`,
+          delErr,
+        );
       }
 
-      console.log(`[AutoCancel] Cancelled overdue order, restored stock & cancelled delivery: ${order.id}`);
+      // Bắn sự kiện Kafka order.updated để thông báo realtime cho Buyer
+      try {
+        this.kafkaClient.emit(
+          'order.updated',
+          JSON.stringify({
+            orderId: order.id,
+            buyerId: order.buyerId,
+            buyerName: order.buyerName,
+            status: 'CANCELLED',
+            previousStatus: 'PENDING_PAYMENT',
+            items: order.items,
+            updatedAt: new Date().toISOString(),
+          }),
+        );
+      } catch (kafkaErr) {
+        console.error(
+          `[AutoCancel] Failed to publish Kafka order.updated for ${order.id}:`,
+          kafkaErr,
+        );
+      }
+
+      console.log(
+        `[AutoCancel] Expired order #${order.id} (>${expireMinutes}m), rolled back stock/vouchers & marked payment EXPIRED.`,
+      );
+    }
+  }
+
+  /**
+   * Quét tự động hủy các đơn Shop quá hạn chuẩn bị hàng SLA (mặc định 48 giờ)
+   * và tự hoàn tiền + cộng +2 điểm Sao Quả Tạ cho Shop.
+   */
+  async cancelOverdueSellerSlaOrders() {
+    const slaHours = this.getSellerSlaHours();
+    const cutoffTime = new Date(Date.now() - slaHours * 60 * 60 * 1000);
+
+    const overdueSlaOrders = await this.prisma.order.findMany({
+      where: {
+        status: { in: ['PENDING', 'PROCESSING'] },
+        createdAt: { lt: cutoffTime },
+      },
+      include: { items: true },
+    });
+
+    if (overdueSlaOrders.length === 0) {
+      return;
+    }
+
+    console.log(
+      `[SellerSLA] Found ${overdueSlaOrders.length} overdue orders (>${slaHours}h without dispatch). Auto-cancelling...`,
+    );
+
+    const deliveryServiceUrl =
+      process.env.DELIVERY_SERVICE_URL || 'http://delivery-service:3008';
+    const paymentServiceUrl =
+      process.env.PAYMENT_SERVICE_URL || 'http://payment-service:3005';
+    const authServiceUrl =
+      process.env.AUTH_SERVICE_URL || 'http://auth-service:3001';
+
+    for (const order of overdueSlaOrders) {
+      const cancelRes = await this.prisma.order.updateMany({
+        where: { id: order.id, status: { in: ['PENDING', 'PROCESSING'] } },
+        data: {
+          status: 'CANCELLED',
+          refundReason: `Shop quá hạn ${slaHours} giờ không chuẩn bị hàng (Auto-Cancel SLA)`,
+          refundDescription: `Hệ thống tự động hủy đơn vì Người bán không bàn giao vận chuyển trong thời hạn ${slaHours} giờ. Tiền thanh toán (nếu có), tồn kho và voucher đã được hoàn trả.`,
+        },
+      });
+
+      if (cancelRes.count === 0) {
+        continue;
+      }
+
+      if (order.appliedVoucherIds) {
+        await this.rollbackVouchers(
+          order.appliedVoucherIds,
+          order.checkoutGroupId || order.id,
+          order.buyerId,
+        );
+      }
+      if (order.items && order.items.length > 0) {
+        await this.rollbackProductStock(order.items);
+      }
+
+      if (order.paymentMethod === 'zeropay' || order.paymentMethod === 'sepay') {
+        try {
+          await fetch(`${paymentServiceUrl}/payments/refund`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              orderId: order.id,
+              buyerId: order.buyerId,
+              amount: order.totalAmount,
+            }),
+          });
+        } catch (payErr) {
+          console.error(
+            `[SellerSLA] Error refunding buyer for SLA-expired order ${order.id}:`,
+            payErr,
+          );
+        }
+      }
+
+      try {
+        await fetch(
+          `${deliveryServiceUrl}/delivery/shipments/cancel-by-order/${order.id}`,
+          {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              reason: `Shop quá hạn ${slaHours} giờ không bàn giao hàng (Auto-Cancel SLA)`,
+            }),
+          },
+        );
+      } catch (delErr) {
+        console.error(
+          `[SellerSLA] Error cancelling delivery for order ${order.id}:`,
+          delErr,
+        );
+      }
+
+      try {
+        this.kafkaClient.emit(
+          'order.updated',
+          JSON.stringify({
+            orderId: order.id,
+            buyerId: order.buyerId,
+            buyerName: order.buyerName,
+            status: 'CANCELLED',
+            previousStatus: order.status,
+            items: order.items,
+            updatedAt: new Date().toISOString(),
+          }),
+        );
+      } catch (kafkaErr) {
+        console.error(
+          `[SellerSLA] Failed to emit Kafka event for order ${order.id}:`,
+          kafkaErr,
+        );
+      }
+
+      // Cộng +2 điểm Sao Quả Tạ cho Shop
+      const targetShopId = order.shopId || order.items?.[0]?.shopId;
+      if (targetShopId) {
+        try {
+          await fetch(
+            `${authServiceUrl}/auth/shops/${encodeURIComponent(targetShopId)}/penalties`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                points: 2,
+                reasonType: 'SLA_48H_EXPIRED',
+                orderId: order.id,
+                description: `Quá hạn ${slaHours} giờ không xác nhận/bàn giao đơn hàng #${order.id}`,
+                actor: 'Hệ thống SLA ZeroMall',
+              }),
+            },
+          );
+        } catch (penErr) {
+          console.error(
+            `[SellerSLA] Failed to record penalty for shop ${targetShopId}:`,
+            penErr,
+          );
+        }
+      }
+
+      console.log(
+        `[SellerSLA] Auto-cancelled overdue order #${order.id} (>${slaHours}h) & penalized shop ${targetShopId}.`,
+      );
     }
   }
 
@@ -147,6 +371,42 @@ export class OrderService implements OnModuleInit {
           `[OrderService] Idempotent duplicate checkout detected for key "${idempotencyBase}". Returning existing ${existingOrders.length} orders.`,
         );
         return existingOrders;
+      }
+    }
+
+    // 2. Chặn thanh toán COD nếu tài khoản người mua đang bị khóa COD (Chống bom hàng COD)
+    if (
+      (dto.paymentMethod || '').toLowerCase() === 'cod' &&
+      dto.buyerId &&
+      dto.buyerId !== 'guest-buyer-id'
+    ) {
+      let codStatus: any = null;
+      try {
+        const authUrl = process.env.AUTH_SERVICE_URL || 'http://auth-service:3001';
+        const codRes = await fetch(
+          `${authUrl}/auth/users/${encodeURIComponent(dto.buyerId)}/cod-status`,
+        );
+        if (codRes.ok) {
+          codStatus = await codRes.json();
+        }
+      } catch (e) {
+        console.warn('[OrderService] Could not check buyer COD status:', e);
+      }
+
+      if (codStatus && codStatus.allowed === false) {
+        const untilStr = codStatus.codBlockedUntil
+          ? new Date(codStatus.codBlockedUntil).toLocaleString('vi-VN', {
+              day: '2-digit',
+              month: '2-digit',
+              year: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit',
+              timeZone: 'Asia/Ho_Chi_Minh',
+            })
+          : null;
+        throw new BadRequestException(
+          `Tài khoản của bạn đang bị tạm khóa phương thức Thanh toán khi nhận hàng (COD)${untilStr ? ` đến ${untilStr}` : ''} do lịch sử giao COD thất bại (${codStatus.codFailCount || 3}/3 đơn). Vui lòng chọn Ví ZeroPay hoặc Chuyển khoản VietQR để tiếp tục đặt hàng.`,
+        );
       }
     }
 
@@ -205,6 +465,13 @@ export class OrderService implements OnModuleInit {
       (sum, sId) => sum + (dto.shopShippingFees?.[sId] ?? 22000),
       0,
     );
+    const isXtraVoucher = Boolean(dto.isFreeshipXtraVoucher);
+    const xtraShopSet = new Set(
+      (dto.freeshipXtraShopIds || []).filter((id) => shopIds.includes(id)),
+    );
+    const totalXtraRawShippingFee = shopIds
+      .filter((sId) => xtraShopSet.has(sId))
+      .reduce((sum, sId) => sum + (dto.shopShippingFees?.[sId] ?? 22000), 0);
 
     try {
       // Create a separate order per shop
@@ -231,16 +498,46 @@ export class OrderService implements OnModuleInit {
             ? rawShopShipFee / totalRawShippingFee
             : 1 / shopCount;
 
-        const allocatedShippingFee =
-          dto.shippingFee !== undefined && dto.shippingFee !== null
-            ? Math.round(dto.shippingFee * shipRatio)
-            : rawShopShipFee;
+        let allocatedShippingDiscount = 0;
+        let allocatedShippingFee = rawShopShipFee;
+        let orderIsFreeshipXtra = false;
+
+        if (isXtraVoucher && xtraShopSet.size > 0) {
+          if (xtraShopSet.has(shopId)) {
+            const xtraRatio =
+              totalXtraRawShippingFee > 0
+                ? rawShopShipFee / totalXtraRawShippingFee
+                : 1 / xtraShopSet.size;
+            allocatedShippingDiscount = Math.min(
+              rawShopShipFee,
+              Math.round((dto.platformShippingDiscount || 0) * xtraRatio),
+            );
+            allocatedShippingFee = Math.max(
+              0,
+              rawShopShipFee - allocatedShippingDiscount,
+            );
+            orderIsFreeshipXtra = true;
+          } else {
+            allocatedShippingDiscount = 0;
+            allocatedShippingFee = rawShopShipFee;
+            orderIsFreeshipXtra = false;
+          }
+        } else {
+          allocatedShippingDiscount = Math.min(
+            rawShopShipFee,
+            Math.round((dto.platformShippingDiscount || 0) * shipRatio),
+          );
+          allocatedShippingFee =
+            dto.shippingFee !== undefined && dto.shippingFee !== null
+              ? dto.shopShippingFees && dto.shopShippingFees[shopId] !== undefined
+                ? Math.max(0, rawShopShipFee - allocatedShippingDiscount)
+                : Math.round(dto.shippingFee * shipRatio)
+              : rawShopShipFee;
+          orderIsFreeshipXtra = false;
+        }
 
         const allocatedPlatformDiscount = Math.round(
           (dto.platformDiscountAmount || 0) * itemRatio,
-        );
-        const allocatedShippingDiscount = Math.round(
-          (dto.platformShippingDiscount || 0) * shipRatio,
         );
         const allocatedShopDiscount =
           dto.shopDiscounts && dto.shopDiscounts[shopId] !== undefined
@@ -279,7 +576,7 @@ export class OrderService implements OnModuleInit {
               shopDiscountAmount: allocatedShopDiscount,
               platformDiscountAmount: allocatedPlatformDiscount,
               platformShippingDiscount: allocatedShippingDiscount,
-              isFreeshipXtraVoucher: Boolean(dto.isFreeshipXtraVoucher),
+              isFreeshipXtraVoucher: orderIsFreeshipXtra,
               shopVoucherCode: dto.shopVoucherCode || null,
               platformVoucherCode: dto.platformVoucherCode || null,
               appliedVoucherIds: dto.appliedVoucherIds || null,
@@ -567,10 +864,71 @@ export class OrderService implements OnModuleInit {
         );
       }
 
-      // Nếu đơn hàng đã được thanh toán (hoặc thanh toán qua Ví/Sepay và ở trạng thái PROCESSING/PENDING_PAYMENT), hoàn tiền về Ví ZeroPay cho khách
+      // Nếu hủy đơn đang chờ thanh toán -> đóng giao dịch PENDING sang EXPIRED
+      if (['PENDING_PAYMENT', 'UNPAID'].includes(exists.status)) {
+        try {
+          const paymentServiceUrl =
+            process.env.PAYMENT_SERVICE_URL || 'http://payment-service:3005';
+          await fetch(`${paymentServiceUrl}/payments/expire/${encodeURIComponent(exists.id)}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ reason: dto.refundReason || 'Đơn hàng đã bị hủy' }),
+          });
+        } catch (expErr) {
+          console.error('[OrderService] Error expiring payment transaction on cancel:', expErr);
+        }
+      }
+
+      // Nếu Người bán tự hủy đơn (lỗi do Shop như hết hàng, không phải khách yêu cầu) -> cộng +1 điểm Sao Quả Tạ
+      const isSellerInitiatedCancel = Boolean(
+        dto.refundDescription &&
+          dto.refundDescription.startsWith('Người bán hủy đơn:'),
+      );
+      const reasonLower = (
+        dto.refundReason ||
+        dto.refundDescription ||
+        ''
+      ).toLowerCase();
+      const isBuyerRequested =
+        reasonLower.includes('người mua yêu cầu') ||
+        reasonLower.includes('khách yêu cầu');
+      const cancelShopId = exists.shopId || exists.items?.[0]?.shopId;
+
       if (
-        exists.paymentMethod === 'zeropay' ||
-        (exists.paymentMethod === 'sepay' && exists.status === 'PROCESSING')
+        isSellerInitiatedCancel &&
+        !isBuyerRequested &&
+        ['PENDING', 'PROCESSING'].includes(exists.status) &&
+        cancelShopId
+      ) {
+        try {
+          const authUrl =
+            process.env.AUTH_SERVICE_URL || 'http://auth-service:3001';
+          await fetch(
+            `${authUrl}/auth/shops/${encodeURIComponent(cancelShopId)}/penalties`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                points: 1,
+                reasonType: 'SELLER_CANCEL',
+                orderId: exists.id,
+                description: `Người bán tự hủy đơn #${exists.id} (${dto.refundReason || 'Hết hàng / Từ chối giao'})`,
+                actor: 'Hệ thống SLA ZeroMall',
+              }),
+            },
+          );
+        } catch (penErr) {
+          console.error(
+            `[OrderService] Failed to record SELLER_CANCEL penalty for shop ${cancelShopId}:`,
+            penErr,
+          );
+        }
+      }
+
+      // Chỉ hoàn tiền về Ví ZeroPay nếu đơn đã thực sự thanh toán thành công (không ở trạng thái PENDING_PAYMENT/UNPAID)
+      if (
+        (exists.paymentMethod === 'zeropay' || exists.paymentMethod === 'sepay') &&
+        !['PENDING_PAYMENT', 'UNPAID'].includes(exists.status)
       ) {
         try {
           const paymentServiceUrl =
@@ -596,9 +954,51 @@ export class OrderService implements OnModuleInit {
       }
     }
 
-    // Chuẩn Shopee: Hàng trả về KHÔNG tự động nhập lại kho.
-    // Người bán sẽ kiểm tra thực tế tình trạng hàng và chủ động bấm "Nhập kho" hoặc "Ghi nhận tổn thất"
-    if (dto.status === 'RETURNED' && exists.status !== 'RETURNED') {
+    // Chuẩn Shopee & Tự động hoàn RTO:
+    // - Nếu chuyển hoàn RTO trực tiếp từ lúc đang vận chuyển / đang chuyển hoàn (khách chưa nhận/chưa mở hàng) -> tự động hoàn kho & hoàn tiền đơn trả trước.
+    // - Nếu là đơn trả hàng do khách gửi về (từ DELIVERED_TO_SELLER) -> giữ nguyên quy trình chờ Shop kiểm tra (RESTOCK/SCRAP) để tránh cộng tồn kho 2 lần.
+    const isRtoCompletion =
+      dto.status === 'RETURNED' &&
+      exists.status !== 'RETURNED' &&
+      ['RETURNING', 'SHIPPED', 'SHIPPING', 'IN_TRANSIT', 'DELIVERING'].includes(
+        exists.status,
+      );
+
+    if (isRtoCompletion) {
+      if (exists.items && exists.items.length > 0) {
+        await this.rollbackProductStock(exists.items);
+      }
+
+      if (
+        (exists.paymentMethod === 'zeropay' || exists.paymentMethod === 'sepay') &&
+        !['PENDING_PAYMENT', 'UNPAID'].includes(exists.status)
+      ) {
+        try {
+          const paymentServiceUrl =
+            process.env.PAYMENT_SERVICE_URL || 'http://payment-service:3005';
+          await fetch(`${paymentServiceUrl}/payments/refund`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              orderId: exists.id,
+              buyerId: exists.buyerId,
+              amount: exists.totalAmount,
+            }),
+          });
+          console.log(
+            `[OrderService] Auto-refunded prepaid RTO order ${exists.id} (${exists.totalAmount}đ) to buyer ${exists.buyerId}`,
+          );
+        } catch (e) {
+          console.error(
+            `[OrderService] Error auto-refunding prepaid RTO order ${exists.id}:`,
+            e,
+          );
+        }
+      }
+      console.log(
+        `[OrderService] RTO completed for order ${exists.id} (${exists.status} -> RETURNED): auto-restocked inventory.`,
+      );
+    } else if (dto.status === 'RETURNED' && exists.status !== 'RETURNED') {
       console.log(`[OrderService] Order ${exists.id} marked as RETURNED. Stock restock is deferred to Seller decision.`);
     }
 
@@ -877,7 +1277,7 @@ export class OrderService implements OnModuleInit {
     let cancelledInvoices = 0;
 
     for (const order of orders) {
-      const isCancelled = ['CANCELLED', 'REFUNDED', 'RETURNED', 'PENDING', 'PENDING_PAYMENT', 'UNPAID'].includes(order.status);
+      const isCancelled = ['CANCELLED', 'REFUNDED', 'RETURNED', 'RETURNING', 'PENDING', 'PENDING_PAYMENT', 'UNPAID'].includes(order.status);
       if (isCancelled) {
         cancelledInvoices++;
         continue;

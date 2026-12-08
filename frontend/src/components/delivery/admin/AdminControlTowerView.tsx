@@ -399,12 +399,12 @@ export const AdminControlTowerView: React.FC<AdminControlTowerViewProps> = ({
           className="px-4 py-2.5 bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-500 hover:to-indigo-600 text-white font-extrabold text-xs rounded-xl shadow-xs transition flex items-center gap-2 shrink-0 cursor-pointer"
         >
           <span>📊</span>
-          <span>Xem Tải Trọng 14 Hubs & SOC</span>
+          <span>Xem Tải Trọng {hubs.length} Hubs &amp; SOC</span>
           <span className="text-indigo-200 font-mono">➔</span>
         </button>
       </div>
 
-      {/* MODAL CHI TIẾT TẢI TRỌNG 14 HUBS & SOC */}
+      {/* MODAL CHI TIẾT TẢI TRỌNG HUBS & SOC */}
       <HubWorkloadModal
         isOpen={isHubWorkloadModalOpen}
         onClose={() => setIsHubWorkloadModalOpen(false)}

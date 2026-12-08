@@ -5,6 +5,7 @@ import { LiveMapTracking } from '../delivery/LiveMapTracking'
 import { API_BASE_URL } from '../../config/api.config'
 import { returnService, type ReturnData } from '../../services/return.service'
 import { ReturnTrackingView } from './ReturnTrackingView'
+import { getPaymentCountdown } from '../../utils/paymentExpiry'
 
 interface BuyerOrderDetailProps {
   order: Order
@@ -46,6 +47,20 @@ export const BuyerOrderDetail: React.FC<BuyerOrderDetailProps> = ({
   const [showLiveMapModal, setShowLiveMapModal] = useState(false)
   const [returnData, setReturnData] = useState<ReturnData | null>(null)
   const [showReturnView, setShowReturnView] = useState(false)
+  const [nowMs, setNowMs] = useState<number>(() => Date.now())
+  const isWaitingSepayPayment =
+    order.status === 'PENDING_PAYMENT' && order.paymentMethod === 'sepay'
+
+  useEffect(() => {
+    if (!isWaitingSepayPayment) return
+    setNowMs(Date.now())
+    const timer = setInterval(() => setNowMs(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [isWaitingSepayPayment])
+
+  const paymentCountdown = isWaitingSepayPayment
+    ? getPaymentCountdown(order.createdAt, nowMs)
+    : null
 
   const fetchReturn = async () => {
     try {
@@ -328,6 +343,16 @@ export const BuyerOrderDetail: React.FC<BuyerOrderDetailProps> = ({
             <div className="text-xs text-slate-600">
               {order.status === 'COMPLETED' || order.status === 'DELIVERED' ? (
                 <span>Đánh giá sản phẩm để nhận <strong>200 Xu</strong> và giúp người mua khác lựa chọn tốt hơn!</span>
+              ) : isWaitingSepayPayment && paymentCountdown ? (
+                <span
+                  className={`font-bold ${
+                    paymentCountdown.isExpired ? 'text-rose-700' : 'text-amber-700'
+                  }`}
+                >
+                  {paymentCountdown.isExpired
+                    ? '⌛ Đơn hàng đã quá hạn thanh toán VietQR (15 phút) và sẽ tự động hủy để hoàn kho.'
+                    : `⏳ Vui lòng chuyển khoản VietQR trong ${paymentCountdown.formatted} trước khi đơn tự động hủy.`}
+                </span>
               ) : order.status === 'PENDING' || order.status === 'PENDING_PAYMENT' ? (
                 <span className="text-amber-700">Đơn hàng đang chờ xử lý. Bạn có thể yêu cầu hủy nếu chưa được gửi đi.</span>
               ) : (
@@ -696,7 +721,7 @@ export const BuyerOrderDetail: React.FC<BuyerOrderDetailProps> = ({
               </button>
             )}
 
-            {(order.status === 'PENDING' || order.status === 'PENDING_PAYMENT') && order.paymentMethod === 'sepay' && (
+            {(order.status === 'PENDING' || order.status === 'PENDING_PAYMENT') && order.paymentMethod === 'sepay' && !paymentCountdown?.isExpired && (
               <button
                 onClick={() => onRePaySepay(order)}
                 className="px-5 py-2 bg-[#ee4d2d] hover:bg-[#d73f20] text-white text-xs font-bold rounded-sm shadow-xs transition cursor-pointer"

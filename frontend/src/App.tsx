@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { API_BASE_URL, getBuyerHomeUrl } from './config/api.config'
-import { BrowserRouter as Router, Routes, Route, useNavigate, useLocation, Navigate } from 'react-router-dom'
+import { BrowserRouter as Router, Routes, Route, Link, useNavigate, useLocation, Navigate } from 'react-router-dom'
 import { Header } from './components/buyer/Header'
 import type { CartItem } from './models/cart.model'
 import { Hero } from './components/buyer/Hero'
@@ -43,6 +43,17 @@ import { DailyDiscoverPage } from './pages/buyer/DailyDiscoverPage'
 import { trackUserEngagement, mergeGuestBehaviorToUser } from './services/ai-recommendation.service'
 import { DemoRouteInspectorModal } from './components/common/DemoRouteInspectorModal'
 import { handleSecretDemoTap } from './utils/demoHelperState'
+import {
+  AboutZeroMallPage,
+  CareersPage,
+  TermsPage,
+  PrivacyPolicyPage,
+  HelpCentrePage,
+  ZeroMallBlogPage,
+  BuyingGuidePage,
+  SellingGuidePage,
+  PaymentReturnPolicyPage,
+} from './pages/info'
 
 // Wrappers and containers for React Router
 
@@ -517,6 +528,19 @@ const BuyerContainer: React.FC<BuyerContainerProps> = ({
             <Route path="voucher" element={<UserVoucherTab user={user} />} />
             <Route path="wallet" element={<UserWalletTab user={user} />} />
           </Route>
+
+          {/* Về ZeroMall (4 trang) */}
+          <Route path="/about" element={<AboutZeroMallPage />} />
+          <Route path="/careers" element={<CareersPage />} />
+          <Route path="/terms" element={<TermsPage />} />
+          <Route path="/privacy" element={<PrivacyPolicyPage />} />
+
+          {/* Chăm Sóc Khách Hàng (5 trang) */}
+          <Route path="/help" element={<HelpCentrePage />} />
+          <Route path="/blog" element={<ZeroMallBlogPage />} />
+          <Route path="/guide/buying" element={<BuyingGuidePage />} />
+          <Route path="/guide/selling" element={<SellingGuidePage />} />
+          <Route path="/policy/payment-return" element={<PaymentReturnPolicyPage />} />
         </Routes>
       </main>
 
@@ -545,11 +569,11 @@ const BuyerContainer: React.FC<BuyerContainerProps> = ({
             <div className="space-y-3">
               <h4 className="font-bold text-slate-700 uppercase tracking-wider text-[11px]">{t('footer.customer_service', 'CHĂM SÓC KHÁCH HÀNG')}</h4>
               <ul className="space-y-2">
-                <li><a href="#" className="hover:text-[#ee4d2d] transition">{t('footer.help_centre', 'Trung Tâm Trợ Giúp ZeroMall')}</a></li>
-                <li><a href="#" className="hover:text-[#ee4d2d] transition">ZeroMall Blog</a></li>
-                <li><a href="#" className="hover:text-[#ee4d2d] transition">{t('footer.shopping_guide', 'Hướng Dẫn Mua Hàng & Đặt Hàng')}</a></li>
-                <li><a href="#" className="hover:text-[#ee4d2d] transition">{t('footer.selling_guide', 'Hướng Dẫn Bán Hàng Cho Shop')}</a></li>
-                <li><a href="#" className="hover:text-[#ee4d2d] transition">{t('footer.payments_refunds', 'Thanh Toán & Trả Hàng')}</a></li>
+                <li><Link to="/help" className="hover:text-[#ee4d2d] transition">{t('footer.help_centre', 'Trung Tâm Trợ Giúp ZeroMall')}</Link></li>
+                <li><Link to="/blog" className="hover:text-[#ee4d2d] transition">ZeroMall Blog</Link></li>
+                <li><Link to="/guide/buying" className="hover:text-[#ee4d2d] transition">{t('footer.shopping_guide', 'Hướng Dẫn Mua Hàng & Đặt Hàng')}</Link></li>
+                <li><Link to="/guide/selling" className="hover:text-[#ee4d2d] transition">{t('footer.selling_guide', 'Hướng Dẫn Bán Hàng Cho Shop')}</Link></li>
+                <li><Link to="/policy/payment-return" className="hover:text-[#ee4d2d] transition">{t('footer.payments_refunds', 'Thanh Toán & Trả Hàng')}</Link></li>
               </ul>
             </div>
 
@@ -557,10 +581,10 @@ const BuyerContainer: React.FC<BuyerContainerProps> = ({
             <div className="space-y-3">
               <h4 className="font-bold text-slate-700 uppercase tracking-wider text-[11px]">{t('footer.about_zeromall', 'VỀ ZEROMALL')}</h4>
               <ul className="space-y-2">
-                <li><a href="#" className="hover:text-[#ee4d2d] transition">{t('footer.about_us', 'Giới Thiệu Về ZeroMall Việt Nam')}</a></li>
-                <li><a href="#" className="hover:text-[#ee4d2d] transition">{t('footer.careers', 'Tuyển Dụng')}</a></li>
-                <li><a href="#" className="hover:text-[#ee4d2d] transition">{t('footer.terms', 'Điều Khoản ZeroMall')}</a></li>
-                <li><a href="#" className="hover:text-[#ee4d2d] transition">{t('footer.privacy', 'Chính Sách Bảo Mật')}</a></li>
+                <li><Link to="/about" className="hover:text-[#ee4d2d] transition">{t('footer.about_us', 'Giới Thiệu Về ZeroMall Việt Nam')}</Link></li>
+                <li><Link to="/careers" className="hover:text-[#ee4d2d] transition">{t('footer.careers', 'Tuyển Dụng')}</Link></li>
+                <li><Link to="/terms" className="hover:text-[#ee4d2d] transition">{t('footer.terms', 'Điều Khoản ZeroMall')}</Link></li>
+                <li><Link to="/privacy" className="hover:text-[#ee4d2d] transition">{t('footer.privacy', 'Chính Sách Bảo Mật')}</Link></li>
               </ul>
             </div>
 

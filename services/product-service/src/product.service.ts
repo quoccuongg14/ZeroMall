@@ -1735,6 +1735,40 @@ export class ProductService {
       throw new BadRequestException('Sản phẩm này hiện có số lượng tồn bằng 0 hoặc đang bị ẩn, không thể tham gia Flash Sale!');
     }
 
+    // Kiểm tra điểm Sao Quả Tạ của Shop: từ 6 điểm trở lên tự động khóa quyền đăng ký Flash Sale
+    if (dto.shopId) {
+      let penaltySummary: any = null;
+      try {
+        const authUrl = process.env.AUTH_SERVICE_URL || 'http://auth-service:3001';
+        const penRes = await fetch(
+          `${authUrl}/auth/shops/${encodeURIComponent(dto.shopId)}/penalty-summary`,
+        );
+        if (penRes.ok) {
+          penaltySummary = await penRes.json();
+        }
+      } catch (e) {
+        this.logger.warn(
+          `[FlashSale] Could not verify shop penalty summary for ${dto.shopId}: ${(e as Error).message}`,
+        );
+      }
+
+      if (penaltySummary && penaltySummary.flashSaleAllowed === false) {
+        const untilStr = penaltySummary.flashSaleBlockedUntil
+          ? new Date(penaltySummary.flashSaleBlockedUntil).toLocaleString('vi-VN', {
+              day: '2-digit',
+              month: '2-digit',
+              year: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit',
+              timeZone: 'Asia/Ho_Chi_Minh',
+            })
+          : null;
+        throw new BadRequestException(
+          `Gian hàng đang bị tạm khóa quyền đăng ký Flash Sale${untilStr ? ` đến ${untilStr}` : ''} do tích lũy ${penaltySummary.penaltyPoints} điểm Sao Quả Tạ (ngưỡng hạn chế: ≥ 6 điểm). Vui lòng cải thiện SLA vận hành hoặc liên hệ CSKH.`,
+        );
+      }
+    }
+
     const slot = await this.prisma.flashSale.findUnique({
       where: { id: slotId },
     });

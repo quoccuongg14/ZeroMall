@@ -171,7 +171,12 @@ export const CsSupportPage: React.FC<CsSupportPageProps> = ({
       const response = await fetch(`${API_BASE_URL}/orders`)
       if (!response.ok) throw new Error('Không thể tải danh sách tranh chấp')
       const data = await response.json()
-      const disputedOrders = data.filter((o: any) => o.status === 'RETURN_DISPUTED' || o.status === 'RETURN_PENDING')
+      const disputedOrders = data.filter(
+        (o: any) =>
+          o.status === 'RETURN_DISPUTED' ||
+          o.status === 'REFUND_DISPUTED' ||
+          o.status === 'RETURN_PENDING',
+      )
       setDisputes(disputedOrders)
     } catch (err: any) {
       console.error(err)
@@ -310,19 +315,24 @@ export const CsSupportPage: React.FC<CsSupportPageProps> = ({
     setSearchParams({ tab: getParamFromTab(activePortalTab) }, { replace: true })
   }, [activePortalTab, setSearchParams])
 
-  const handleApproveWithdrawal = async (reqId: string, status: string) => {
+  const handleApproveWithdrawal = async (reqId: string, status: string, note?: string) => {
     setActionLoadingId(reqId)
     try {
       const response = await fetch(`${API_BASE_URL}/payments/withdraw/${reqId}/approve`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status })
+        body: JSON.stringify({
+          status,
+          actorEmail: user?.email || 'cs.support@zeromall.vn',
+          actorName: user?.name || 'CSKH ZeroMall',
+          payoutChannel: 'CS_QR_MANUAL',
+          note,
+        })
       })
 
       if (!response.ok) throw new Error('Xử lý thất bại')
 
-      await triggerAuditLog(`${status === 'APPROVED' ? 'Phê duyệt' : 'Từ chối'} yêu cầu rút tiền mã #${reqId}`)
-      alert(`Đã ${status === 'APPROVED' ? 'phê duyệt' : 'từ chối'} lệnh rút tiền!`)
+      alert(`Đã ${status === 'APPROVED' ? 'phê duyệt giải ngân' : 'từ chối'} lệnh rút tiền!`)
       fetchWithdrawals()
     } catch (err: any) {
       alert('Lỗi: ' + err.message)
@@ -476,6 +486,7 @@ export const CsSupportPage: React.FC<CsSupportPageProps> = ({
               withdrawals={withdrawals}
               actionLoadingId={actionLoadingId}
               handleApproveWithdrawal={handleApproveWithdrawal}
+              onRefreshWithdrawals={fetchWithdrawals}
             />
           )}
 

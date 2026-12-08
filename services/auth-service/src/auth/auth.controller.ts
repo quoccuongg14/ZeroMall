@@ -160,6 +160,27 @@ export class AuthController {
     return this.authService.getShopById(id);
   }
 
+  @Get('shops/:id/penalty-summary')
+  async getShopPenaltySummary(@Param('id') id: string) {
+    return this.authService.getShopPenaltySummary(id);
+  }
+
+  @Post('shops/:id/penalties')
+  async recordShopPenalty(
+    @Param('id') id: string,
+    @Body() body: { points: number; reasonType: string; orderId?: string; description?: string; actor?: string },
+  ) {
+    return this.authService.recordShopPenalty(id, body);
+  }
+
+  @Post('shops/:id/penalties/adjust')
+  async adjustShopPenalty(
+    @Param('id') id: string,
+    @Body() body: { deltaPoints?: number; resetAll?: boolean; reason?: string; actorName?: string },
+  ) {
+    return this.authService.adjustShopPenalty(id, body);
+  }
+
   @Get('shops/:id/follow-status')
   async getShopFollowStatus(@Param('id') id: string, @Query('userId') userId?: string) {
     return this.authService.getShopFollowStatus(id, userId);
@@ -200,6 +221,27 @@ export class AuthController {
     @Body() body: { status: string; blockedUntil?: string | null; blockReason?: string | null }
   ) {
     return this.authService.updateUserStatus(id, body.status, body.blockedUntil, body.blockReason);
+  }
+
+  @Get('users/:id/cod-status')
+  async getUserCodStatus(@Param('id') id: string) {
+    return this.authService.getUserCodStatus(id);
+  }
+
+  @Post('users/:id/cod-strike')
+  async recordCodStrike(
+    @Param('id') id: string,
+    @Body() body: { orderId?: string; trackingNumber?: string; reason?: string }
+  ) {
+    return this.authService.recordCodStrike(id, body);
+  }
+
+  @Put('users/:id/cod-status')
+  async updateUserCodStatus(
+    @Param('id') id: string,
+    @Body() body: { blocked: boolean; days?: number; reason?: string; resetFailCount?: boolean; actorName?: string }
+  ) {
+    return this.authService.updateUserCodStatus(id, body);
   }
 
   @Delete('users/:id')

@@ -8,7 +8,6 @@ import { CsStaffTab } from '../../components/admin/CsStaffTab'
 import { SystemReportsTab } from '../../components/admin/SystemReportsTab'
 import { CommissionSettingTab } from '../../components/admin/CommissionSettingTab'
 import { AuditLogsTab } from '../../components/admin/AuditLogsTab'
-import { AiEvaluationStudioTab } from '../../components/admin/AiEvaluationStudioTab'
 import { BannersTab } from '../../components/admin/banners/BannersTab'
 import { ZeroMallLogoMark } from '../../components/common/ZeroMallLogo'
 
@@ -49,8 +48,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       case 'commission-setting': return 'COMMISSION_SETTING';
       case 'audit-logs': return 'AUDIT_LOGS';
       case 'price-analytics': return 'SYSTEM_REPORTS'; // Chuyển giao sang CS Portal
-      case 'ai-evaluation':
-      case 'ai-studio': return 'AI_EVALUATION';
       case 'banners': return 'BANNERS';
       default: return null;
     }
@@ -69,14 +66,13 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       case 'SYSTEM_REPORTS': return 'reports';
       case 'COMMISSION_SETTING': return 'commission-setting';
       case 'AUDIT_LOGS': return 'audit-logs';
-      case 'AI_EVALUATION': return 'ai-evaluation';
       case 'BANNERS': return 'banners';
       default: return 'reports';
     }
   }
 
   const [activePortalTab, setActivePortalTab] = useState<
-    'USERS' | 'MANAGE_SHOPS' | 'CATEGORIES' | 'VIOLATIONS' | 'PLATFORM_VOUCHERS' | 'FLASH_SALE' | 'MANAGE_CS_STAFF' | 'LIVE_CHAT' | 'SYSTEM_REPORTS' | 'AUDIT_LOGS' | 'COMMISSION_SETTING' | 'AI_EVALUATION' | 'BANNERS'
+    'USERS' | 'MANAGE_SHOPS' | 'CATEGORIES' | 'VIOLATIONS' | 'PLATFORM_VOUCHERS' | 'FLASH_SALE' | 'MANAGE_CS_STAFF' | 'LIVE_CHAT' | 'SYSTEM_REPORTS' | 'AUDIT_LOGS' | 'COMMISSION_SETTING' | 'BANNERS'
   >(() => {
     const searchParamsLocal = new URLSearchParams(window.location.search);
     const param = searchParamsLocal.get('tab');
@@ -242,11 +238,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       ],
     },
     {
-      groupTitle: '🛡️ Bảo Mật & Phòng Thí Nghiệm',
+      groupTitle: '🛡️ Bảo Mật & Nhân Sự',
       items: [
         { id: 'MANAGE_CS_STAFF', label: 'Nhân viên Platform CS', icon: '🎧' },
         { id: 'AUDIT_LOGS', label: 'Lịch sử thao tác (Audit)', icon: '📜' },
-        { id: 'AI_EVALUATION', label: 'Đánh giá AI NCKH (Likert)', icon: '🔬' },
       ],
     },
   ]
@@ -463,7 +458,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           )}
 
           {activePortalTab === 'PLATFORM_VOUCHERS' && (
-            <PlatformVouchersTab platformVouchers={platformVouchers} fetchVouchers={loadVouchers} triggerAuditLog={triggerAuditLog} />
+            <PlatformVouchersTab
+              platformVouchers={platformVouchers}
+              fetchVouchers={loadVouchers}
+              triggerAuditLog={triggerAuditLog}
+              commissionRate={commissionRate}
+            />
           )}
 
           {activePortalTab === 'FLASH_SALE' && (
@@ -488,10 +488,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
           {activePortalTab === 'BANNERS' && (
             <BannersTab triggerAuditLog={triggerAuditLog} />
-          )}
-
-          {activePortalTab === 'AI_EVALUATION' && (
-            <AiEvaluationStudioTab />
           )}
         </main>
       </div>

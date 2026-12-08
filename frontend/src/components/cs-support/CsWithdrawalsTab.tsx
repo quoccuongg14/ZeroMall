@@ -5,7 +5,8 @@ interface CsWithdrawalsTabProps {
   withdrawLoading: boolean
   withdrawals: any[]
   actionLoadingId: string | null
-  handleApproveWithdrawal: (reqId: string, status: string) => Promise<void>
+  handleApproveWithdrawal: (reqId: string, status: string, note?: string) => Promise<void>
+  onRefreshWithdrawals?: () => Promise<void> | void
 }
 
 // Convert raw UUID request ID to clean numeric display ID (e.g. #WR-849201)
@@ -46,11 +47,13 @@ export const CsWithdrawalsTab: React.FC<CsWithdrawalsTabProps> = ({
   withdrawLoading,
   withdrawals,
   actionLoadingId,
-  handleApproveWithdrawal
+  handleApproveWithdrawal,
+  onRefreshWithdrawals
 }) => {
   const [selectedWithdrawal, setSelectedWithdrawal] = useState<any | null>(null)
   const [payoutQrTarget, setPayoutQrTarget] = useState<any | null>(null)
   const [filterType, setFilterType] = useState<'ALL' | 'SHOP' | 'BUYER'>('ALL')
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'>('ALL')
 
   // Auto Polling: Tự động phát hiện chuyển khoản thành công qua Sepay Webhook
   React.useEffect(() => {
@@ -65,7 +68,7 @@ export const CsWithdrawalsTab: React.FC<CsWithdrawalsTabProps> = ({
               clearInterval(intervalId)
               alert(`🎉 Ngân hàng đã tự động nhận diện chuyển khoản thành công! Lệnh rút tiền ${formatWithdrawId(payoutQrTarget.id)} đã được giải ngân.`)
               setPayoutQrTarget(null)
-              handleApproveWithdrawal(payoutQrTarget.id, 'APPROVED')
+              await onRefreshWithdrawals?.()
             }
           }
         } catch (e) {
@@ -76,13 +79,43 @@ export const CsWithdrawalsTab: React.FC<CsWithdrawalsTabProps> = ({
     return () => {
       if (intervalId) clearInterval(intervalId)
     }
-  }, [payoutQrTarget])
+  }, [payoutQrTarget, onRefreshWithdrawals])
 
-  const filteredWithdrawals = withdrawals.filter(w => {
-    if (filterType === 'SHOP') return w.accountType === 'SHOP'
-    if (filterType === 'BUYER') return w.accountType === 'BUYER'
+  const statusCounts = React.useMemo(() => {
+    const byType = withdrawals.filter((w) => {
+      if (filterType === 'SHOP') return w.accountType === 'SHOP'
+      if (filterType === 'BUYER') return w.accountType === 'BUYER'
+      return true
+    })
+    return {
+      ALL: byType.length,
+      PENDING: byType.filter((w) => w.status === 'PENDING').length,
+      APPROVED: byType.filter((w) => w.status === 'APPROVED').length,
+      REJECTED: byType.filter((w) => w.status === 'REJECTED').length,
+    }
+  }, [withdrawals, filterType])
+
+  const filteredWithdrawals = React.useMemo(() => {
+    return withdrawals
+      .filter((w) => {
+        if (filterType === 'SHOP' && w.accountType !== 'SHOP') return false
+        if (filterType === 'BUYER' && w.accountType !== 'BUYER') return false
+        if (statusFilter !== 'ALL' && w.status !== statusFilter) return false
+        return true
+      })
+      .sort((a, b) => {
+        if (a.status === 'PENDING' && b.status !== 'PENDING') return -1
+        if (a.status !== 'PENDING' && b.status === 'PENDING') return 1
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      })
+  }, [withdrawals, filterType, statusFilter])
+
+  const handleRejectWithReason = async (reqId: string) => {
+    const reason = window.prompt('Nhập lý do từ chối yêu cầu rút tiền (hệ thống sẽ hoàn tiền lại ví và ghi nhật ký Admin):', 'Thông tin tài khoản ngân hàng chưa khớp')
+    if (reason === null) return false
+    await handleApproveWithdrawal(reqId, 'REJECTED', reason.trim() || undefined)
     return true
-  })
+  }
 
   const handleOpenApproveQrModal = (w: any) => {
     setPayoutQrTarget(w)
@@ -99,33 +132,62 @@ export const CsWithdrawalsTab: React.FC<CsWithdrawalsTabProps> = ({
     <div className="bg-white border border-slate-200/60 rounded-xl p-6 shadow-2xs space-y-5 font-sans text-left">
       
       {/* Header & Filter Tabs */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-slate-100">
-        <div>
-          <h3 className="text-sm font-extrabold text-slate-800 uppercase flex items-center gap-2">
-            <span>💰</span> Phê Duyệt Yêu Cầu Rút Tiền Ví (Shop & Người Mua)
-          </h3>
-          <p className="text-xs text-slate-400 mt-1 font-semibold">
-            Danh sách lệnh rút tiền chờ CSKH giải ngân về tài khoản ngân hàng thụ hưởng.
-          </p>
+      <div className="space-y-3 pb-3 border-b border-slate-100">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h3 className="text-sm font-extrabold text-slate-800 uppercase flex items-center gap-2">
+              <span>💰</span> Phê Duyệt &amp; Lịch Sử Giải Ngân Rút Tiền (Shop &amp; Người Mua)
+            </h3>
+            <p className="text-xs text-slate-400 mt-1 font-semibold">
+              Danh sách lệnh rút tiền từ Ví và lịch sử giải ngân từ TK Ngân hàng Công ty (tự động ghi Audit Log cho Admin).
+            </p>
+          </div>
+
+          {/* Filter buttons by Owner Type */}
+          <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-lg text-xs font-bold shrink-0">
+            {[
+              { id: 'ALL', label: 'Tất cả' },
+              { id: 'SHOP', label: '🏪 Shop' },
+              { id: 'BUYER', label: '👤 Người mua' },
+            ].map(tab => (
+              <button
+                key={tab.id}
+                onClick={() => setFilterType(tab.id as any)}
+                className={`px-3 py-1.5 rounded-md transition cursor-pointer ${
+                  filterType === tab.id
+                    ? 'bg-white text-emerald-600 shadow-3xs font-extrabold'
+                    : 'text-slate-500 hover:text-slate-700'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        {/* Filter buttons */}
-        <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-lg text-xs font-bold shrink-0">
+        {/* Filter buttons by Status (Pending vs Settled History) */}
+        <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
           {[
-            { id: 'ALL', label: 'Tất cả' },
-            { id: 'SHOP', label: '🏪 Shop' },
-            { id: 'BUYER', label: '👤 Người mua' },
-          ].map(tab => (
+            { id: 'ALL', label: 'Tất cả trạng thái', count: statusCounts.ALL },
+            { id: 'PENDING', label: '⏳ Chờ giải ngân', count: statusCounts.PENDING },
+            { id: 'APPROVED', label: '✅ Đã giải ngân', count: statusCounts.APPROVED },
+            { id: 'REJECTED', label: '❌ Đã từ chối', count: statusCounts.REJECTED },
+          ].map(st => (
             <button
-              key={tab.id}
-              onClick={() => setFilterType(tab.id as any)}
-              className={`px-3 py-1.5 rounded-md transition cursor-pointer ${
-                filterType === tab.id
-                  ? 'bg-white text-emerald-600 shadow-3xs font-extrabold'
-                  : 'text-slate-500 hover:text-slate-700'
+              key={st.id}
+              onClick={() => setStatusFilter(st.id as any)}
+              className={`px-3 py-1.5 rounded-lg border transition cursor-pointer flex items-center gap-1.5 ${
+                statusFilter === st.id
+                  ? 'bg-slate-900 text-white border-slate-900'
+                  : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
               }`}
             >
-              {tab.label}
+              <span>{st.label}</span>
+              <span className={`px-1.5 py-0.2 rounded-full text-[10px] tabular-nums ${
+                statusFilter === st.id ? 'bg-white/20 text-white' : 'bg-white text-slate-700 border border-slate-200'
+              }`}>
+                {st.count}
+              </span>
             </button>
           ))}
         </div>
@@ -209,15 +271,27 @@ export const CsWithdrawalsTab: React.FC<CsWithdrawalsTabProps> = ({
                       {new Date(w.createdAt).toLocaleString('vi-VN')}
                     </td>
 
-                    {/* Trạng Thái */}
-                    <td className="py-3.5 px-3">
-                      <span className={`px-2 py-0.5 rounded text-[9px] font-extrabold ${
+                    {/* Trạng Thái & Vết Giải Ngân */}
+                    <td className="py-3.5 px-3 space-y-1">
+                      <span className={`inline-block px-2 py-0.5 rounded text-[9px] font-extrabold ${
                         w.status === 'APPROVED' ? 'bg-emerald-50 text-emerald-600 border border-emerald-200' : 
                         w.status === 'PENDING' ? 'bg-amber-50 text-amber-600 border border-amber-200' : 'bg-rose-50 text-rose-600 border border-rose-200'
                       }`}>
                         {w.status === 'PENDING' ? '⏳ Chờ duyệt' : 
-                         w.status === 'APPROVED' ? '✅ Đã duyệt' : '❌ Đã từ chối'}
+                         w.status === 'APPROVED' ? '✅ Đã giải ngân' : '❌ Đã từ chối'}
                       </span>
+                      {w.status !== 'PENDING' && (w.processedBy || w.payoutChannel) && (
+                        <div className="text-[10px] text-slate-500 font-medium leading-tight">
+                          <div className="truncate max-w-[170px]" title={w.processedBy || ''}>
+                            Bởi: <b className="text-slate-700">{w.processedBy || 'CSKH'}</b>
+                          </div>
+                          {w.bankReference && (
+                            <div className="font-mono text-[9px] text-emerald-700 truncate max-w-[170px]">
+                              GD: {w.bankReference}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </td>
 
                     {/* Thao Tác */}
@@ -241,7 +315,7 @@ export const CsWithdrawalsTab: React.FC<CsWithdrawalsTabProps> = ({
                             </button>
                             <button
                               disabled={actionLoadingId === w.id}
-                              onClick={() => handleApproveWithdrawal(w.id, 'REJECTED')}
+                              onClick={() => handleRejectWithReason(w.id)}
                               className="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded font-bold text-[10px] cursor-pointer border border-rose-200 disabled:opacity-50 transition"
                             >
                               {actionLoadingId === w.id ? '...' : 'Từ chối'}
@@ -369,6 +443,43 @@ export const CsWithdrawalsTab: React.FC<CsWithdrawalsTabProps> = ({
                   <span className="text-slate-400 font-medium text-[11px]">Thời gian yêu cầu:</span>
                   <span className="font-semibold text-slate-600">{new Date(selectedWithdrawal.createdAt).toLocaleString('vi-VN')}</span>
                 </div>
+
+                {selectedWithdrawal.status !== 'PENDING' && (
+                  <div className="border-t border-emerald-200/70 pt-2.5 space-y-1.5">
+                    <div className="flex justify-between items-center">
+                      <span className="text-slate-400 font-medium text-[11px]">Nhân sự / Hệ thống xử lý:</span>
+                      <span className="font-extrabold text-slate-800">{selectedWithdrawal.processedBy || 'CSKH ZeroMall'}</span>
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <span className="text-slate-400 font-medium text-[11px]">Kênh đối soát:</span>
+                      <span className="font-bold text-indigo-700">
+                        {selectedWithdrawal.payoutChannel === 'SEPAY_WEBHOOK'
+                          ? '🤖 SePay Webhook Tự động'
+                          : '📲 Quét VietQR CSKH'}
+                      </span>
+                    </div>
+                    {selectedWithdrawal.processedAt && (
+                      <div className="flex justify-between items-center">
+                        <span className="text-slate-400 font-medium text-[11px]">Thời gian xử lý:</span>
+                        <span className="font-semibold text-slate-600">
+                          {new Date(selectedWithdrawal.processedAt).toLocaleString('vi-VN')}
+                        </span>
+                      </div>
+                    )}
+                    {selectedWithdrawal.bankReference && (
+                      <div className="flex justify-between items-center">
+                        <span className="text-slate-400 font-medium text-[11px]">Mã tham chiếu NH:</span>
+                        <span className="font-mono font-bold text-emerald-700">{selectedWithdrawal.bankReference}</span>
+                      </div>
+                    )}
+                    {selectedWithdrawal.reviewNote && (
+                      <div className="flex justify-between items-start gap-3">
+                        <span className="text-slate-400 font-medium text-[11px] shrink-0">Ghi chú / Lý do:</span>
+                        <span className="font-semibold text-slate-700 text-right">{selectedWithdrawal.reviewNote}</span>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
             </div>
@@ -387,8 +498,8 @@ export const CsWithdrawalsTab: React.FC<CsWithdrawalsTabProps> = ({
                   <button
                     disabled={actionLoadingId === selectedWithdrawal.id}
                     onClick={async () => {
-                      await handleApproveWithdrawal(selectedWithdrawal.id, 'REJECTED')
-                      setSelectedWithdrawal(null)
+                      const ok = await handleRejectWithReason(selectedWithdrawal.id)
+                      if (ok) setSelectedWithdrawal(null)
                     }}
                     className="px-4 py-2 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 font-bold rounded-lg text-xs cursor-pointer transition disabled:opacity-50"
                   >

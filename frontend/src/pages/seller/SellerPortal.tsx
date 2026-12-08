@@ -19,6 +19,7 @@ import { SellerChatManager } from '../../components/seller/SellerChatManager'
 import { ShopReviews } from '../../components/seller/ShopReviews'
 import { ShopLogisticsManager } from '../../components/seller/ShopLogisticsManager'
 import { ShopFreeshipXtraTab } from '../../components/seller/ShopFreeshipXtraTab'
+import { ShopPenaltyCard } from '../../components/seller/ShopPenaltyCard'
 import PriceManagement from '../../components/seller/PriceManagement'
 import { ShopReturnsTab } from '../../components/seller/ShopReturnsTab'
 import { ShopProfileSettings } from '../../components/seller/ShopProfileSettings'
@@ -622,6 +623,9 @@ export const SellerPortal: React.FC<SellerPortalProps> = ({
                         </div>
                       </div>
                     </div>
+
+                    {/* Uy tín vận hành & Sao Quả Tạ */}
+                    <ShopPenaltyCard shopId={user?.shopId} />
 
                     {/* To do list */}
                     <div>

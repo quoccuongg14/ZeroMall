@@ -88,6 +88,13 @@ export const CheckoutStepView: React.FC<CheckoutStepViewProps> = ({
 }) => {
   const [walletBalance, setWalletBalance] = useState<number | null>(null)
   const [showItemsBreakdown, setShowItemsBreakdown] = useState(false)
+  const [codStatus, setCodStatus] = useState<{
+    allowed: boolean
+    codFailCount: number
+    maxAllowedFails: number
+    codBlockedUntil: string | null
+    codBlockReason: string | null
+  } | null>(null)
 
   useEffect(() => {
     const fetchWalletBalance = async () => {
@@ -102,8 +109,30 @@ export const CheckoutStepView: React.FC<CheckoutStepViewProps> = ({
         console.error('Error fetching wallet balance:', e)
       }
     }
+    const fetchCodStatus = async () => {
+      if (!user?.id) {
+        setCodStatus(null)
+        return
+      }
+      try {
+        const res = await fetch(`${API_BASE_URL}/auth/users/${encodeURIComponent(user.id)}/cod-status`)
+        if (res.ok) {
+          const data = await res.json()
+          setCodStatus(data)
+        }
+      } catch (e) {
+        console.error('Error fetching COD trust status:', e)
+      }
+    }
     fetchWalletBalance()
+    fetchCodStatus()
   }, [user])
+
+  useEffect(() => {
+    if (codStatus && !codStatus.allowed && paymentMethod === 'cod') {
+      setPaymentMethod('sepay')
+    }
+  }, [codStatus?.allowed, paymentMethod, setPaymentMethod])
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pb-28 text-slate-800">
@@ -398,26 +427,83 @@ export const CheckoutStepView: React.FC<CheckoutStepViewProps> = ({
               { id: 'sepay', label: 'VietQR Chuyển khoản', icon: '📲' },
               { id: 'zeropay', label: 'ZeroPay', icon: '⚡' },
               { id: 'cod', label: 'Thanh toán COD', icon: '💵' }
-            ].map(method => (
-              <div
-                key={method.id}
-                onClick={() => setPaymentMethod(method.id as any)}
-                className={`p-4 border rounded-xl flex flex-col items-center justify-center gap-1.5 cursor-pointer transition select-none ${
-                  paymentMethod === method.id 
-                    ? 'border-emerald-600 bg-emerald-50/40 text-emerald-700 font-bold shadow-3xs' 
-                    : 'border-slate-200 hover:border-slate-300 text-slate-500 font-semibold'
-                }`}
-              >
-                <span className="text-2xl">{method.icon}</span>
-                <span className="text-[11px] leading-tight text-center">{method.label}</span>
-                {method.id === 'zeropay' && walletBalance !== null && (
-                  <span className="text-[9px] text-emerald-600 font-extrabold mt-0.5">
-                    ({formatPrice(walletBalance)})
-                  </span>
-                )}
-              </div>
-            ))}
+            ].map(method => {
+              const isCodBlocked = method.id === 'cod' && Boolean(codStatus && !codStatus.allowed)
+              return (
+                <div
+                  key={method.id}
+                  onClick={() => {
+                    if (!isCodBlocked) {
+                      setPaymentMethod(method.id as any)
+                    }
+                  }}
+                  aria-disabled={isCodBlocked}
+                  className={`p-4 border rounded-xl flex flex-col items-center justify-center gap-1.5 transition select-none ${
+                    isCodBlocked
+                      ? 'opacity-60 cursor-not-allowed bg-rose-50/40 border-rose-200 text-slate-400'
+                      : paymentMethod === method.id
+                        ? 'cursor-pointer border-emerald-600 bg-emerald-50/40 text-emerald-700 font-bold shadow-3xs'
+                        : 'cursor-pointer border-slate-200 hover:border-slate-300 text-slate-500 font-semibold'
+                  }`}
+                >
+                  <span className="text-2xl">{method.icon}</span>
+                  <span className="text-[11px] leading-tight text-center">{method.label}</span>
+                  {method.id === 'zeropay' && walletBalance !== null && (
+                    <span className="text-[9px] text-emerald-600 font-extrabold mt-0.5">
+                      ({formatPrice(walletBalance)})
+                    </span>
+                  )}
+                  {isCodBlocked && (
+                    <span className="text-[9px] text-rose-600 font-black mt-0.5 bg-rose-100 px-2 py-0.5 rounded-full">
+                      🚫 Tạm khóa COD
+                    </span>
+                  )}
+                </div>
+              )
+            })}
           </div>
+
+          {codStatus && !codStatus.allowed && (
+            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 space-y-1">
+              <p className="font-black flex items-center gap-1.5">
+                <span>🚫</span>
+                <span>
+                  Tài khoản đang bị tạm khóa phương thức Thanh toán khi nhận hàng (COD)
+                </span>
+              </p>
+              <p className="text-[11px] leading-relaxed text-rose-700">
+                {codStatus.codBlockReason ||
+                  `Hệ thống ghi nhận ${codStatus.codFailCount}/${codStatus.maxAllowedFails} đơn COD giao không thành công (hoàn hàng RTO).`}
+                {codStatus.codBlockedUntil && (
+                  <>
+                    {' '}Mở khóa tự động vào{' '}
+                    <b>
+                      {new Date(codStatus.codBlockedUntil).toLocaleString('vi-VN', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </b>
+                    .
+                  </>
+                )}
+              </p>
+              <p className="text-[11px] font-semibold text-emerald-700">
+                Bạn vẫn có thể thanh toán bình thường qua VietQR Chuyển khoản hoặc Ví ZeroPay.
+              </p>
+            </div>
+          )}
+
+          {codStatus && codStatus.allowed && codStatus.codFailCount > 0 && (
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800 flex items-center gap-2 font-semibold">
+              <span>⚠️</span>
+              <span>
+                Lưu ý: Tài khoản của bạn đã ghi nhận {codStatus.codFailCount}/{codStatus.maxAllowedFails} đơn COD giao thất bại (hoàn RTO). Nếu đạt {codStatus.maxAllowedFails} đơn sẽ tự động tạm khóa COD 30 ngày.
+              </span>
+            </div>
+          )}
         </div>
 
       </div>

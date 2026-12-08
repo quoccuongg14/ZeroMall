@@ -8,35 +8,41 @@ generator client {
 }
 
 model Voucher {
-  id           String              @id @default(uuid())
-  shopId       String
-  name         String
-  code         String
-  type         String // "percentage" | "fixed"
-  value        Float
-  minSpend     Float
-  maxDiscount  Float?
-  usageLimit   Int
-  usedCount    Int                 @default(0)
-  targetUserId String? // ID của user được cấp riêng (Goodwill Compensation Voucher CSKH)
-  isClaimable  Boolean             @default(false) // Voucher khung giờ vàng cần bấm Lưu vào ví (Claimable)
-  startDate    DateTime
-  endDate      DateTime
-  createdAt    DateTime            @default(now())
-  updatedAt    DateTime            @updatedAt
-  usages       VoucherUsage[]
-  claims       UserVoucherWallet[]
+  id               String              @id @default(uuid())
+  shopId           String
+  name             String
+  code             String
+  type             String // "percentage" | "fixed"
+  category         String              @default("DISCOUNT") // "DISCOUNT" | "FREESHIP"
+  applyScope       String              @default("ALL_SHOPS") // "ALL_SHOPS" | "FREESHIP_XTRA_ONLY"
+  value            Float
+  minSpend         Float
+  maxDiscount      Float?
+  usageLimit       Int
+  usedCount        Int                 @default(0)
+  monthlyUserLimit Int? // Số lượt tối đa mỗi khách được dùng trong 1 tháng (VD: 6 lượt Freeship Xtra/tháng; null = 1 lần/khách)
+  budgetLimit      Float? // Ngân sách tối đa (VNĐ), null = không giới hạn theo tiền
+  budgetUsed       Float               @default(0) // Tổng số tiền đã chi thực tế (VNĐ)
+  targetUserId     String? // ID của user được cấp riêng (Goodwill Compensation Voucher CSKH)
+  isClaimable      Boolean             @default(false) // Voucher khung giờ vàng cần bấm Lưu vào ví (Claimable)
+  startDate        DateTime
+  endDate          DateTime
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+  usages           VoucherUsage[]
+  claims           UserVoucherWallet[]
 
   @@unique([shopId, code])
 }
 
 model VoucherUsage {
-  id        String   @id @default(uuid())
-  voucherId String
-  voucher   Voucher  @relation(fields: [voucherId], references: [id], onDelete: Cascade)
-  userId    String
-  orderId   String?
-  usedAt    DateTime @default(now())
+  id             String   @id @default(uuid())
+  voucherId      String
+  voucher        Voucher  @relation(fields: [voucherId], references: [id], onDelete: Cascade)
+  userId         String
+  orderId        String?
+  discountAmount Float    @default(0)
+  usedAt         DateTime @default(now())
 
   @@index([voucherId, userId])
   @@index([userId])

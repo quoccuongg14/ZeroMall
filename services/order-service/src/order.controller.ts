@@ -48,6 +48,11 @@ export class OrderController {
     return this.orderService.getOrdersByCheckoutGroup(checkoutGroupId);
   }
 
+  @Get('config/payment-timeout')
+  getPaymentTimeoutConfig() {
+    return this.orderService.getPaymentTimeoutConfig();
+  }
+
   @Get(':id')
   async getOrderById(@Param('id') id: string) {
     return this.orderService.getOrderById(id);

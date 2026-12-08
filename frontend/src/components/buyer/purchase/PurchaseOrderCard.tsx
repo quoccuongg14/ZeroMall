@@ -1,9 +1,11 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import type { Order } from '../../../models/order.model'
 import { getStatusText, getStatusColor, formatMoney } from './types'
 
 import type { ReturnData } from '../../../services/return.service'
 import { DemoNextStepButton } from '../../common/DemoNextStepButton'
+import { isDemoFastDeliveryEnabled, subscribeDemoHelper } from '../../../utils/demoHelperState'
+import { getPaymentCountdown } from '../../../utils/paymentExpiry'
 
 interface PurchaseOrderCardProps {
   order: Order
@@ -36,6 +38,29 @@ export const PurchaseOrderCard: React.FC<PurchaseOrderCardProps> = ({
   onOpenSimpleDetail,
   onConfirmReturnShipped
 }) => {
+  const [canDemoFastDeliver, setCanDemoFastDeliver] = useState<boolean>(() =>
+    isDemoFastDeliveryEnabled(),
+  )
+  const [nowMs, setNowMs] = useState<number>(() => Date.now())
+  const isWaitingSepayPayment =
+    order.status === 'PENDING_PAYMENT' && order.paymentMethod === 'sepay'
+
+  useEffect(() => {
+    setCanDemoFastDeliver(isDemoFastDeliveryEnabled())
+    return subscribeDemoHelper(() => setCanDemoFastDeliver(isDemoFastDeliveryEnabled()))
+  }, [])
+
+  useEffect(() => {
+    if (!isWaitingSepayPayment) return
+    setNowMs(Date.now())
+    const timer = setInterval(() => setNowMs(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [isWaitingSepayPayment])
+
+  const paymentCountdown = isWaitingSepayPayment
+    ? getPaymentCountdown(order.createdAt, nowMs)
+    : null
+
   const firstItem = order.items?.[0]
   const targetShopId = firstItem?.shopId || 'zeromall-official'
   const fetchedShopName = shopsInfo[targetShopId]
@@ -291,12 +316,34 @@ export const PurchaseOrderCard: React.FC<PurchaseOrderCardProps> = ({
             </button>
 
             {(order.status === 'PENDING' || order.status === 'PENDING_PAYMENT') && order.paymentMethod === 'sepay' && (
-              <button
-                onClick={() => onRePaySepay(order)}
-                className="px-5 py-2 bg-[#ee4d2d] hover:bg-[#d03d20] text-white font-semibold rounded-sm transition duration-150 cursor-pointer shadow-3xs text-[11px]"
-              >
-                📲 Thanh toán ngay
-              </button>
+              <>
+                {paymentCountdown && (
+                  <span
+                    className={`px-2.5 py-1.5 rounded-sm text-[11px] font-bold border flex items-center gap-1 ${
+                      paymentCountdown.isExpired
+                        ? 'bg-rose-50 border-rose-200 text-rose-700'
+                        : paymentCountdown.isUrgent
+                        ? 'bg-rose-50 border-rose-200 text-rose-700 animate-pulse'
+                        : 'bg-amber-50 border-amber-200 text-amber-800'
+                    }`}
+                  >
+                    <span>{paymentCountdown.isExpired ? '⌛' : '⏳'}</span>
+                    <span>
+                      {paymentCountdown.isExpired
+                        ? 'Hết hạn QR • Đang tự hủy'
+                        : `Còn ${paymentCountdown.formatted}`}
+                    </span>
+                  </span>
+                )}
+                {!paymentCountdown?.isExpired && (
+                  <button
+                    onClick={() => onRePaySepay(order)}
+                    className="px-5 py-2 bg-[#ee4d2d] hover:bg-[#d03d20] text-white font-semibold rounded-sm transition duration-150 cursor-pointer shadow-3xs text-[11px]"
+                  >
+                    📲 Thanh toán ngay
+                  </button>
+                )}
+              </>
             )}
           </>
         )}
@@ -365,12 +412,15 @@ export const PurchaseOrderCard: React.FC<PurchaseOrderCardProps> = ({
               🚚 Xem Hành Trình (ZMX)
             </button>
 
-            <button
-              onClick={() => onConfirmReceived(order, false)}
-              className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-sm transition duration-150 cursor-pointer shadow-3xs text-[11px]"
-            >
-              ✅ Đã nhận được hàng
-            </button>
+            {canDemoFastDeliver && (
+              <button
+                onClick={() => onConfirmReceived(order, false)}
+                title="Chế độ Demo Giao Nhanh: Tua đủ 7 chặng ZeroExpress sang Đã giao (DELIVERED)"
+                className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-sm transition duration-150 cursor-pointer shadow-3xs text-[11px]"
+              >
+                ✅ Đã nhận được hàng
+              </button>
+            )}
           </>
         )}
 
@@ -384,6 +434,7 @@ export const PurchaseOrderCard: React.FC<PurchaseOrderCardProps> = ({
           order.status === 'RETURN_IN_TRANSIT' ||
           order.status === 'DELIVERED_TO_SELLER' ||
           order.status === 'REFUND_DISPUTED' ||
+          order.status === 'RETURN_DISPUTED' ||
           order.status === 'REFUNDED' ||
           order.status === 'RETURNED' ||
           Boolean(returnData)) && (

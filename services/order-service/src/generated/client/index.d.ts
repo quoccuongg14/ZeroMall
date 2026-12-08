@@ -1004,6 +1004,7 @@ export namespace Prisma {
     shippingFee: number | null
     shopDiscountAmount: number | null
     platformDiscountAmount: number | null
+    platformShippingDiscount: number | null
     ghnDistrictId: number | null
     commissionRate: number | null
   }
@@ -1013,6 +1014,7 @@ export namespace Prisma {
     shippingFee: number | null
     shopDiscountAmount: number | null
     platformDiscountAmount: number | null
+    platformShippingDiscount: number | null
     ghnDistrictId: number | null
     commissionRate: number | null
   }
@@ -1033,6 +1035,8 @@ export namespace Prisma {
     checkoutGroupId: string | null
     shopDiscountAmount: number | null
     platformDiscountAmount: number | null
+    platformShippingDiscount: number | null
+    isFreeshipXtraVoucher: boolean | null
     shopVoucherCode: string | null
     platformVoucherCode: string | null
     appliedVoucherIds: string | null
@@ -1065,6 +1069,8 @@ export namespace Prisma {
     checkoutGroupId: string | null
     shopDiscountAmount: number | null
     platformDiscountAmount: number | null
+    platformShippingDiscount: number | null
+    isFreeshipXtraVoucher: boolean | null
     shopVoucherCode: string | null
     platformVoucherCode: string | null
     appliedVoucherIds: string | null
@@ -1097,6 +1103,8 @@ export namespace Prisma {
     checkoutGroupId: number
     shopDiscountAmount: number
     platformDiscountAmount: number
+    platformShippingDiscount: number
+    isFreeshipXtraVoucher: number
     shopVoucherCode: number
     platformVoucherCode: number
     appliedVoucherIds: number
@@ -1120,6 +1128,7 @@ export namespace Prisma {
     shippingFee?: true
     shopDiscountAmount?: true
     platformDiscountAmount?: true
+    platformShippingDiscount?: true
     ghnDistrictId?: true
     commissionRate?: true
   }
@@ -1129,6 +1138,7 @@ export namespace Prisma {
     shippingFee?: true
     shopDiscountAmount?: true
     platformDiscountAmount?: true
+    platformShippingDiscount?: true
     ghnDistrictId?: true
     commissionRate?: true
   }
@@ -1149,6 +1159,8 @@ export namespace Prisma {
     checkoutGroupId?: true
     shopDiscountAmount?: true
     platformDiscountAmount?: true
+    platformShippingDiscount?: true
+    isFreeshipXtraVoucher?: true
     shopVoucherCode?: true
     platformVoucherCode?: true
     appliedVoucherIds?: true
@@ -1181,6 +1193,8 @@ export namespace Prisma {
     checkoutGroupId?: true
     shopDiscountAmount?: true
     platformDiscountAmount?: true
+    platformShippingDiscount?: true
+    isFreeshipXtraVoucher?: true
     shopVoucherCode?: true
     platformVoucherCode?: true
     appliedVoucherIds?: true
@@ -1213,6 +1227,8 @@ export namespace Prisma {
     checkoutGroupId?: true
     shopDiscountAmount?: true
     platformDiscountAmount?: true
+    platformShippingDiscount?: true
+    isFreeshipXtraVoucher?: true
     shopVoucherCode?: true
     platformVoucherCode?: true
     appliedVoucherIds?: true
@@ -1332,6 +1348,8 @@ export namespace Prisma {
     checkoutGroupId: string | null
     shopDiscountAmount: number
     platformDiscountAmount: number
+    platformShippingDiscount: number
+    isFreeshipXtraVoucher: boolean
     shopVoucherCode: string | null
     platformVoucherCode: string | null
     appliedVoucherIds: string | null
@@ -1383,6 +1401,8 @@ export namespace Prisma {
     checkoutGroupId?: boolean
     shopDiscountAmount?: boolean
     platformDiscountAmount?: boolean
+    platformShippingDiscount?: boolean
+    isFreeshipXtraVoucher?: boolean
     shopVoucherCode?: boolean
     platformVoucherCode?: boolean
     appliedVoucherIds?: boolean
@@ -1417,6 +1437,8 @@ export namespace Prisma {
     checkoutGroupId?: boolean
     shopDiscountAmount?: boolean
     platformDiscountAmount?: boolean
+    platformShippingDiscount?: boolean
+    isFreeshipXtraVoucher?: boolean
     shopVoucherCode?: boolean
     platformVoucherCode?: boolean
     appliedVoucherIds?: boolean
@@ -1449,6 +1471,8 @@ export namespace Prisma {
     checkoutGroupId?: boolean
     shopDiscountAmount?: boolean
     platformDiscountAmount?: boolean
+    platformShippingDiscount?: boolean
+    isFreeshipXtraVoucher?: boolean
     shopVoucherCode?: boolean
     platformVoucherCode?: boolean
     appliedVoucherIds?: boolean
@@ -1481,6 +1505,8 @@ export namespace Prisma {
     checkoutGroupId?: boolean
     shopDiscountAmount?: boolean
     platformDiscountAmount?: boolean
+    platformShippingDiscount?: boolean
+    isFreeshipXtraVoucher?: boolean
     shopVoucherCode?: boolean
     platformVoucherCode?: boolean
     appliedVoucherIds?: boolean
@@ -1497,7 +1523,7 @@ export namespace Prisma {
     updatedAt?: boolean
   }
 
-  export type OrderOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "invoiceNo" | "buyerId" | "buyerEmail" | "buyerName" | "buyerPhone" | "shippingAddress" | "totalAmount" | "shippingFee" | "paymentMethod" | "status" | "shopId" | "checkoutGroupId" | "shopDiscountAmount" | "platformDiscountAmount" | "shopVoucherCode" | "platformVoucherCode" | "appliedVoucherIds" | "ghnDistrictId" | "ghnWardCode" | "ghnOrderCode" | "refundReason" | "refundDescription" | "refundEmail" | "refundProofImages" | "commissionRate" | "idempotencyKey" | "createdAt" | "updatedAt", ExtArgs["result"]["order"]>
+  export type OrderOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "invoiceNo" | "buyerId" | "buyerEmail" | "buyerName" | "buyerPhone" | "shippingAddress" | "totalAmount" | "shippingFee" | "paymentMethod" | "status" | "shopId" | "checkoutGroupId" | "shopDiscountAmount" | "platformDiscountAmount" | "platformShippingDiscount" | "isFreeshipXtraVoucher" | "shopVoucherCode" | "platformVoucherCode" | "appliedVoucherIds" | "ghnDistrictId" | "ghnWardCode" | "ghnOrderCode" | "refundReason" | "refundDescription" | "refundEmail" | "refundProofImages" | "commissionRate" | "idempotencyKey" | "createdAt" | "updatedAt", ExtArgs["result"]["order"]>
   export type OrderInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     items?: boolean | Order$itemsArgs<ExtArgs>
     _count?: boolean | OrderCountOutputTypeDefaultArgs<ExtArgs>
@@ -1526,6 +1552,8 @@ export namespace Prisma {
       checkoutGroupId: string | null
       shopDiscountAmount: number
       platformDiscountAmount: number
+      platformShippingDiscount: number
+      isFreeshipXtraVoucher: boolean
       shopVoucherCode: string | null
       platformVoucherCode: string | null
       appliedVoucherIds: string | null
@@ -1979,6 +2007,8 @@ export namespace Prisma {
     readonly checkoutGroupId: FieldRef<"Order", 'String'>
     readonly shopDiscountAmount: FieldRef<"Order", 'Float'>
     readonly platformDiscountAmount: FieldRef<"Order", 'Float'>
+    readonly platformShippingDiscount: FieldRef<"Order", 'Float'>
+    readonly isFreeshipXtraVoucher: FieldRef<"Order", 'Boolean'>
     readonly shopVoucherCode: FieldRef<"Order", 'String'>
     readonly platformVoucherCode: FieldRef<"Order", 'String'>
     readonly appliedVoucherIds: FieldRef<"Order", 'String'>
@@ -3645,6 +3675,8 @@ export namespace Prisma {
     checkoutGroupId: 'checkoutGroupId',
     shopDiscountAmount: 'shopDiscountAmount',
     platformDiscountAmount: 'platformDiscountAmount',
+    platformShippingDiscount: 'platformShippingDiscount',
+    isFreeshipXtraVoucher: 'isFreeshipXtraVoucher',
     shopVoucherCode: 'shopVoucherCode',
     platformVoucherCode: 'platformVoucherCode',
     appliedVoucherIds: 'appliedVoucherIds',
@@ -3739,6 +3771,13 @@ export namespace Prisma {
 
 
   /**
+   * Reference to a field of type 'Boolean'
+   */
+  export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Boolean'>
+    
+
+
+  /**
    * Reference to a field of type 'Int'
    */
   export type IntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Int'>
@@ -3788,6 +3827,8 @@ export namespace Prisma {
     checkoutGroupId?: StringNullableFilter<"Order"> | string | null
     shopDiscountAmount?: FloatFilter<"Order"> | number
     platformDiscountAmount?: FloatFilter<"Order"> | number
+    platformShippingDiscount?: FloatFilter<"Order"> | number
+    isFreeshipXtraVoucher?: BoolFilter<"Order"> | boolean
     shopVoucherCode?: StringNullableFilter<"Order"> | string | null
     platformVoucherCode?: StringNullableFilter<"Order"> | string | null
     appliedVoucherIds?: StringNullableFilter<"Order"> | string | null
@@ -3821,6 +3862,8 @@ export namespace Prisma {
     checkoutGroupId?: SortOrderInput | SortOrder
     shopDiscountAmount?: SortOrder
     platformDiscountAmount?: SortOrder
+    platformShippingDiscount?: SortOrder
+    isFreeshipXtraVoucher?: SortOrder
     shopVoucherCode?: SortOrderInput | SortOrder
     platformVoucherCode?: SortOrderInput | SortOrder
     appliedVoucherIds?: SortOrderInput | SortOrder
@@ -3858,6 +3901,8 @@ export namespace Prisma {
     checkoutGroupId?: StringNullableFilter<"Order"> | string | null
     shopDiscountAmount?: FloatFilter<"Order"> | number
     platformDiscountAmount?: FloatFilter<"Order"> | number
+    platformShippingDiscount?: FloatFilter<"Order"> | number
+    isFreeshipXtraVoucher?: BoolFilter<"Order"> | boolean
     shopVoucherCode?: StringNullableFilter<"Order"> | string | null
     platformVoucherCode?: StringNullableFilter<"Order"> | string | null
     appliedVoucherIds?: StringNullableFilter<"Order"> | string | null
@@ -3890,6 +3935,8 @@ export namespace Prisma {
     checkoutGroupId?: SortOrderInput | SortOrder
     shopDiscountAmount?: SortOrder
     platformDiscountAmount?: SortOrder
+    platformShippingDiscount?: SortOrder
+    isFreeshipXtraVoucher?: SortOrder
     shopVoucherCode?: SortOrderInput | SortOrder
     platformVoucherCode?: SortOrderInput | SortOrder
     appliedVoucherIds?: SortOrderInput | SortOrder
@@ -3930,6 +3977,8 @@ export namespace Prisma {
     checkoutGroupId?: StringNullableWithAggregatesFilter<"Order"> | string | null
     shopDiscountAmount?: FloatWithAggregatesFilter<"Order"> | number
     platformDiscountAmount?: FloatWithAggregatesFilter<"Order"> | number
+    platformShippingDiscount?: FloatWithAggregatesFilter<"Order"> | number
+    isFreeshipXtraVoucher?: BoolWithAggregatesFilter<"Order"> | boolean
     shopVoucherCode?: StringNullableWithAggregatesFilter<"Order"> | string | null
     platformVoucherCode?: StringNullableWithAggregatesFilter<"Order"> | string | null
     appliedVoucherIds?: StringNullableWithAggregatesFilter<"Order"> | string | null
@@ -4049,6 +4098,8 @@ export namespace Prisma {
     checkoutGroupId?: string | null
     shopDiscountAmount?: number
     platformDiscountAmount?: number
+    platformShippingDiscount?: number
+    isFreeshipXtraVoucher?: boolean
     shopVoucherCode?: string | null
     platformVoucherCode?: string | null
     appliedVoucherIds?: string | null
@@ -4082,6 +4133,8 @@ export namespace Prisma {
     checkoutGroupId?: string | null
     shopDiscountAmount?: number
     platformDiscountAmount?: number
+    platformShippingDiscount?: number
+    isFreeshipXtraVoucher?: boolean
     shopVoucherCode?: string | null
     platformVoucherCode?: string | null
     appliedVoucherIds?: string | null
@@ -4115,6 +4168,8 @@ export namespace Prisma {
     checkoutGroupId?: NullableStringFieldUpdateOperationsInput | string | null
     shopDiscountAmount?: FloatFieldUpdateOperationsInput | number
     platformDiscountAmount?: FloatFieldUpdateOperationsInput | number
+    platformShippingDiscount?: FloatFieldUpdateOperationsInput | number
+    isFreeshipXtraVoucher?: BoolFieldUpdateOperationsInput | boolean
     shopVoucherCode?: NullableStringFieldUpdateOperationsInput | string | null
     platformVoucherCode?: NullableStringFieldUpdateOperationsInput | string | null
     appliedVoucherIds?: NullableStringFieldUpdateOperationsInput | string | null
@@ -4148,6 +4203,8 @@ export namespace Prisma {
     checkoutGroupId?: NullableStringFieldUpdateOperationsInput | string | null
     shopDiscountAmount?: FloatFieldUpdateOperationsInput | number
     platformDiscountAmount?: FloatFieldUpdateOperationsInput | number
+    platformShippingDiscount?: FloatFieldUpdateOperationsInput | number
+    isFreeshipXtraVoucher?: BoolFieldUpdateOperationsInput | boolean
     shopVoucherCode?: NullableStringFieldUpdateOperationsInput | string | null
     platformVoucherCode?: NullableStringFieldUpdateOperationsInput | string | null
     appliedVoucherIds?: NullableStringFieldUpdateOperationsInput | string | null
@@ -4181,6 +4238,8 @@ export namespace Prisma {
     checkoutGroupId?: string | null
     shopDiscountAmount?: number
     platformDiscountAmount?: number
+    platformShippingDiscount?: number
+    isFreeshipXtraVoucher?: boolean
     shopVoucherCode?: string | null
     platformVoucherCode?: string | null
     appliedVoucherIds?: string | null
@@ -4213,6 +4272,8 @@ export namespace Prisma {
     checkoutGroupId?: NullableStringFieldUpdateOperationsInput | string | null
     shopDiscountAmount?: FloatFieldUpdateOperationsInput | number
     platformDiscountAmount?: FloatFieldUpdateOperationsInput | number
+    platformShippingDiscount?: FloatFieldUpdateOperationsInput | number
+    isFreeshipXtraVoucher?: BoolFieldUpdateOperationsInput | boolean
     shopVoucherCode?: NullableStringFieldUpdateOperationsInput | string | null
     platformVoucherCode?: NullableStringFieldUpdateOperationsInput | string | null
     appliedVoucherIds?: NullableStringFieldUpdateOperationsInput | string | null
@@ -4245,6 +4306,8 @@ export namespace Prisma {
     checkoutGroupId?: NullableStringFieldUpdateOperationsInput | string | null
     shopDiscountAmount?: FloatFieldUpdateOperationsInput | number
     platformDiscountAmount?: FloatFieldUpdateOperationsInput | number
+    platformShippingDiscount?: FloatFieldUpdateOperationsInput | number
+    isFreeshipXtraVoucher?: BoolFieldUpdateOperationsInput | boolean
     shopVoucherCode?: NullableStringFieldUpdateOperationsInput | string | null
     platformVoucherCode?: NullableStringFieldUpdateOperationsInput | string | null
     appliedVoucherIds?: NullableStringFieldUpdateOperationsInput | string | null
@@ -4399,6 +4462,11 @@ export namespace Prisma {
     not?: NestedFloatFilter<$PrismaModel> | number
   }
 
+  export type BoolFilter<$PrismaModel = never> = {
+    equals?: boolean | BooleanFieldRefInput<$PrismaModel>
+    not?: NestedBoolFilter<$PrismaModel> | boolean
+  }
+
   export type IntNullableFilter<$PrismaModel = never> = {
     equals?: number | IntFieldRefInput<$PrismaModel> | null
     in?: number[] | ListIntFieldRefInput<$PrismaModel> | null
@@ -4452,6 +4520,8 @@ export namespace Prisma {
     checkoutGroupId?: SortOrder
     shopDiscountAmount?: SortOrder
     platformDiscountAmount?: SortOrder
+    platformShippingDiscount?: SortOrder
+    isFreeshipXtraVoucher?: SortOrder
     shopVoucherCode?: SortOrder
     platformVoucherCode?: SortOrder
     appliedVoucherIds?: SortOrder
@@ -4473,6 +4543,7 @@ export namespace Prisma {
     shippingFee?: SortOrder
     shopDiscountAmount?: SortOrder
     platformDiscountAmount?: SortOrder
+    platformShippingDiscount?: SortOrder
     ghnDistrictId?: SortOrder
     commissionRate?: SortOrder
   }
@@ -4493,6 +4564,8 @@ export namespace Prisma {
     checkoutGroupId?: SortOrder
     shopDiscountAmount?: SortOrder
     platformDiscountAmount?: SortOrder
+    platformShippingDiscount?: SortOrder
+    isFreeshipXtraVoucher?: SortOrder
     shopVoucherCode?: SortOrder
     platformVoucherCode?: SortOrder
     appliedVoucherIds?: SortOrder
@@ -4525,6 +4598,8 @@ export namespace Prisma {
     checkoutGroupId?: SortOrder
     shopDiscountAmount?: SortOrder
     platformDiscountAmount?: SortOrder
+    platformShippingDiscount?: SortOrder
+    isFreeshipXtraVoucher?: SortOrder
     shopVoucherCode?: SortOrder
     platformVoucherCode?: SortOrder
     appliedVoucherIds?: SortOrder
@@ -4546,6 +4621,7 @@ export namespace Prisma {
     shippingFee?: SortOrder
     shopDiscountAmount?: SortOrder
     platformDiscountAmount?: SortOrder
+    platformShippingDiscount?: SortOrder
     ghnDistrictId?: SortOrder
     commissionRate?: SortOrder
   }
@@ -4600,6 +4676,14 @@ export namespace Prisma {
     _sum?: NestedFloatFilter<$PrismaModel>
     _min?: NestedFloatFilter<$PrismaModel>
     _max?: NestedFloatFilter<$PrismaModel>
+  }
+
+  export type BoolWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: boolean | BooleanFieldRefInput<$PrismaModel>
+    not?: NestedBoolWithAggregatesFilter<$PrismaModel> | boolean
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedBoolFilter<$PrismaModel>
+    _max?: NestedBoolFilter<$PrismaModel>
   }
 
   export type IntNullableWithAggregatesFilter<$PrismaModel = never> = {
@@ -4777,6 +4861,10 @@ export namespace Prisma {
     divide?: number
   }
 
+  export type BoolFieldUpdateOperationsInput = {
+    set?: boolean
+  }
+
   export type NullableIntFieldUpdateOperationsInput = {
     set?: number | null
     increment?: number
@@ -4886,6 +4974,11 @@ export namespace Prisma {
     not?: NestedFloatFilter<$PrismaModel> | number
   }
 
+  export type NestedBoolFilter<$PrismaModel = never> = {
+    equals?: boolean | BooleanFieldRefInput<$PrismaModel>
+    not?: NestedBoolFilter<$PrismaModel> | boolean
+  }
+
   export type NestedIntNullableFilter<$PrismaModel = never> = {
     equals?: number | IntFieldRefInput<$PrismaModel> | null
     in?: number[] | ListIntFieldRefInput<$PrismaModel> | null
@@ -4967,6 +5060,14 @@ export namespace Prisma {
     _sum?: NestedFloatFilter<$PrismaModel>
     _min?: NestedFloatFilter<$PrismaModel>
     _max?: NestedFloatFilter<$PrismaModel>
+  }
+
+  export type NestedBoolWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: boolean | BooleanFieldRefInput<$PrismaModel>
+    not?: NestedBoolWithAggregatesFilter<$PrismaModel> | boolean
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedBoolFilter<$PrismaModel>
+    _max?: NestedBoolFilter<$PrismaModel>
   }
 
   export type NestedIntNullableWithAggregatesFilter<$PrismaModel = never> = {
@@ -5127,6 +5228,8 @@ export namespace Prisma {
     checkoutGroupId?: string | null
     shopDiscountAmount?: number
     platformDiscountAmount?: number
+    platformShippingDiscount?: number
+    isFreeshipXtraVoucher?: boolean
     shopVoucherCode?: string | null
     platformVoucherCode?: string | null
     appliedVoucherIds?: string | null
@@ -5159,6 +5262,8 @@ export namespace Prisma {
     checkoutGroupId?: string | null
     shopDiscountAmount?: number
     platformDiscountAmount?: number
+    platformShippingDiscount?: number
+    isFreeshipXtraVoucher?: boolean
     shopVoucherCode?: string | null
     platformVoucherCode?: string | null
     appliedVoucherIds?: string | null
@@ -5207,6 +5312,8 @@ export namespace Prisma {
     checkoutGroupId?: NullableStringFieldUpdateOperationsInput | string | null
     shopDiscountAmount?: FloatFieldUpdateOperationsInput | number
     platformDiscountAmount?: FloatFieldUpdateOperationsInput | number
+    platformShippingDiscount?: FloatFieldUpdateOperationsInput | number
+    isFreeshipXtraVoucher?: BoolFieldUpdateOperationsInput | boolean
     shopVoucherCode?: NullableStringFieldUpdateOperationsInput | string | null
     platformVoucherCode?: NullableStringFieldUpdateOperationsInput | string | null
     appliedVoucherIds?: NullableStringFieldUpdateOperationsInput | string | null
@@ -5239,6 +5346,8 @@ export namespace Prisma {
     checkoutGroupId?: NullableStringFieldUpdateOperationsInput | string | null
     shopDiscountAmount?: FloatFieldUpdateOperationsInput | number
     platformDiscountAmount?: FloatFieldUpdateOperationsInput | number
+    platformShippingDiscount?: FloatFieldUpdateOperationsInput | number
+    isFreeshipXtraVoucher?: BoolFieldUpdateOperationsInput | boolean
     shopVoucherCode?: NullableStringFieldUpdateOperationsInput | string | null
     platformVoucherCode?: NullableStringFieldUpdateOperationsInput | string | null
     appliedVoucherIds?: NullableStringFieldUpdateOperationsInput | string | null

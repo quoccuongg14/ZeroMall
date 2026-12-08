@@ -135,6 +135,69 @@ export const CsUsersTab: React.FC<CsUsersTabProps> = ({ triggerAuditLog }) => {
     }
   }
 
+  // Mở khóa / Khóa COD riêng (không khóa toàn bộ tài khoản)
+  const isUserCodBlocked = (u: any) =>
+    Boolean(u?.codBlockedUntil && new Date(u.codBlockedUntil).getTime() > currentTime)
+
+  const handleUnlockCod = async (u: any) => {
+    if (
+      !window.confirm(
+        `Xác nhận mở khóa thanh toán COD và reset bộ đếm bom hàng (${u.codFailCount || 0}/3) cho "${u.email}"?`,
+      )
+    ) {
+      return
+    }
+    setActionLoadingId(u.id)
+    try {
+      const res = await fetch(`${API_BASE_URL}/auth/users/${u.id}/cod-status`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ blocked: false, resetFailCount: true }),
+      })
+      if (res.ok) {
+        await triggerAuditLog(`[CSKH FRAUD-DESK] Mở khóa thanh toán COD cho "${u.email}"`)
+        alert(`✅ Đã mở khóa COD thành công cho "${u.email}"!`)
+        fetchUsers()
+      } else {
+        const err = await res.json().catch(() => ({}))
+        alert(err.message || 'Lỗi khi mở khóa COD')
+      }
+    } catch (err: any) {
+      alert(err.message || 'Lỗi kết nối khi mở khóa COD')
+    } finally {
+      setActionLoadingId(null)
+    }
+  }
+
+  const handleLockCod = async (u: any) => {
+    const reason = window.prompt(
+      `Nhập lý do khóa thanh toán COD 30 ngày cho "${u.email}":`,
+      'CSKH tạm khóa COD 30 ngày do lịch sử bom hàng / từ chối nhận hàng',
+    )
+    if (reason === null) return
+
+    setActionLoadingId(u.id)
+    try {
+      const res = await fetch(`${API_BASE_URL}/auth/users/${u.id}/cod-status`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ blocked: true, days: 30, reason }),
+      })
+      if (res.ok) {
+        await triggerAuditLog(`[CSKH FRAUD-DESK] Khóa thanh toán COD 30 ngày cho "${u.email}"`)
+        alert(`🚫 Đã khóa thanh toán COD 30 ngày cho "${u.email}"!`)
+        fetchUsers()
+      } else {
+        const err = await res.json().catch(() => ({}))
+        alert(err.message || 'Lỗi khi khóa COD')
+      }
+    } catch (err: any) {
+      alert(err.message || 'Lỗi kết nối khi khóa COD')
+    } finally {
+      setActionLoadingId(null)
+    }
+  }
+
   // Bộ lọc bảo vệ kép (Safeguard): Tuyệt đối không hiển thị tài khoản Logistics hay Admin nội bộ
   const marketplaceUsers = users.filter((u) => {
     return u.role === 'BUYER' || u.role === 'SHOP_OWNER' || u.role === 'SELLER'
@@ -145,6 +208,7 @@ export const CsUsersTab: React.FC<CsUsersTabProps> = ({ triggerAuditLog }) => {
   const countSellers = marketplaceUsers.filter((u) => u.role === 'SHOP_OWNER' || u.role === 'SELLER').length
   const countAll = marketplaceUsers.length
   const countBlocked = marketplaceUsers.filter((u) => u.status === 'BLOCKED').length
+  const countCodBlocked = marketplaceUsers.filter(isUserCodBlocked).length
 
   // Lọc danh sách theo từ khóa tìm kiếm, vai trò và trạng thái
   const filteredUsers = marketplaceUsers.filter((u) => {
@@ -163,7 +227,12 @@ export const CsUsersTab: React.FC<CsUsersTabProps> = ({ triggerAuditLog }) => {
       matchRole = u.role === 'SHOP_OWNER' || u.role === 'SELLER'
     }
 
-    const matchStatus = statusFilter === 'ALL' || u.status === statusFilter
+    const matchStatus =
+      statusFilter === 'ALL'
+        ? true
+        : statusFilter === 'COD_BLOCKED'
+        ? isUserCodBlocked(u)
+        : u.status === statusFilter
 
     return matchQuery && matchRole && matchStatus
   })
@@ -171,7 +240,7 @@ export const CsUsersTab: React.FC<CsUsersTabProps> = ({ triggerAuditLog }) => {
   return (
     <div className="space-y-5 text-left">
       {/* 1. Statistics Cards (Chỉ thống kê người dùng thuộc Sàn ZeroMall) */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3.5">
         <div
           onClick={() => { setRoleFilter('BUYER'); setStatusFilter('ALL') }}
           className={`bg-white border rounded-xl p-4 shadow-2xs cursor-pointer transition ${
@@ -212,6 +281,19 @@ export const CsUsersTab: React.FC<CsUsersTabProps> = ({ triggerAuditLog }) => {
         </div>
 
         <div
+          onClick={() => { setStatusFilter('COD_BLOCKED'); setRoleFilter('ALL') }}
+          className={`bg-white border rounded-xl p-4 shadow-2xs cursor-pointer transition ${
+            statusFilter === 'COD_BLOCKED' ? 'border-orange-500 ring-2 ring-orange-500/20' : 'border-slate-200/70 hover:border-orange-400'
+          }`}
+        >
+          <p className="text-[10px] text-orange-600 font-bold uppercase tracking-wider flex items-center gap-1">
+            <span>🚫</span> Đang Khóa COD
+          </p>
+          <p className="text-2xl font-black text-orange-600 mt-1">{countCodBlocked}</p>
+          <p className="text-[9px] text-orange-700/70 font-semibold mt-1">Khách bom COD ≥ 3 lần</p>
+        </div>
+
+        <div
           onClick={() => { setStatusFilter('ALL'); setRoleFilter('ALL') }}
           className={`bg-white border rounded-xl p-4 shadow-2xs cursor-pointer transition ${
             roleFilter === 'ALL' && statusFilter === 'ALL' ? 'border-slate-800 ring-2 ring-slate-800/20' : 'border-slate-200/70 hover:border-slate-400'
@@ -230,6 +312,7 @@ export const CsUsersTab: React.FC<CsUsersTabProps> = ({ triggerAuditLog }) => {
             { id: 'BUYER', label: `👤 Người mua (${countBuyers})`, type: 'role' },
             { id: 'SELLER', label: `🏪 Chủ gian hàng (${countSellers})`, type: 'role' },
             { id: 'BLOCKED', label: `🔒 Đang bị khóa (${countBlocked})`, type: 'status' },
+            { id: 'COD_BLOCKED', label: `🚫 Khóa COD (${countCodBlocked})`, type: 'status' },
             { id: 'ALL', label: `🌐 Toàn bộ người dùng sàn (${countAll})`, type: 'all' },
           ].map((item) => {
             const isActive =
@@ -313,7 +396,10 @@ export const CsUsersTab: React.FC<CsUsersTabProps> = ({ triggerAuditLog }) => {
               <tbody className="divide-y divide-slate-100">
                 {filteredUsers.map((u) => {
                   const isBlocked = u.status === 'BLOCKED'
+                  const isCodBlocked = isUserCodBlocked(u)
                   const countdown = isBlocked ? getBanCountdown(u.blockedUntil) : null
+                  const codCountdown = isCodBlocked ? getBanCountdown(u.codBlockedUntil) : null
+                  const codFailCount = u.codFailCount || 0
                   const isSeller = u.role === 'SHOP_OWNER' || u.role === 'SELLER'
 
                   return (
@@ -371,12 +457,26 @@ export const CsUsersTab: React.FC<CsUsersTabProps> = ({ triggerAuditLog }) => {
                               {u.blockReason}
                             </p>
                           )}
+
+                          {isCodBlocked ? (
+                            <span
+                              className="px-2 py-0.5 bg-orange-50 border border-orange-200 text-orange-700 text-[10px] font-black rounded-md flex items-center gap-1"
+                              title={u.codBlockReason || 'Tạm khóa COD do bom hàng'}
+                            >
+                              <span>🚫</span>
+                              <span>Khóa COD • {codCountdown?.text} ({codFailCount}/3)</span>
+                            </span>
+                          ) : codFailCount > 0 ? (
+                            <span className="px-2 py-0.5 bg-amber-50 border border-amber-200 text-amber-700 text-[10px] font-bold rounded-md">
+                              ⚠️ Bom COD: {codFailCount}/3
+                            </span>
+                          ) : null}
                         </div>
                       </td>
 
                       {/* Cột 5: Chế tài & Thao tác CSKH */}
                       <td className="py-3.5 px-4 text-center">
-                        <div className="flex items-center justify-center gap-2">
+                        <div className="flex flex-wrap items-center justify-center gap-2">
                           {/* Nút Cấp Voucher Đền Bù Thiện Chí 1-1 */}
                           <button
                             onClick={() => setSelectedCompensationUser(u)}
@@ -385,6 +485,28 @@ export const CsUsersTab: React.FC<CsUsersTabProps> = ({ triggerAuditLog }) => {
                           >
                             <span>🎁</span> Đền Bù
                           </button>
+
+                          {u.role === 'BUYER' && (
+                            isCodBlocked ? (
+                              <button
+                                disabled={actionLoadingId === u.id}
+                                onClick={() => handleUnlockCod(u)}
+                                className="px-2.5 py-1.5 bg-teal-600 hover:bg-teal-500 text-white rounded-lg text-xs font-bold transition shadow-3xs cursor-pointer disabled:opacity-50 flex items-center gap-1"
+                                title="Mở khóa phương thức COD & reset đếm bom hàng"
+                              >
+                                <span>🔓</span> Mở COD
+                              </button>
+                            ) : (
+                              <button
+                                disabled={actionLoadingId === u.id}
+                                onClick={() => handleLockCod(u)}
+                                className="px-2.5 py-1.5 bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 rounded-lg text-xs font-bold transition shadow-3xs cursor-pointer disabled:opacity-50 flex items-center gap-1"
+                                title="Tạm khóa phương thức COD 30 ngày (chống bom hàng)"
+                              >
+                                <span>🚫</span> Khóa COD
+                              </button>
+                            )
+                          )}
 
                           {isBlocked ? (
                             <button

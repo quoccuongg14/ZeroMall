@@ -4715,6 +4715,11 @@ export namespace Prisma {
     accountName: string | null
     status: string | null
     idempotencyKey: string | null
+    processedBy: string | null
+    processedAt: Date | null
+    payoutChannel: string | null
+    bankReference: string | null
+    reviewNote: string | null
     createdAt: Date | null
     updatedAt: Date | null
   }
@@ -4728,6 +4733,11 @@ export namespace Prisma {
     accountName: string | null
     status: string | null
     idempotencyKey: string | null
+    processedBy: string | null
+    processedAt: Date | null
+    payoutChannel: string | null
+    bankReference: string | null
+    reviewNote: string | null
     createdAt: Date | null
     updatedAt: Date | null
   }
@@ -4741,6 +4751,11 @@ export namespace Prisma {
     accountName: number
     status: number
     idempotencyKey: number
+    processedBy: number
+    processedAt: number
+    payoutChannel: number
+    bankReference: number
+    reviewNote: number
     createdAt: number
     updatedAt: number
     _all: number
@@ -4764,6 +4779,11 @@ export namespace Prisma {
     accountName?: true
     status?: true
     idempotencyKey?: true
+    processedBy?: true
+    processedAt?: true
+    payoutChannel?: true
+    bankReference?: true
+    reviewNote?: true
     createdAt?: true
     updatedAt?: true
   }
@@ -4777,6 +4797,11 @@ export namespace Prisma {
     accountName?: true
     status?: true
     idempotencyKey?: true
+    processedBy?: true
+    processedAt?: true
+    payoutChannel?: true
+    bankReference?: true
+    reviewNote?: true
     createdAt?: true
     updatedAt?: true
   }
@@ -4790,6 +4815,11 @@ export namespace Prisma {
     accountName?: true
     status?: true
     idempotencyKey?: true
+    processedBy?: true
+    processedAt?: true
+    payoutChannel?: true
+    bankReference?: true
+    reviewNote?: true
     createdAt?: true
     updatedAt?: true
     _all?: true
@@ -4890,6 +4920,11 @@ export namespace Prisma {
     accountName: string
     status: string
     idempotencyKey: string | null
+    processedBy: string | null
+    processedAt: Date | null
+    payoutChannel: string | null
+    bankReference: string | null
+    reviewNote: string | null
     createdAt: Date
     updatedAt: Date
     _count: WithdrawRequestCountAggregateOutputType | null
@@ -4922,6 +4957,11 @@ export namespace Prisma {
     accountName?: boolean
     status?: boolean
     idempotencyKey?: boolean
+    processedBy?: boolean
+    processedAt?: boolean
+    payoutChannel?: boolean
+    bankReference?: boolean
+    reviewNote?: boolean
     createdAt?: boolean
     updatedAt?: boolean
   }, ExtArgs["result"]["withdrawRequest"]>
@@ -4935,6 +4975,11 @@ export namespace Prisma {
     accountName?: boolean
     status?: boolean
     idempotencyKey?: boolean
+    processedBy?: boolean
+    processedAt?: boolean
+    payoutChannel?: boolean
+    bankReference?: boolean
+    reviewNote?: boolean
     createdAt?: boolean
     updatedAt?: boolean
   }, ExtArgs["result"]["withdrawRequest"]>
@@ -4948,6 +4993,11 @@ export namespace Prisma {
     accountName?: boolean
     status?: boolean
     idempotencyKey?: boolean
+    processedBy?: boolean
+    processedAt?: boolean
+    payoutChannel?: boolean
+    bankReference?: boolean
+    reviewNote?: boolean
     createdAt?: boolean
     updatedAt?: boolean
   }, ExtArgs["result"]["withdrawRequest"]>
@@ -4961,11 +5011,16 @@ export namespace Prisma {
     accountName?: boolean
     status?: boolean
     idempotencyKey?: boolean
+    processedBy?: boolean
+    processedAt?: boolean
+    payoutChannel?: boolean
+    bankReference?: boolean
+    reviewNote?: boolean
     createdAt?: boolean
     updatedAt?: boolean
   }
 
-  export type WithdrawRequestOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "shopId" | "amount" | "bankName" | "bankAccount" | "accountName" | "status" | "idempotencyKey" | "createdAt" | "updatedAt", ExtArgs["result"]["withdrawRequest"]>
+  export type WithdrawRequestOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "shopId" | "amount" | "bankName" | "bankAccount" | "accountName" | "status" | "idempotencyKey" | "processedBy" | "processedAt" | "payoutChannel" | "bankReference" | "reviewNote" | "createdAt" | "updatedAt", ExtArgs["result"]["withdrawRequest"]>
 
   export type $WithdrawRequestPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     name: "WithdrawRequest"
@@ -4979,6 +5034,11 @@ export namespace Prisma {
       accountName: string
       status: string
       idempotencyKey: string | null
+      processedBy: string | null
+      processedAt: Date | null
+      payoutChannel: string | null
+      bankReference: string | null
+      reviewNote: string | null
       createdAt: Date
       updatedAt: Date
     }, ExtArgs["result"]["withdrawRequest"]>
@@ -5412,6 +5472,11 @@ export namespace Prisma {
     readonly accountName: FieldRef<"WithdrawRequest", 'String'>
     readonly status: FieldRef<"WithdrawRequest", 'String'>
     readonly idempotencyKey: FieldRef<"WithdrawRequest", 'String'>
+    readonly processedBy: FieldRef<"WithdrawRequest", 'String'>
+    readonly processedAt: FieldRef<"WithdrawRequest", 'DateTime'>
+    readonly payoutChannel: FieldRef<"WithdrawRequest", 'String'>
+    readonly bankReference: FieldRef<"WithdrawRequest", 'String'>
+    readonly reviewNote: FieldRef<"WithdrawRequest", 'String'>
     readonly createdAt: FieldRef<"WithdrawRequest", 'DateTime'>
     readonly updatedAt: FieldRef<"WithdrawRequest", 'DateTime'>
   }
@@ -7899,6 +7964,11 @@ export namespace Prisma {
     accountName: 'accountName',
     status: 'status',
     idempotencyKey: 'idempotencyKey',
+    processedBy: 'processedBy',
+    processedAt: 'processedAt',
+    payoutChannel: 'payoutChannel',
+    bankReference: 'bankReference',
+    reviewNote: 'reviewNote',
     createdAt: 'createdAt',
     updatedAt: 'updatedAt'
   };
@@ -8232,6 +8302,11 @@ export namespace Prisma {
     accountName?: StringFilter<"WithdrawRequest"> | string
     status?: StringFilter<"WithdrawRequest"> | string
     idempotencyKey?: StringNullableFilter<"WithdrawRequest"> | string | null
+    processedBy?: StringNullableFilter<"WithdrawRequest"> | string | null
+    processedAt?: DateTimeNullableFilter<"WithdrawRequest"> | Date | string | null
+    payoutChannel?: StringNullableFilter<"WithdrawRequest"> | string | null
+    bankReference?: StringNullableFilter<"WithdrawRequest"> | string | null
+    reviewNote?: StringNullableFilter<"WithdrawRequest"> | string | null
     createdAt?: DateTimeFilter<"WithdrawRequest"> | Date | string
     updatedAt?: DateTimeFilter<"WithdrawRequest"> | Date | string
   }
@@ -8245,6 +8320,11 @@ export namespace Prisma {
     accountName?: SortOrder
     status?: SortOrder
     idempotencyKey?: SortOrderInput | SortOrder
+    processedBy?: SortOrderInput | SortOrder
+    processedAt?: SortOrderInput | SortOrder
+    payoutChannel?: SortOrderInput | SortOrder
+    bankReference?: SortOrderInput | SortOrder
+    reviewNote?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
@@ -8261,6 +8341,11 @@ export namespace Prisma {
     bankAccount?: StringFilter<"WithdrawRequest"> | string
     accountName?: StringFilter<"WithdrawRequest"> | string
     status?: StringFilter<"WithdrawRequest"> | string
+    processedBy?: StringNullableFilter<"WithdrawRequest"> | string | null
+    processedAt?: DateTimeNullableFilter<"WithdrawRequest"> | Date | string | null
+    payoutChannel?: StringNullableFilter<"WithdrawRequest"> | string | null
+    bankReference?: StringNullableFilter<"WithdrawRequest"> | string | null
+    reviewNote?: StringNullableFilter<"WithdrawRequest"> | string | null
     createdAt?: DateTimeFilter<"WithdrawRequest"> | Date | string
     updatedAt?: DateTimeFilter<"WithdrawRequest"> | Date | string
   }, "id" | "idempotencyKey">
@@ -8274,6 +8359,11 @@ export namespace Prisma {
     accountName?: SortOrder
     status?: SortOrder
     idempotencyKey?: SortOrderInput | SortOrder
+    processedBy?: SortOrderInput | SortOrder
+    processedAt?: SortOrderInput | SortOrder
+    payoutChannel?: SortOrderInput | SortOrder
+    bankReference?: SortOrderInput | SortOrder
+    reviewNote?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
     _count?: WithdrawRequestCountOrderByAggregateInput
@@ -8295,6 +8385,11 @@ export namespace Prisma {
     accountName?: StringWithAggregatesFilter<"WithdrawRequest"> | string
     status?: StringWithAggregatesFilter<"WithdrawRequest"> | string
     idempotencyKey?: StringNullableWithAggregatesFilter<"WithdrawRequest"> | string | null
+    processedBy?: StringNullableWithAggregatesFilter<"WithdrawRequest"> | string | null
+    processedAt?: DateTimeNullableWithAggregatesFilter<"WithdrawRequest"> | Date | string | null
+    payoutChannel?: StringNullableWithAggregatesFilter<"WithdrawRequest"> | string | null
+    bankReference?: StringNullableWithAggregatesFilter<"WithdrawRequest"> | string | null
+    reviewNote?: StringNullableWithAggregatesFilter<"WithdrawRequest"> | string | null
     createdAt?: DateTimeWithAggregatesFilter<"WithdrawRequest"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"WithdrawRequest"> | Date | string
   }
@@ -8640,6 +8735,11 @@ export namespace Prisma {
     accountName: string
     status?: string
     idempotencyKey?: string | null
+    processedBy?: string | null
+    processedAt?: Date | string | null
+    payoutChannel?: string | null
+    bankReference?: string | null
+    reviewNote?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
   }
@@ -8653,6 +8753,11 @@ export namespace Prisma {
     accountName: string
     status?: string
     idempotencyKey?: string | null
+    processedBy?: string | null
+    processedAt?: Date | string | null
+    payoutChannel?: string | null
+    bankReference?: string | null
+    reviewNote?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
   }
@@ -8666,6 +8771,11 @@ export namespace Prisma {
     accountName?: StringFieldUpdateOperationsInput | string
     status?: StringFieldUpdateOperationsInput | string
     idempotencyKey?: NullableStringFieldUpdateOperationsInput | string | null
+    processedBy?: NullableStringFieldUpdateOperationsInput | string | null
+    processedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    payoutChannel?: NullableStringFieldUpdateOperationsInput | string | null
+    bankReference?: NullableStringFieldUpdateOperationsInput | string | null
+    reviewNote?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -8679,6 +8789,11 @@ export namespace Prisma {
     accountName?: StringFieldUpdateOperationsInput | string
     status?: StringFieldUpdateOperationsInput | string
     idempotencyKey?: NullableStringFieldUpdateOperationsInput | string | null
+    processedBy?: NullableStringFieldUpdateOperationsInput | string | null
+    processedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    payoutChannel?: NullableStringFieldUpdateOperationsInput | string | null
+    bankReference?: NullableStringFieldUpdateOperationsInput | string | null
+    reviewNote?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -8692,6 +8807,11 @@ export namespace Prisma {
     accountName: string
     status?: string
     idempotencyKey?: string | null
+    processedBy?: string | null
+    processedAt?: Date | string | null
+    payoutChannel?: string | null
+    bankReference?: string | null
+    reviewNote?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
   }
@@ -8705,6 +8825,11 @@ export namespace Prisma {
     accountName?: StringFieldUpdateOperationsInput | string
     status?: StringFieldUpdateOperationsInput | string
     idempotencyKey?: NullableStringFieldUpdateOperationsInput | string | null
+    processedBy?: NullableStringFieldUpdateOperationsInput | string | null
+    processedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    payoutChannel?: NullableStringFieldUpdateOperationsInput | string | null
+    bankReference?: NullableStringFieldUpdateOperationsInput | string | null
+    reviewNote?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -8718,6 +8843,11 @@ export namespace Prisma {
     accountName?: StringFieldUpdateOperationsInput | string
     status?: StringFieldUpdateOperationsInput | string
     idempotencyKey?: NullableStringFieldUpdateOperationsInput | string | null
+    processedBy?: NullableStringFieldUpdateOperationsInput | string | null
+    processedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    payoutChannel?: NullableStringFieldUpdateOperationsInput | string | null
+    bankReference?: NullableStringFieldUpdateOperationsInput | string | null
+    reviewNote?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -9098,6 +9228,17 @@ export namespace Prisma {
     amount?: SortOrder
   }
 
+  export type DateTimeNullableFilter<$PrismaModel = never> = {
+    equals?: Date | string | DateTimeFieldRefInput<$PrismaModel> | null
+    in?: Date[] | string[] | ListDateTimeFieldRefInput<$PrismaModel> | null
+    notIn?: Date[] | string[] | ListDateTimeFieldRefInput<$PrismaModel> | null
+    lt?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    lte?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    gt?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    gte?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    not?: NestedDateTimeNullableFilter<$PrismaModel> | Date | string | null
+  }
+
   export type WithdrawRequestCountOrderByAggregateInput = {
     id?: SortOrder
     shopId?: SortOrder
@@ -9107,6 +9248,11 @@ export namespace Prisma {
     accountName?: SortOrder
     status?: SortOrder
     idempotencyKey?: SortOrder
+    processedBy?: SortOrder
+    processedAt?: SortOrder
+    payoutChannel?: SortOrder
+    bankReference?: SortOrder
+    reviewNote?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
@@ -9124,6 +9270,11 @@ export namespace Prisma {
     accountName?: SortOrder
     status?: SortOrder
     idempotencyKey?: SortOrder
+    processedBy?: SortOrder
+    processedAt?: SortOrder
+    payoutChannel?: SortOrder
+    bankReference?: SortOrder
+    reviewNote?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
@@ -9137,12 +9288,31 @@ export namespace Prisma {
     accountName?: SortOrder
     status?: SortOrder
     idempotencyKey?: SortOrder
+    processedBy?: SortOrder
+    processedAt?: SortOrder
+    payoutChannel?: SortOrder
+    bankReference?: SortOrder
+    reviewNote?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
 
   export type WithdrawRequestSumOrderByAggregateInput = {
     amount?: SortOrder
+  }
+
+  export type DateTimeNullableWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: Date | string | DateTimeFieldRefInput<$PrismaModel> | null
+    in?: Date[] | string[] | ListDateTimeFieldRefInput<$PrismaModel> | null
+    notIn?: Date[] | string[] | ListDateTimeFieldRefInput<$PrismaModel> | null
+    lt?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    lte?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    gt?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    gte?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    not?: NestedDateTimeNullableWithAggregatesFilter<$PrismaModel> | Date | string | null
+    _count?: NestedIntNullableFilter<$PrismaModel>
+    _min?: NestedDateTimeNullableFilter<$PrismaModel>
+    _max?: NestedDateTimeNullableFilter<$PrismaModel>
   }
 
   export type SystemConfigCountOrderByAggregateInput = {
@@ -9287,6 +9457,10 @@ export namespace Prisma {
     update?: XOR<XOR<WalletUpdateToOneWithWhereWithoutTransactionsInput, WalletUpdateWithoutTransactionsInput>, WalletUncheckedUpdateWithoutTransactionsInput>
   }
 
+  export type NullableDateTimeFieldUpdateOperationsInput = {
+    set?: Date | string | null
+  }
+
   export type NestedStringFilter<$PrismaModel = never> = {
     equals?: string | StringFieldRefInput<$PrismaModel>
     in?: string[] | ListStringFieldRefInput<$PrismaModel>
@@ -9421,6 +9595,31 @@ export namespace Prisma {
     _count?: NestedIntFilter<$PrismaModel>
     _min?: NestedDateTimeFilter<$PrismaModel>
     _max?: NestedDateTimeFilter<$PrismaModel>
+  }
+
+  export type NestedDateTimeNullableFilter<$PrismaModel = never> = {
+    equals?: Date | string | DateTimeFieldRefInput<$PrismaModel> | null
+    in?: Date[] | string[] | ListDateTimeFieldRefInput<$PrismaModel> | null
+    notIn?: Date[] | string[] | ListDateTimeFieldRefInput<$PrismaModel> | null
+    lt?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    lte?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    gt?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    gte?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    not?: NestedDateTimeNullableFilter<$PrismaModel> | Date | string | null
+  }
+
+  export type NestedDateTimeNullableWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: Date | string | DateTimeFieldRefInput<$PrismaModel> | null
+    in?: Date[] | string[] | ListDateTimeFieldRefInput<$PrismaModel> | null
+    notIn?: Date[] | string[] | ListDateTimeFieldRefInput<$PrismaModel> | null
+    lt?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    lte?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    gt?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    gte?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    not?: NestedDateTimeNullableWithAggregatesFilter<$PrismaModel> | Date | string | null
+    _count?: NestedIntNullableFilter<$PrismaModel>
+    _min?: NestedDateTimeNullableFilter<$PrismaModel>
+    _max?: NestedDateTimeNullableFilter<$PrismaModel>
   }
 
   export type WalletTransactionCreateWithoutWalletInput = {

@@ -24,7 +24,49 @@ export interface SizePredictionResult {
 const SIZE_LETTERS_MALE = ['S', 'M', 'L', 'XL', 'XXL']
 const SIZE_LETTERS_FEMALE = ['S', 'M', 'L', 'XL']
 
-export function loadSavedBodyProfile(): BodyProfile {
+const getUserProfileKey = (userId?: string) =>
+  userId ? `zm_body_profile_${userId}` : null
+
+export function getSavedBodyProfileOrNull(userId?: string): BodyProfile | null {
+  try {
+    const userKey = getUserProfileKey(userId)
+    if (userKey) {
+      const raw = localStorage.getItem(userKey)
+      if (!raw) return null
+      const parsed = JSON.parse(raw)
+      const h = Number(parsed?.heightCm)
+      const w = Number(parsed?.weightKg)
+      if (!h || !w || isNaN(h) || isNaN(w)) return null
+      return {
+        heightCm: Math.min(220, Math.max(120, h)),
+        weightKg: Math.min(150, Math.max(30, w)),
+        gender: parsed?.gender === 'female' ? 'female' : 'male',
+      }
+    }
+
+    const rawH = localStorage.getItem('zeromall_tryon_user_height')
+    const rawW = localStorage.getItem('zeromall_tryon_user_weight')
+    const h = Number(rawH)
+    const w = Number(rawW)
+    if (!rawH || !rawW || isNaN(h) || isNaN(w) || h <= 0 || w <= 0) return null
+    const g = localStorage.getItem('zeromall_tryon_user_gender') === 'female' ? 'female' : 'male'
+    return {
+      heightCm: Math.min(220, Math.max(120, h)),
+      weightKg: Math.min(150, Math.max(30, w)),
+      gender: g,
+    }
+  } catch {
+    return null
+  }
+}
+
+export function hasSavedBodyProfile(userId?: string): boolean {
+  return getSavedBodyProfileOrNull(userId) !== null
+}
+
+export function loadSavedBodyProfile(userId?: string): BodyProfile {
+  const exact = getSavedBodyProfileOrNull(userId)
+  if (exact) return exact
   try {
     const h = Number(localStorage.getItem('zeromall_tryon_user_height')) || 175
     const w = Number(localStorage.getItem('zeromall_tryon_user_weight')) || 68
@@ -39,7 +81,7 @@ export function loadSavedBodyProfile(): BodyProfile {
   }
 }
 
-export function saveBodyProfile(profile: Partial<BodyProfile>): void {
+export function saveBodyProfile(profile: Partial<BodyProfile>, userId?: string): void {
   try {
     if (profile.heightCm !== undefined) {
       localStorage.setItem('zeromall_tryon_user_height', String(profile.heightCm))
@@ -49,6 +91,18 @@ export function saveBodyProfile(profile: Partial<BodyProfile>): void {
     }
     if (profile.gender !== undefined) {
       localStorage.setItem('zeromall_tryon_user_gender', profile.gender)
+    }
+
+    const userKey = getUserProfileKey(userId)
+    if (userKey && profile.heightCm && profile.weightKg) {
+      localStorage.setItem(
+        userKey,
+        JSON.stringify({
+          heightCm: Math.min(220, Math.max(120, Number(profile.heightCm))),
+          weightKg: Math.min(150, Math.max(30, Number(profile.weightKg))),
+          gender: profile.gender === 'female' ? 'female' : 'male',
+        }),
+      )
     }
   } catch {
     // Bỏ qua lỗi quota storage

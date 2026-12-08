@@ -185,6 +185,18 @@ export class DeliveryController {
     return this.deliveryService.settleHubCod(hubId, body?.shipmentIds);
   }
 
+  // 7.3. Tự động bàn giao COD cuối ngày (Shipper -> Hub -> Sàn)
+  @Post('cod/auto-eod-settle')
+  async autoEndOfDayCodSettlement(@Body() body?: { includeToday?: boolean }) {
+    return this.deliveryService.autoEndOfDayCodSettlement(Boolean(body?.includeToday));
+  }
+
+  // 7.4. Tổng hợp COD toàn sàn phục vụ Đối soát Thanh khoản Admin
+  @Get('cod/summary')
+  async getCodSummary() {
+    return this.deliveryService.getCodSummary();
+  }
+
   // Shipper Chấp nhận / Từ chối đơn
   @Post('assignments/:id/respond')
   async respondAssignment(

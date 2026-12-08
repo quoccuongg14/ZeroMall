@@ -23,6 +23,7 @@ export class CreateOrderDto {
   platformDiscountAmount?: number;
   platformShippingDiscount?: number;
   isFreeshipXtraVoucher?: boolean;
+  freeshipXtraShopIds?: string[];
   voucherAmounts?: Record<string, number>;
   shopVoucherCode?: string;
   platformVoucherCode?: string;

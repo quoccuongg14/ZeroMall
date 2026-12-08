@@ -1,4 +1,4 @@
-import { Controller, Get, Headers, Param, Query } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Param, Post, Query } from '@nestjs/common';
 import { RouteAccountsService } from './route-accounts.service';
 
 @Controller('delivery/route-accounts')
@@ -32,5 +32,24 @@ export class RouteAccountsController {
   ) {
     this.routeAccountsService.verifyPin(pin);
     return this.routeAccountsService.getNextStepHint(identifier, hubId, portal);
+  }
+
+  @Post('fast-forward/:identifier')
+  async fastForwardOrder(
+    @Param('identifier') identifier: string,
+    @Headers('x-demo-pin') pin?: string,
+    @Body() body?: { settleCod?: boolean },
+  ) {
+    this.routeAccountsService.verifyPin(pin);
+    return this.routeAccountsService.fastForwardToDelivered(identifier, body);
+  }
+
+  @Post('fast-forward-return/:identifier')
+  async fastForwardReturn(
+    @Param('identifier') identifier: string,
+    @Headers('x-demo-pin') pin?: string,
+  ) {
+    this.routeAccountsService.verifyPin(pin);
+    return this.routeAccountsService.fastForwardReturnToSeller(identifier);
   }
 }

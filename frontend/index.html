@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="vi">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
@@ -7,15 +7,117 @@
     <link rel="shortcut icon" href="/favicon.ico" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>ZeroMall - Mua sắm online</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <title>ZeroMall - Mua sắm online tích hợp Phòng Thử Đồ AI</title>
+    <meta
+      name="description"
+      content="ZeroMall - Sàn thương mại điện tử đa ngành tích hợp Phòng Thử Đồ AI, Trợ lý mua sắm ZeroAI, giao hàng nhanh ZeroExpress và thanh toán an toàn."
+    />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://zeromall.id.vn/" />
+
+    <!-- Open Graph / Social Sharing -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="ZeroMall" />
+    <meta property="og:locale" content="vi_VN" />
+    <meta property="og:url" content="https://zeromall.id.vn/" />
+    <meta property="og:title" content="ZeroMall - Mua sắm online tích hợp Phòng Thử Đồ AI" />
+    <meta
+      property="og:description"
+      content="Sàn thương mại điện tử ZeroMall với Phòng Thử Đồ AI, Trợ lý ZeroAI, giao hàng nhanh ZeroExpress và hàng ngàn ưu đãi chính hãng."
+    />
+    <meta property="og:image" content="https://zeromall.id.vn/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="ZeroMall - Sàn thương mại điện tử thông minh" />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="ZeroMall - Mua sắm online tích hợp Phòng Thử Đồ AI" />
+    <meta
+      name="twitter:description"
+      content="Sàn thương mại điện tử ZeroMall tích hợp Phòng Thử Đồ AI, Trợ lý ZeroAI và giao hàng nhanh ZeroExpress."
+    />
+    <meta name="twitter:image" content="https://zeromall.id.vn/og-image.png" />
+
+    <!-- Structured Data (JSON-LD) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://zeromall.id.vn/#organization",
+            "name": "ZeroMall",
+            "url": "https://zeromall.id.vn/",
+            "logo": "https://zeromall.id.vn/zeromall-logo.png",
+            "description": "Sàn thương mại điện tử đa ngành tích hợp Phòng Thử Đồ AI, Trợ lý mua sắm ZeroAI và hệ thống giao vận ZeroExpress."
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://zeromall.id.vn/#website",
+            "url": "https://zeromall.id.vn/",
+            "name": "ZeroMall",
+            "publisher": { "@id": "https://zeromall.id.vn/#organization" },
+            "inLanguage": "vi-VN",
+            "potentialAction": {
+              "@type": "SearchAction",
+              "target": "https://zeromall.id.vn/search?q={search_term_string}",
+              "query-input": "required name=search_term_string"
+            }
+          }
+        ]
+      }
+    </script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+      crossorigin=""
+    />
+    <script
+      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+      crossorigin=""
+    ></script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main style="max-width: 960px; margin: 0 auto; padding: 32px 20px; font-family: Inter, system-ui, sans-serif; color: #0f172a; line-height: 1.6;">
+        <header style="margin-bottom: 24px;">
+          <h1 style="font-size: 28px; font-weight: 800; margin: 0 0 8px;">ZeroMall — Sàn Thương Mại Điện Tử Thông Minh</h1>
+          <p style="margin: 0; color: #475569;">
+            Mua sắm trực tuyến đa ngành hàng thời trang, giày dép, phụ kiện, công nghệ và gia dụng chính hãng.
+            Trải nghiệm Phòng Thử Đồ AI, Trợ lý mua sắm ZeroAI, săn mã giảm giá toàn sàn và giao hàng nhanh qua mạng lưới ZeroExpress.
+          </p>
+        </header>
+        <section style="margin-bottom: 24px;">
+          <h2 style="font-size: 18px; font-weight: 700; margin: 0 0 8px;">Tính năng nổi bật trên ZeroMall</h2>
+          <ul>
+            <li><strong>Phòng Thử Đồ AI (Virtual Try-On):</strong> Xem trước phom dáng và phối màu trang phục trực tiếp trên ảnh của bạn trước khi đặt mua.</li>
+            <li><strong>Trợ lý ZeroAI:</strong> Tư vấn chọn sản phẩm theo ngân sách, phong cách và hỗ trợ tra cứu đơn hàng nhanh chóng.</li>
+            <li><strong>Giao hàng ZeroExpress (ZMX):</strong> Theo dõi hành trình vận đơn minh bạch theo từng chặng từ Shop, Bưu cục, Trung tâm phân loại SOC đến tận tay người nhận.</li>
+            <li><strong>Ví ZeroPay &amp; Thanh toán linh hoạt:</strong> Hỗ trợ COD, ví ZeroPay, mã Freeship Xtra và voucher giảm giá sàn minh bạch.</li>
+          </ul>
+        </section>
+        <nav aria-label="Điều hướng chính">
+          <a href="/daily-discover" style="margin-right: 16px;">Gợi ý hôm nay</a>
+          <a href="/virtual-tryon" style="margin-right: 16px;">Phòng Thử Đồ AI</a>
+          <a href="/search" style="margin-right: 16px;">Tìm kiếm sản phẩm</a>
+          <a href="/about" style="margin-right: 16px;">Về ZeroMall</a>
+          <a href="/help" style="margin-right: 16px;">Trung Tâm Trợ Giúp</a>
+          <a href="/terms" style="margin-right: 16px;">Điều Khoản</a>
+          <a href="/privacy" style="margin-right: 16px;">Chính Sách Bảo Mật</a>
+          <a href="/policy/payment-return">Thanh Toán &amp; Trả Hàng</a>
+        </nav>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

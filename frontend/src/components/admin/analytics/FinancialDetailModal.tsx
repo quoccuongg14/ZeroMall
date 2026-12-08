@@ -122,7 +122,14 @@ export const FinancialDetailModal: React.FC<FinancialDetailModalProps> = ({
           o.status === 'RETURNED' ||
           o.status === 'REFUND_PENDING' ||
           o.status === 'RETURN_PENDING' ||
-          o.status === 'REFUND_DISPUTED'
+          o.status === 'RETURN_REQUESTED' ||
+          o.status === 'RETURN_APPROVED' ||
+          o.status === 'RETURN_SHIPPED' ||
+          o.status === 'RETURN_SHIPPING' ||
+          o.status === 'RETURN_IN_TRANSIT' ||
+          o.status === 'DELIVERED_TO_SELLER' ||
+          o.status === 'REFUND_DISPUTED' ||
+          o.status === 'RETURN_DISPUTED'
       ),
     [filteredOrders]
   );

@@ -102,8 +102,6 @@ export const OrderDetail: React.FC<OrderDetailProps> = ({
   const getNextAction = () => {
     switch (order.status) {
       case 'PENDING':
-      case 'PENDING_PAYMENT':
-      case 'UNPAID':
         return {
           label: '✅ Xác Nhận Đơn Hàng',
           status: 'PROCESSING',

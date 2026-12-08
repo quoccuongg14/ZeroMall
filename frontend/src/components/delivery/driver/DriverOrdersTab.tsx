@@ -39,6 +39,13 @@ export interface Shipment {
     note?: string
     completedAt?: string
   }>
+  attempts?: Array<{
+    id: string
+    attemptNumber: number
+    failureReason: string
+    note?: string
+    createdAt: string
+  }>
 }
 
 export interface DriverOrdersTabProps {
@@ -158,6 +165,11 @@ export const DriverOrdersTab: React.FC<DriverOrdersTabProps> = ({
           <span className="px-2 py-0.5 bg-orange-50 border border-orange-200 text-orange-700 text-[10px] font-bold rounded-md animate-pulse">
             Đang giao
           </span>
+          {(shipment.attempts?.length || 0) > 0 && (
+            <span className="px-2 py-0.5 bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-black rounded-md">
+              ⚠️ Giao lại (Đã lỡ {shipment.attempts!.length}/3)
+            </span>
+          )}
         </div>
       </div>
 
@@ -228,7 +240,7 @@ export const DriverOrdersTab: React.FC<DriverOrdersTabProps> = ({
           disabled={actionLoading}
           className="col-span-2 py-2 bg-rose-50 hover:bg-rose-100 active:bg-rose-200 disabled:opacity-50 disabled:cursor-not-allowed text-rose-600 font-bold rounded-xl text-xs transition cursor-pointer border border-rose-200/80 flex items-center justify-center gap-1.5"
         >
-          <span>❌ Giao Thất Bại</span>
+          <span>❌ Giao Thất Bại (Lần {(shipment.attempts?.length || 0) + 1}/3)</span>
         </button>
       </div>
     </div>
@@ -915,6 +927,7 @@ export const DriverOrdersTab: React.FC<DriverOrdersTabProps> = ({
       {subTab === 'DELIVERY' && (() => {
         const pendingHubPickupTasks = deliveryTasks.filter((s) => s.status === 'DELIVERY_ASSIGNED')
         const activeDeliveryTasks = deliveryTasks.filter((s) => s.status === 'OUT_FOR_DELIVERY')
+        const retryDeliveryTasks = deliveryTasks.filter((s) => s.status === 'DELIVERY_FAILED')
 
         if (deliveryTasks.length === 0) {
           return (
@@ -1042,6 +1055,69 @@ export const DriverOrdersTab: React.FC<DriverOrdersTabProps> = ({
                 activeDeliveryTasks.map((shipment) => renderActiveDeliveryCard(shipment, 'del'))
               )}
             </div>
+
+            {/* Phân đoạn 3: Đơn giao thất bại < 3 lần chờ xuất kho giao lại */}
+            {retryDeliveryTasks.length > 0 && (
+              <div className="space-y-2.5 pt-2">
+                <div className="flex items-center justify-between px-1">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-base">🔄</span>
+                    <h4 className="text-xs font-black text-amber-800 uppercase tracking-wide">
+                      Chờ Giao Lại ({retryDeliveryTasks.length})
+                    </h4>
+                  </div>
+                  <span className="text-[10px] text-amber-800 font-bold bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+                    Thất bại &lt; 3 lần
+                  </span>
+                </div>
+
+                {retryDeliveryTasks.map((shipment) => {
+                  const attemptsCount = shipment.attempts?.length || 1
+                  const latestFail = shipment.attempts?.[shipment.attempts.length - 1]
+                  return (
+                    <div
+                      key={`retry-${shipment.id}`}
+                      className="bg-amber-50/40 border border-amber-200 rounded-2xl p-3.5 space-y-2.5 shadow-2xs"
+                    >
+                      <div className="flex justify-between items-center text-xs pb-1.5 border-b border-amber-100">
+                        <span className="font-mono font-black text-amber-900">
+                          {shipment.trackingNumber}
+                        </span>
+                        <span className="px-2 py-0.5 bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-black rounded-md">
+                          ⚠️ Thất bại {attemptsCount}/3 lần
+                        </span>
+                      </div>
+                      <div className="text-xs space-y-1">
+                        <p className="font-bold text-slate-800">
+                          {shipment.buyerName} {shipment.buyerPhone && `• ${shipment.buyerPhone}`}
+                        </p>
+                        <p className="text-[11px] text-slate-600 leading-relaxed">
+                          📍 {shipment.deliveryAddress}
+                        </p>
+                        {latestFail?.failureReason && (
+                          <p className="text-[11px] text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2 py-1 font-medium">
+                            Lý do gần nhất: {latestFail.failureReason}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex items-center justify-between gap-2 pt-1">
+                        <span className="text-[11px] font-bold text-amber-700">
+                          COD: {formatMoney(shipment.codAmount)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => onUpdateStatus(shipment.id, 'OUT_FOR_DELIVERY')}
+                          disabled={actionLoading}
+                          className="px-3.5 py-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-bold rounded-xl text-xs transition cursor-pointer shadow-xs"
+                        >
+                          🛵 Xuất Kho Giao Lại (Lần {attemptsCount + 1}/3)
+                        </button>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
           </div>
         )
       })()}
@@ -1124,9 +1200,10 @@ export const DriverOrdersTab: React.FC<DriverOrdersTabProps> = ({
           })
         }
 
-        // 3. Đơn giao thất bại (0đ thù lao)
+        // 3. Đơn giao thất bại / chuyển hoàn RTO (0đ thù lao)
         for (const s of failedDeliveryTasks) {
           const assign = s.assignments?.find((a) => a.type === 'DELIVERY')
+          const latestAttempt = s.attempts?.[s.attempts.length - 1]
           historyItems.push({
             id: `fail-${s.id}`,
             trackingNumber: s.trackingNumber,
@@ -1136,7 +1213,7 @@ export const DriverOrdersTab: React.FC<DriverOrdersTabProps> = ({
             earning: 0,
             codAmount: s.codAmount || 0,
             completedAt: s.updatedAt,
-            failureReason: assign?.note || 'Khách không nghe máy / Hẹn lại ngày giao',
+            failureReason: latestAttempt?.failureReason || assign?.note || 'Khách không nghe máy / Hẹn lại ngày giao',
             name: s.buyerName || 'Khách hàng',
             phone: s.buyerPhone || '',
             address: s.deliveryAddress,
@@ -1324,7 +1401,11 @@ export const DriverOrdersTab: React.FC<DriverOrdersTabProps> = ({
                               ? isDelivery
                                 ? '✓ GIAO THÀNH CÔNG'
                                 : '✓ LẤY TỪ SHOP'
-                              : '✕ GIAO THẤT BẠI'}
+                              : item.shipment.status === 'RETURNING'
+                              ? '🔄 ĐANG HOÀN SHOP (RTO)'
+                              : item.shipment.status === 'RETURNED'
+                              ? '↩️ ĐÃ HOÀN SHOP (RTO)'
+                              : `✕ THẤT BẠI (${item.shipment.attempts?.length || 1}/3)`}
                           </span>
                           <span className="font-mono font-black text-slate-800 text-xs">
                             {item.trackingNumber}

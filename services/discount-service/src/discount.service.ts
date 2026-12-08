@@ -38,6 +38,12 @@ export class DiscountService {
 
     const category = dto.category === 'FREESHIP' ? 'FREESHIP' : 'DISCOUNT';
     const applyScope = dto.applyScope === 'FREESHIP_XTRA_ONLY' ? 'FREESHIP_XTRA_ONLY' : 'ALL_SHOPS';
+    const monthlyUserLimit =
+      dto.monthlyUserLimit !== undefined && dto.monthlyUserLimit !== null && Number(dto.monthlyUserLimit) > 0
+        ? Math.floor(Number(dto.monthlyUserLimit))
+        : category === 'FREESHIP' && applyScope === 'FREESHIP_XTRA_ONLY'
+          ? 6
+          : null;
 
     const start = new Date(dto.startDate);
     const end = new Date(dto.endDate);
@@ -59,31 +65,81 @@ export class DiscountService {
       throw new ConflictException(`Mã giảm giá ${code} đã tồn tại trong cửa hàng của bạn!`);
     }
 
-    const created = await this.prisma.voucher.create({
-      data: {
-        shopId,
-        name: dto.name.trim(),
-        code,
-        type: dto.type,
-        category,
-        applyScope,
-        value: Number(dto.value),
-        minSpend: Number(dto.minSpend),
-        maxDiscount:
-          dto.maxDiscount !== undefined && dto.maxDiscount !== null && Number(dto.maxDiscount) > 0
-            ? Number(dto.maxDiscount)
-            : null,
-        usageLimit: Number(dto.usageLimit),
-        budgetLimit:
-          dto.budgetLimit !== undefined && dto.budgetLimit !== null && Number(dto.budgetLimit) > 0
-            ? Number(dto.budgetLimit)
-            : null,
-        targetUserId: dto.targetUserId ? dto.targetUserId.trim() : null,
-        isClaimable: Boolean(dto.isClaimable),
-        startDate: start,
-        endDate: end,
-      },
-    });
+    const isPlatformFundVoucher =
+      (shopId === 'PLATFORM' || !shopId) &&
+      !(category === 'FREESHIP' && applyScope === 'FREESHIP_XTRA_ONLY');
+    const numericBudgetLimit =
+      dto.budgetLimit !== undefined &&
+      dto.budgetLimit !== null &&
+      Number(dto.budgetLimit) > 0
+        ? Math.round(Number(dto.budgetLimit))
+        : 0;
+    const paymentUrl =
+      process.env.PAYMENT_SERVICE_URL || 'http://payment-service:3005';
+    let allocatedToVoucher = false;
+
+    if (isPlatformFundVoucher && numericBudgetLimit > 0) {
+      const allocRes = await fetch(
+        `${paymentUrl}/payments/platform/subsidy-fund/allocate`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            amount: numericBudgetLimit,
+            voucherCode: code,
+            note: `Cấp ngân sách ${numericBudgetLimit.toLocaleString('vi-VN')}đ cho mã ${code} (${dto.name.trim()})`,
+          }),
+        },
+      );
+      if (!allocRes.ok) {
+        const errJson = await allocRes.json().catch(() => ({}));
+        throw new BadRequestException(
+          errJson.message ||
+            'Quỹ Voucher Sàn không đủ số dư khả dụng để cấp hạn mức cho mã này!',
+        );
+      }
+      allocatedToVoucher = true;
+    }
+
+    let created: any;
+    try {
+      created = await this.prisma.voucher.create({
+        data: {
+          shopId,
+          name: dto.name.trim(),
+          code,
+          type: dto.type,
+          category,
+          applyScope,
+          value: Number(dto.value),
+          minSpend: Number(dto.minSpend),
+          maxDiscount:
+            dto.maxDiscount !== undefined && dto.maxDiscount !== null && Number(dto.maxDiscount) > 0
+              ? Number(dto.maxDiscount)
+              : null,
+          usageLimit: Number(dto.usageLimit),
+          monthlyUserLimit,
+          budgetLimit: numericBudgetLimit > 0 ? numericBudgetLimit : null,
+          targetUserId: dto.targetUserId ? dto.targetUserId.trim() : null,
+          isClaimable: Boolean(dto.isClaimable),
+          startDate: start,
+          endDate: end,
+        },
+      });
+    } catch (createErr) {
+      if (allocatedToVoucher) {
+        await fetch(`${paymentUrl}/payments/platform/subsidy-fund/release`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            amount: numericBudgetLimit,
+            voucherCode: code,
+            note: `Hoàn lại ngân sách do tạo mã ${code} không thành công`,
+          }),
+        }).catch(() => {});
+      }
+      throw createErr;
+    }
     await this.redis.syncVoucher(created);
     return created;
   }
@@ -122,15 +178,43 @@ export class DiscountService {
   }
 
   async deleteVoucher(id: string) {
-    try {
-      const deleted = await this.prisma.voucher.delete({
-        where: { id },
-      });
-      await this.redis.invalidateVoucher(id);
-      return deleted;
-    } catch (e) {
+    const existing = await this.prisma.voucher.findUnique({ where: { id } });
+    if (!existing) {
       throw new BadRequestException('Không tìm thấy mã giảm giá để xóa.');
     }
+
+    const deleted = await this.prisma.voucher.delete({
+      where: { id },
+    });
+    await this.redis.invalidateVoucher(id);
+
+    const isPlatformFundVoucher =
+      existing.shopId === 'PLATFORM' &&
+      !(existing.category === 'FREESHIP' && existing.applyScope === 'FREESHIP_XTRA_ONLY');
+    const remainingUnused = Math.max(
+      0,
+      Math.round(Number(existing.budgetLimit || 0) - Number(existing.budgetUsed || 0)),
+    );
+
+    if (isPlatformFundVoucher && remainingUnused > 0) {
+      try {
+        const paymentUrl =
+          process.env.PAYMENT_SERVICE_URL || 'http://payment-service:3005';
+        await fetch(`${paymentUrl}/payments/platform/subsidy-fund/release`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            amount: remainingUnused,
+            voucherCode: existing.code,
+            note: `Thu hồi ${remainingUnused.toLocaleString('vi-VN')}đ ngân sách chưa dùng khi xóa mã ${existing.code}`,
+          }),
+        });
+      } catch (e) {
+        console.warn('[DiscountService] Could not release subsidy budget on delete:', e);
+      }
+    }
+
+    return deleted;
   }
 
   async useVouchers(
@@ -185,6 +269,7 @@ export class DiscountService {
       usedCount: number;
       budgetLimit: number | null;
       budgetUsed: number;
+      monthlyUserLimit: number | null;
     }> = [];
 
     let txResult: { success: boolean };
@@ -193,7 +278,7 @@ export class DiscountService {
         for (const id of uniqueIds) {
           // 2. Khóa dòng cấp CSDL (Pessimistic Row Lock: FOR UPDATE)
           const lockedRows: any[] = await tx.$queryRaw`
-            SELECT id, name, code, "usageLimit", "usedCount", "budgetLimit", "budgetUsed", "startDate", "endDate", "targetUserId", "isClaimable"
+            SELECT id, name, code, "usageLimit", "usedCount", "monthlyUserLimit", "budgetLimit", "budgetUsed", "startDate", "endDate", "targetUserId", "isClaimable"
             FROM discount."Voucher"
             WHERE id = ${id}
             FOR UPDATE
@@ -253,13 +338,33 @@ export class DiscountService {
             }
           }
 
-          // 6. Kiểm tra xem người dùng đã từng sử dụng voucher này chưa (nếu có userId)
+          // 6. Kiểm tra giới hạn lượt dùng theo người dùng (theo tháng nếu có monthlyUserLimit, mặc định 1 lần/khách)
           if (userId) {
-            const prevUsage = await tx.voucherUsage.findFirst({
-              where: { voucherId: id, userId },
-            });
-            if (prevUsage) {
-              throw new BadRequestException(`Bạn đã sử dụng mã giảm giá "${voucher.code}" trước đó!`);
+            if (
+              voucher.monthlyUserLimit !== null &&
+              voucher.monthlyUserLimit !== undefined &&
+              Number(voucher.monthlyUserLimit) > 0
+            ) {
+              const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+              const monthlyCount = await tx.voucherUsage.count({
+                where: {
+                  voucherId: id,
+                  userId,
+                  usedAt: { gte: startOfMonth },
+                },
+              });
+              if (monthlyCount >= Number(voucher.monthlyUserLimit)) {
+                throw new BadRequestException(
+                  `Bạn đã dùng hết ${voucher.monthlyUserLimit}/${voucher.monthlyUserLimit} lượt mã "${voucher.code}" trong tháng này!`,
+                );
+              }
+            } else {
+              const prevUsage = await tx.voucherUsage.findFirst({
+                where: { voucherId: id, userId },
+              });
+              if (prevUsage) {
+                throw new BadRequestException(`Bạn đã sử dụng mã giảm giá "${voucher.code}" trước đó!`);
+              }
             }
           }
 
@@ -278,6 +383,10 @@ export class DiscountService {
             usedCount: Number(voucher.usedCount) + 1,
             budgetLimit: voucher.budgetLimit !== null && voucher.budgetLimit !== undefined ? Number(voucher.budgetLimit) : null,
             budgetUsed: Number(voucher.budgetUsed || 0) + amountToSpend,
+            monthlyUserLimit:
+              voucher.monthlyUserLimit !== null && voucher.monthlyUserLimit !== undefined
+                ? Number(voucher.monthlyUserLimit)
+                : null,
           });
 
           // 8. Ghi nhận sổ kiểm toán VoucherUsage (Ledger Audit Record)
@@ -505,7 +614,11 @@ export class DiscountService {
     });
   }
 
-  private enrichVoucherStats(v: any, claimedSet?: Set<string>) {
+  private enrichVoucherStats(
+    v: any,
+    claimedSet?: Set<string>,
+    userUsageStats?: Map<string, { monthlyUsed: number; totalUsed: number }>,
+  ) {
     const isBudgetExhausted = v.budgetLimit !== null && v.budgetLimit > 0 && v.budgetUsed >= v.budgetLimit;
     const isExhausted = v.usedCount >= v.usageLimit || isBudgetExhausted;
     const budgetRemaining = v.budgetLimit !== null ? Math.max(0, v.budgetLimit - v.budgetUsed) : null;
@@ -516,8 +629,24 @@ export class DiscountService {
         : usagePercent;
     const isLowBudget = !isExhausted && budgetPercentUsed >= 90;
 
+    const monthlyUserLimit =
+      v.monthlyUserLimit !== null && v.monthlyUserLimit !== undefined && Number(v.monthlyUserLimit) > 0
+        ? Number(v.monthlyUserLimit)
+        : null;
+    const stat = userUsageStats?.get(v.id);
+    const userMonthlyUsed = stat?.monthlyUsed || 0;
+    const userTotalUsed = stat?.totalUsed || 0;
+    const userMonthlyRemaining =
+      monthlyUserLimit !== null ? Math.max(0, monthlyUserLimit - userMonthlyUsed) : null;
+    const isUserLimitReached =
+      monthlyUserLimit !== null ? userMonthlyUsed >= monthlyUserLimit : userTotalUsed > 0;
+
     return {
       ...v,
+      monthlyUserLimit,
+      userMonthlyUsed,
+      userMonthlyRemaining,
+      isUserLimitReached,
       budgetRemaining,
       budgetPercentUsed,
       isExhausted,
@@ -557,17 +686,38 @@ export class DiscountService {
       return vouchers.map((v: any) => this.enrichVoucherStats(v));
     }
 
-    const claimedList = await this.prisma.userVoucherWallet.findMany({
-      where: {
-        userId,
-        voucherId: { in: vouchers.map((v: any) => v.id) },
-      },
-      select: { voucherId: true },
-    });
+    const voucherIds = vouchers.map((v: any) => v.id);
+    const [claimedList, userUsages] = await Promise.all([
+      this.prisma.userVoucherWallet.findMany({
+        where: {
+          userId,
+          voucherId: { in: voucherIds },
+        },
+        select: { voucherId: true },
+      }),
+      this.prisma.voucherUsage.findMany({
+        where: {
+          userId,
+          voucherId: { in: voucherIds },
+        },
+        select: { voucherId: true, usedAt: true },
+      }),
+    ]);
 
     const claimedSet = new Set(claimedList.map((c) => c.voucherId));
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const usageStatsMap = new Map<string, { monthlyUsed: number; totalUsed: number }>();
 
-    return vouchers.map((v: any) => this.enrichVoucherStats(v, claimedSet));
+    for (const u of userUsages) {
+      const prev = usageStatsMap.get(u.voucherId) || { monthlyUsed: 0, totalUsed: 0 };
+      prev.totalUsed += 1;
+      if (new Date(u.usedAt) >= startOfMonth) {
+        prev.monthlyUsed += 1;
+      }
+      usageStatsMap.set(u.voucherId, prev);
+    }
+
+    return vouchers.map((v: any) => this.enrichVoucherStats(v, claimedSet, usageStatsMap));
   }
 
   async getPlatformBudgetSummary() {

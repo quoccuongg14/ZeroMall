@@ -3,6 +3,8 @@ import React, { useState } from 'react'
 export interface DriverDeliveryFailModalProps {
   trackingNumber: string
   shipmentId: string
+  currentAttemptsCount?: number
+  codAmount?: number
   onClose: () => void
   onSubmit: (shipmentId: string, reason: string) => void
   actionLoading: boolean
@@ -21,11 +23,15 @@ const FAILURE_REASONS = [
 export const DriverDeliveryFailModal: React.FC<DriverDeliveryFailModalProps> = ({
   trackingNumber,
   shipmentId,
+  currentAttemptsCount = 0,
+  codAmount = 0,
   onClose,
   onSubmit,
   actionLoading,
 }) => {
   const [selectedReason, setSelectedReason] = useState<string>(FAILURE_REASONS[0])
+  const nextAttempt = currentAttemptsCount + 1
+  const willTriggerRto = nextAttempt >= 3
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -61,12 +67,37 @@ export const DriverDeliveryFailModal: React.FC<DriverDeliveryFailModalProps> = (
           </button>
         </div>
 
-        {/* Tracking info */}
-        <div className="my-3 px-3 py-2 bg-slate-50 rounded-xl text-xs text-slate-600 flex items-center justify-between">
-          <span>Mã vận đơn:</span>
-          <span className="font-semibold text-slate-800 font-mono text-xs">
-            {trackingNumber}
-          </span>
+        {/* Tracking info & Attempt Counter */}
+        <div className="my-3 space-y-2">
+          <div className="px-3 py-2 bg-slate-50 rounded-xl text-xs text-slate-600 flex items-center justify-between">
+            <span>Mã vận đơn:</span>
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-slate-800 font-mono text-xs">
+                {trackingNumber}
+              </span>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                  willTriggerRto
+                    ? 'bg-rose-100 text-rose-700 border border-rose-200'
+                    : 'bg-amber-100 text-amber-800 border border-amber-200'
+                }`}
+              >
+                Lần {nextAttempt}/3
+              </span>
+            </div>
+          </div>
+
+          {willTriggerRto && (
+            <div className="px-3 py-2.5 bg-rose-50 border border-rose-200 rounded-xl text-[11px] text-rose-800 leading-relaxed font-medium">
+              <p className="font-black text-rose-900 mb-0.5">
+                ⚠️ CẢNH BÁO TỰ ĐỘNG HOÀN HÀNG (RTO)
+              </p>
+              <p>
+                Đây là lần giao thất bại thứ 3/3. Xác nhận sẽ tự động chuyển hoàn kiện hàng về kho Shop, hủy thu hộ COD
+                {codAmount > 0 ? ` (${codAmount.toLocaleString('vi-VN')}đ) và tính 1 lần bom COD cho người mua` : ''}.
+              </p>
+            </div>
+          )}
         </div>
 
         {/* Reason selection form */}

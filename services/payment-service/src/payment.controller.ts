@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Put, Delete, Param, Body, Req, Headers, Query, UnauthorizedException } from '@nestjs/common';
+import { Controller, Post, Get, Put, Patch, Delete, Param, Body, Req, Headers, Query, UnauthorizedException } from '@nestjs/common';
 import { PaymentService } from './payment.service';
 import { ChargePaymentDto, DepositDto } from './payment.dto';
 
@@ -74,13 +74,32 @@ export class PaymentController {
   }
 
   @Put('withdraw/:id/approve')
-  async approveWithdrawRequest(@Param('id') id: string, @Body('status') status: 'APPROVED' | 'REJECTED') {
-    return this.paymentService.approveWithdrawRequest(id, status);
+  async approveWithdrawRequest(
+    @Param('id') id: string,
+    @Body()
+    body: {
+      status: 'APPROVED' | 'REJECTED';
+      actorEmail?: string;
+      actorName?: string;
+      payoutChannel?: string;
+      bankReference?: string;
+      note?: string;
+    },
+  ) {
+    return this.paymentService.approveWithdrawRequest(id, body.status, body);
   }
 
   @Get('status/:orderId')
   async getTransactionStatus(@Param('orderId') orderId: string) {
     return this.paymentService.getTransactionStatus(orderId);
+  }
+
+  @Patch('expire/:orderId')
+  async expireOrderTransaction(
+    @Param('orderId') orderId: string,
+    @Body() body?: { reason?: string },
+  ) {
+    return this.paymentService.expireOrderTransaction(orderId, body?.reason);
   }
 
   @Get('sepay-config')
@@ -170,8 +189,48 @@ export class PaymentController {
   }
 
   @Post('platform/subsidy-fund/topup')
-  async topupSubsidyFund(@Body() body: { amount: number; note?: string }) {
-    return this.paymentService.topupSubsidyFund(body.amount, body.note);
+  async topupSubsidyFund(
+    @Body() body: { amount: number; note?: string; source?: 'PLATFORM_WALLET' | 'EXTERNAL_CAPITAL' },
+  ) {
+    return this.paymentService.topupSubsidyFund(body.amount, body.note, body.source);
+  }
+
+  @Post('platform/subsidy-fund/allocate')
+  async allocateSubsidyFund(
+    @Body() body: { amount: number; voucherCode: string; note?: string },
+  ) {
+    return this.paymentService.allocateSubsidyFund(
+      body.amount,
+      body.voucherCode,
+      body.note,
+    );
+  }
+
+  @Post('platform/subsidy-fund/release')
+  async releaseSubsidyFund(
+    @Body() body: { amount: number; voucherCode: string; note?: string },
+  ) {
+    return this.paymentService.releaseSubsidyFund(
+      body.amount,
+      body.voucherCode,
+      body.note,
+    );
+  }
+
+  @Get('platform/liquidity-reconciliation')
+  async getLiquidityReconciliation() {
+    return this.paymentService.getLiquidityReconciliation();
+  }
+
+  @Post('platform/bank-balance')
+  async updateCompanyBankBalance(
+    @Body() body: { actualBankBalance: number; note?: string; actorName?: string },
+  ) {
+    return this.paymentService.updateCompanyBankBalance(
+      body.actualBankBalance,
+      body.note,
+      body.actorName,
+    );
   }
 
   @Post('escrow/:orderId/cancel')

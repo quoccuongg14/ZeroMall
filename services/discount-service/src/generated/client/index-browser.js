@@ -126,11 +126,16 @@ exports.Prisma.VoucherScalarFieldEnum = {
   name: 'name',
   code: 'code',
   type: 'type',
+  category: 'category',
+  applyScope: 'applyScope',
   value: 'value',
   minSpend: 'minSpend',
   maxDiscount: 'maxDiscount',
   usageLimit: 'usageLimit',
   usedCount: 'usedCount',
+  monthlyUserLimit: 'monthlyUserLimit',
+  budgetLimit: 'budgetLimit',
+  budgetUsed: 'budgetUsed',
   targetUserId: 'targetUserId',
   isClaimable: 'isClaimable',
   startDate: 'startDate',
@@ -144,6 +149,7 @@ exports.Prisma.VoucherUsageScalarFieldEnum = {
   voucherId: 'voucherId',
   userId: 'userId',
   orderId: 'orderId',
+  discountAmount: 'discountAmount',
   usedAt: 'usedAt'
 };
 

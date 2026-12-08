@@ -16,6 +16,14 @@ export const ShopRevenue: React.FC<ShopRevenueProps> = ({ user, token, shopDetai
   const [orders, setOrders] = useState<Order[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [commissionRate, setCommissionRate] = useState<number>(5)
+  const [shopShippingSettings, setShopShippingSettings] = useState<any>(() => {
+    try {
+      const raw = shopDetails?.shippingSettings
+      return typeof raw === 'string' ? JSON.parse(raw) : raw || null
+    } catch {
+      return null
+    }
+  })
   const now = new Date()
   
   // Mặc định tự động vào trang là xem "TẤT CẢ" (ALL)
@@ -72,14 +80,23 @@ export const ShopRevenue: React.FC<ShopRevenueProps> = ({ user, token, shopDetai
       }
       setIsLoading(true)
       try {
-        const [ordersData, commRes] = await Promise.all([
+        const [ordersData, commRes, shopRes] = await Promise.all([
           orderService.fetchSellerOrders(shopId, token),
-          fetch(`${API_BASE_URL}/payments/commission-rate`).then(res => res.json()).catch(() => ({ commissionRate: 5 }))
+          fetch(`${API_BASE_URL}/payments/commission-rate`).then(res => res.json()).catch(() => ({ commissionRate: 5 })),
+          shopDetails?.shippingSettings
+            ? Promise.resolve(null)
+            : fetch(`${API_BASE_URL}/auth/shops/${encodeURIComponent(shopId)}`).then(res => res.ok ? res.json() : null).catch(() => null),
         ])
         setOrders(ordersData || [])
         const resolvedRate = Number(commRes?.rate ?? commRes?.commissionRate)
         if (!isNaN(resolvedRate) && resolvedRate >= 0) {
           setCommissionRate(resolvedRate)
+        }
+        const rawSettings = shopRes?.shippingSettings ?? shopDetails?.shippingSettings
+        if (rawSettings) {
+          try {
+            setShopShippingSettings(typeof rawSettings === 'string' ? JSON.parse(rawSettings) : rawSettings)
+          } catch {}
         }
       } catch (err) {
         console.error('Error fetching shop revenue data:', err)
@@ -117,7 +134,7 @@ export const ShopRevenue: React.FC<ShopRevenueProps> = ({ user, token, shopDetai
     let cancelledCount = 0
 
     dateFilteredOrders.forEach(order => {
-      const isCancelledOrRefunded = ['CANCELLED', 'REFUNDED', 'RETURNED', 'PENDING', 'PENDING_PAYMENT', 'UNPAID'].includes(order.status)
+      const isCancelledOrRefunded = ['CANCELLED', 'REFUNDED', 'RETURNED', 'RETURNING', 'PENDING', 'PENDING_PAYMENT', 'UNPAID'].includes(order.status)
       if (isCancelledOrRefunded) {
         cancelledCount++
         return
@@ -133,10 +150,23 @@ export const ShopRevenue: React.FC<ShopRevenueProps> = ({ user, token, shopDetai
       // Chiết khấu sàn (%) tính trên giá trị tiền hàng SP của Shop (không tính phí ship)
       const commRate = (order as any).commissionRate ?? commissionRate
       const commAmount = Math.round(netSubtotal * (commRate / 100))
-      totalCommission += commAmount
+      const grossAfterComm = Math.max(0, netSubtotal - commAmount)
+
+      // Khấu trừ phí dịch vụ Freeship Xtra (nếu Shop bật gói này)
+      let freeshipXtraFee = 0
+      if (shopShippingSettings?.hasFreeshipXtra) {
+        const fsxRate = Number(shopShippingSettings.freeshipXtraRate) || 7
+        for (const item of order.items) {
+          const perUnit = Math.min(Math.round(Number(item.price || 0) * (fsxRate / 100)), 30000)
+          freeshipXtraFee += perUnit * Number(item.quantity || 1)
+        }
+        freeshipXtraFee = Math.min(grossAfterComm, freeshipXtraFee)
+      }
+
+      totalCommission += commAmount + freeshipXtraFee
 
       // Doanh thu thực nhận về ví Shop
-      const netRevenue = netSubtotal - commAmount
+      const netRevenue = grossAfterComm - freeshipXtraFee
 
       if (order.status === 'COMPLETED') {
         releasedRevenue += netRevenue
@@ -153,7 +183,8 @@ export const ShopRevenue: React.FC<ShopRevenueProps> = ({ user, token, shopDetai
         'RETURN_IN_TRANSIT',
         'DELIVERED_TO_SELLER',
         'REFUND_PENDING',
-        'REFUND_DISPUTED'
+        'REFUND_DISPUTED',
+        'RETURN_DISPUTED'
       ].includes(order.status)) {
         frozenDisputeRevenue += netRevenue
         frozenDisputeCount++
@@ -197,13 +228,14 @@ export const ShopRevenue: React.FC<ShopRevenueProps> = ({ user, token, shopDetai
         'RETURN_IN_TRANSIT',
         'DELIVERED_TO_SELLER',
         'REFUND_PENDING',
-        'REFUND_DISPUTED'
+        'REFUND_DISPUTED',
+        'RETURN_DISPUTED'
       ].includes(order.status)
       if (activeTab === 'DISPUTE' && !isDispute) return false
       if (activeTab === 'IN_TRANSIT' && (
-        ['COMPLETED', 'DELIVERED', 'CANCELLED', 'REFUNDED', 'RETURNED', 'PENDING', 'PENDING_PAYMENT', 'UNPAID'].includes(order.status) || isDispute
+        ['COMPLETED', 'DELIVERED', 'CANCELLED', 'REFUNDED', 'RETURNED', 'RETURNING', 'PENDING', 'PENDING_PAYMENT', 'UNPAID'].includes(order.status) || isDispute
       )) return false
-      if (activeTab === 'CANCELLED' && !['CANCELLED', 'REFUNDED', 'RETURNED'].includes(order.status)) return false
+      if (activeTab === 'CANCELLED' && !['CANCELLED', 'REFUNDED', 'RETURNED', 'RETURNING'].includes(order.status)) return false
 
       // Search query
       if (searchQuery.trim()) {
@@ -510,6 +542,12 @@ export const ShopRevenue: React.FC<ShopRevenueProps> = ({ user, token, shopDetai
                         <span>🚨</span> Khiếu Nại Đổi Trả
                       </span>
                     )
+                  } else if (order.status === 'RETURNING') {
+                    statusBadge = (
+                      <span className="px-2.5 py-1 bg-amber-50 text-amber-800 border border-amber-200 rounded-full text-[10px] font-black inline-flex items-center gap-1" title="Giao thất bại 3 lần - Đang chuyển hoàn về kho Shop (RTO)">
+                        <span>🔄</span> Đang Hoàn Shop (RTO)
+                      </span>
+                    )
                   } else if (['CANCELLED', 'REFUNDED', 'RETURNED'].includes(order.status)) {
                     statusBadge = (
                       <span className="px-2.5 py-1 bg-rose-50 text-rose-600 border border-rose-200 rounded-full text-[10px] font-black inline-flex items-center gap-1">
@@ -684,11 +722,11 @@ export const ShopRevenue: React.FC<ShopRevenueProps> = ({ user, token, shopDetai
                   <div>
                     <p className="text-[10px] font-extrabold text-emerald-800 uppercase">Tiền Về Ví Shop Thực Thu</p>
                     <p className="text-[10px] text-emerald-600 mt-0.5">
-                      Trạng thái: {selectedOrderForDetail.status === 'COMPLETED' ? '🟢 Đã Giải Ngân' : selectedOrderForDetail.status === 'DELIVERED' ? '🔒 Đang Tạm Giữ 7 Ngày' : selectedOrderForDetail.status === 'RETURN_REQUESTED' ? '⚠️ Đóng Băng Khiếu Nại' : ['CANCELLED', 'REFUNDED', 'RETURNED'].includes(selectedOrderForDetail.status) ? '❌ Đã Hủy / Hoàn Tiền' : '🚚 Đang Giao / Xử Lý'}
+                      Trạng thái: {selectedOrderForDetail.status === 'COMPLETED' ? '🟢 Đã Giải Ngân' : selectedOrderForDetail.status === 'DELIVERED' ? '🔒 Đang Tạm Giữ 7 Ngày' : selectedOrderForDetail.status === 'RETURN_REQUESTED' ? '⚠️ Đóng Băng Khiếu Nại' : ['CANCELLED', 'REFUNDED', 'RETURNED', 'RETURNING'].includes(selectedOrderForDetail.status) ? '❌ Đã Hủy / Hoàn Hàng' : '🚚 Đang Giao / Xử Lý'}
                     </p>
                   </div>
                   <p className="text-xl font-black text-emerald-600">
-                    {['CANCELLED', 'REFUNDED', 'RETURNED'].includes(selectedOrderForDetail.status)
+                    {['CANCELLED', 'REFUNDED', 'RETURNED', 'RETURNING'].includes(selectedOrderForDetail.status)
                       ? '0đ'
                       : formatPrice(netRevenue)}
                   </p>

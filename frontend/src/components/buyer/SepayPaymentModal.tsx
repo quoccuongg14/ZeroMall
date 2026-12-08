@@ -1,4 +1,8 @@
-import React from 'react'
+import React, { useEffect, useRef, useState } from 'react'
+import {
+  DEFAULT_VIETQR_EXPIRE_MINUTES,
+  getPaymentCountdown,
+} from '../../utils/paymentExpiry'
 
 interface SepayPaymentModalProps {
   isOpen: boolean
@@ -11,6 +15,9 @@ interface SepayPaymentModalProps {
   qrUrl: string
   memo: string
   amount: number
+  expiresAt?: number | null
+  expireMinutes?: number
+  onExpired?: () => void
 }
 
 export const SepayPaymentModal: React.FC<SepayPaymentModalProps> = ({
@@ -19,8 +26,48 @@ export const SepayPaymentModal: React.FC<SepayPaymentModalProps> = ({
   bankInfo,
   qrUrl,
   memo,
-  amount
+  amount,
+  expiresAt,
+  expireMinutes = DEFAULT_VIETQR_EXPIRE_MINUTES,
+  onExpired,
 }) => {
+  const [fallbackDeadline, setFallbackDeadline] = useState<number | null>(null)
+  const [nowMs, setNowMs] = useState<number>(() => Date.now())
+  const expiredNotifiedRef = useRef(false)
+
+  useEffect(() => {
+    if (!isOpen) {
+      expiredNotifiedRef.current = false
+      setFallbackDeadline(null)
+      return
+    }
+    setNowMs(Date.now())
+    if (!expiresAt) {
+      setFallbackDeadline(Date.now() + expireMinutes * 60 * 1000)
+    } else {
+      setFallbackDeadline(null)
+    }
+  }, [isOpen, expiresAt, expireMinutes, memo])
+
+  useEffect(() => {
+    if (!isOpen) return
+    const timer = setInterval(() => {
+      setNowMs(Date.now())
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [isOpen])
+
+  const effectiveDeadline =
+    typeof expiresAt === 'number' && !isNaN(expiresAt) ? expiresAt : fallbackDeadline
+  const countdown = getPaymentCountdown(null, nowMs, expireMinutes, effectiveDeadline)
+
+  useEffect(() => {
+    if (isOpen && effectiveDeadline !== null && countdown.isExpired && !expiredNotifiedRef.current) {
+      expiredNotifiedRef.current = true
+      onExpired?.()
+    }
+  }, [isOpen, effectiveDeadline, countdown.isExpired, onExpired])
+
   if (!isOpen) return null
 
   return (
@@ -41,21 +88,63 @@ export const SepayPaymentModal: React.FC<SepayPaymentModalProps> = ({
         </div>
 
         {/* Content */}
-        <div className="p-6 space-y-6 text-center">
-          {/* QR Image */}
-          <div className="bg-slate-50 border border-slate-200/60 p-4 rounded-2xl w-fit mx-auto shadow-sm">
-            <img 
-              src={qrUrl} 
-              alt="VietQR Sepay" 
-              className="w-56 h-56 mx-auto object-contain"
+        <div className="p-6 space-y-5 text-center">
+          {/* Countdown Banner */}
+          <div
+            className={`px-4 py-2.5 rounded-2xl border text-xs font-bold flex items-center justify-between ${
+              countdown.isExpired
+                ? 'bg-rose-50 border-rose-300 text-rose-800'
+                : countdown.isUrgent
+                ? 'bg-rose-50 border-rose-200 text-rose-700 animate-pulse'
+                : 'bg-amber-50 border-amber-200 text-amber-800'
+            }`}
+          >
+            <span className="flex items-center gap-1.5">
+              <span>{countdown.isExpired ? '🚫' : countdown.isUrgent ? '⚠️' : '⏳'}</span>
+              <span>
+                {countdown.isExpired
+                  ? `Mã QR đã hết hạn (${expireMinutes} phút)`
+                  : 'Thời gian thanh toán còn lại:'}
+              </span>
+            </span>
+            <span className="font-mono font-black text-sm">
+              {countdown.formatted}
+            </span>
+          </div>
+
+          {/* QR Image (khóa mờ khi hết hạn) */}
+          <div className="relative bg-slate-50 border border-slate-200/60 p-4 rounded-2xl w-fit mx-auto shadow-sm overflow-hidden">
+            <img
+              src={qrUrl}
+              alt="VietQR Sepay"
+              className={`w-56 h-56 mx-auto object-contain transition ${
+                countdown.isExpired ? 'opacity-20 blur-[3px] select-none pointer-events-none' : ''
+              }`}
             />
+            {countdown.isExpired && (
+              <div className="absolute inset-0 bg-white/80 flex flex-col items-center justify-center p-4 text-center space-y-1.5">
+                <span className="text-2xl">⌛</span>
+                <p className="text-xs font-black text-rose-700">
+                  MÃ QR ĐÃ HẾT HIỆU LỰC
+                </p>
+                <p className="text-[11px] text-slate-600 leading-snug">
+                  Vui lòng không chuyển khoản bằng mã này. Đơn hàng quá hạn sẽ tự động hủy để hoàn kho.
+                </p>
+              </div>
+            )}
           </div>
 
           {/* Status micro-animation */}
-          <div className="flex items-center justify-center gap-2 text-xs font-bold text-amber-600 animate-pulse">
-            <div className="w-3.5 h-3.5 border-2 border-amber-500 border-t-transparent rounded-full animate-spin"></div>
-            <span>Hệ thống đang chờ quét mã chuyển khoản...</span>
-          </div>
+          {countdown.isExpired ? (
+            <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-[11px] text-rose-700 font-semibold leading-relaxed">
+              Nếu bạn lỡ chuyển khoản muộn sau khi hết hạn, hệ thống sẽ tự động ghi có hoàn tiền về <b>Ví ZeroPay</b>.
+            </div>
+          ) : (
+            <div className="flex items-center justify-center gap-2 text-xs font-bold text-amber-600 animate-pulse">
+              <div className="w-3.5 h-3.5 border-2 border-amber-500 border-t-transparent rounded-full animate-spin"></div>
+              <span>Hệ thống đang chờ quét mã chuyển khoản...</span>
+            </div>
+          )}
 
           {/* Bank Details Table */}
           <div className="bg-slate-50 border border-slate-100 rounded-2xl p-4 text-xs font-semibold text-slate-700 text-left space-y-2.5">

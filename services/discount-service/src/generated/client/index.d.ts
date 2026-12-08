@@ -1105,6 +1105,9 @@ export namespace Prisma {
     maxDiscount: number | null
     usageLimit: number | null
     usedCount: number | null
+    monthlyUserLimit: number | null
+    budgetLimit: number | null
+    budgetUsed: number | null
   }
 
   export type VoucherSumAggregateOutputType = {
@@ -1113,6 +1116,9 @@ export namespace Prisma {
     maxDiscount: number | null
     usageLimit: number | null
     usedCount: number | null
+    monthlyUserLimit: number | null
+    budgetLimit: number | null
+    budgetUsed: number | null
   }
 
   export type VoucherMinAggregateOutputType = {
@@ -1121,11 +1127,16 @@ export namespace Prisma {
     name: string | null
     code: string | null
     type: string | null
+    category: string | null
+    applyScope: string | null
     value: number | null
     minSpend: number | null
     maxDiscount: number | null
     usageLimit: number | null
     usedCount: number | null
+    monthlyUserLimit: number | null
+    budgetLimit: number | null
+    budgetUsed: number | null
     targetUserId: string | null
     isClaimable: boolean | null
     startDate: Date | null
@@ -1140,11 +1151,16 @@ export namespace Prisma {
     name: string | null
     code: string | null
     type: string | null
+    category: string | null
+    applyScope: string | null
     value: number | null
     minSpend: number | null
     maxDiscount: number | null
     usageLimit: number | null
     usedCount: number | null
+    monthlyUserLimit: number | null
+    budgetLimit: number | null
+    budgetUsed: number | null
     targetUserId: string | null
     isClaimable: boolean | null
     startDate: Date | null
@@ -1159,11 +1175,16 @@ export namespace Prisma {
     name: number
     code: number
     type: number
+    category: number
+    applyScope: number
     value: number
     minSpend: number
     maxDiscount: number
     usageLimit: number
     usedCount: number
+    monthlyUserLimit: number
+    budgetLimit: number
+    budgetUsed: number
     targetUserId: number
     isClaimable: number
     startDate: number
@@ -1180,6 +1201,9 @@ export namespace Prisma {
     maxDiscount?: true
     usageLimit?: true
     usedCount?: true
+    monthlyUserLimit?: true
+    budgetLimit?: true
+    budgetUsed?: true
   }
 
   export type VoucherSumAggregateInputType = {
@@ -1188,6 +1212,9 @@ export namespace Prisma {
     maxDiscount?: true
     usageLimit?: true
     usedCount?: true
+    monthlyUserLimit?: true
+    budgetLimit?: true
+    budgetUsed?: true
   }
 
   export type VoucherMinAggregateInputType = {
@@ -1196,11 +1223,16 @@ export namespace Prisma {
     name?: true
     code?: true
     type?: true
+    category?: true
+    applyScope?: true
     value?: true
     minSpend?: true
     maxDiscount?: true
     usageLimit?: true
     usedCount?: true
+    monthlyUserLimit?: true
+    budgetLimit?: true
+    budgetUsed?: true
     targetUserId?: true
     isClaimable?: true
     startDate?: true
@@ -1215,11 +1247,16 @@ export namespace Prisma {
     name?: true
     code?: true
     type?: true
+    category?: true
+    applyScope?: true
     value?: true
     minSpend?: true
     maxDiscount?: true
     usageLimit?: true
     usedCount?: true
+    monthlyUserLimit?: true
+    budgetLimit?: true
+    budgetUsed?: true
     targetUserId?: true
     isClaimable?: true
     startDate?: true
@@ -1234,11 +1271,16 @@ export namespace Prisma {
     name?: true
     code?: true
     type?: true
+    category?: true
+    applyScope?: true
     value?: true
     minSpend?: true
     maxDiscount?: true
     usageLimit?: true
     usedCount?: true
+    monthlyUserLimit?: true
+    budgetLimit?: true
+    budgetUsed?: true
     targetUserId?: true
     isClaimable?: true
     startDate?: true
@@ -1340,11 +1382,16 @@ export namespace Prisma {
     name: string
     code: string
     type: string
+    category: string
+    applyScope: string
     value: number
     minSpend: number
     maxDiscount: number | null
     usageLimit: number
     usedCount: number
+    monthlyUserLimit: number | null
+    budgetLimit: number | null
+    budgetUsed: number
     targetUserId: string | null
     isClaimable: boolean
     startDate: Date
@@ -1378,11 +1425,16 @@ export namespace Prisma {
     name?: boolean
     code?: boolean
     type?: boolean
+    category?: boolean
+    applyScope?: boolean
     value?: boolean
     minSpend?: boolean
     maxDiscount?: boolean
     usageLimit?: boolean
     usedCount?: boolean
+    monthlyUserLimit?: boolean
+    budgetLimit?: boolean
+    budgetUsed?: boolean
     targetUserId?: boolean
     isClaimable?: boolean
     startDate?: boolean
@@ -1400,11 +1452,16 @@ export namespace Prisma {
     name?: boolean
     code?: boolean
     type?: boolean
+    category?: boolean
+    applyScope?: boolean
     value?: boolean
     minSpend?: boolean
     maxDiscount?: boolean
     usageLimit?: boolean
     usedCount?: boolean
+    monthlyUserLimit?: boolean
+    budgetLimit?: boolean
+    budgetUsed?: boolean
     targetUserId?: boolean
     isClaimable?: boolean
     startDate?: boolean
@@ -1419,11 +1476,16 @@ export namespace Prisma {
     name?: boolean
     code?: boolean
     type?: boolean
+    category?: boolean
+    applyScope?: boolean
     value?: boolean
     minSpend?: boolean
     maxDiscount?: boolean
     usageLimit?: boolean
     usedCount?: boolean
+    monthlyUserLimit?: boolean
+    budgetLimit?: boolean
+    budgetUsed?: boolean
     targetUserId?: boolean
     isClaimable?: boolean
     startDate?: boolean
@@ -1438,11 +1500,16 @@ export namespace Prisma {
     name?: boolean
     code?: boolean
     type?: boolean
+    category?: boolean
+    applyScope?: boolean
     value?: boolean
     minSpend?: boolean
     maxDiscount?: boolean
     usageLimit?: boolean
     usedCount?: boolean
+    monthlyUserLimit?: boolean
+    budgetLimit?: boolean
+    budgetUsed?: boolean
     targetUserId?: boolean
     isClaimable?: boolean
     startDate?: boolean
@@ -1451,7 +1518,7 @@ export namespace Prisma {
     updatedAt?: boolean
   }
 
-  export type VoucherOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "shopId" | "name" | "code" | "type" | "value" | "minSpend" | "maxDiscount" | "usageLimit" | "usedCount" | "targetUserId" | "isClaimable" | "startDate" | "endDate" | "createdAt" | "updatedAt", ExtArgs["result"]["voucher"]>
+  export type VoucherOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "shopId" | "name" | "code" | "type" | "category" | "applyScope" | "value" | "minSpend" | "maxDiscount" | "usageLimit" | "usedCount" | "monthlyUserLimit" | "budgetLimit" | "budgetUsed" | "targetUserId" | "isClaimable" | "startDate" | "endDate" | "createdAt" | "updatedAt", ExtArgs["result"]["voucher"]>
   export type VoucherInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     usages?: boolean | Voucher$usagesArgs<ExtArgs>
     claims?: boolean | Voucher$claimsArgs<ExtArgs>
@@ -1472,11 +1539,16 @@ export namespace Prisma {
       name: string
       code: string
       type: string
+      category: string
+      applyScope: string
       value: number
       minSpend: number
       maxDiscount: number | null
       usageLimit: number
       usedCount: number
+      monthlyUserLimit: number | null
+      budgetLimit: number | null
+      budgetUsed: number
       targetUserId: string | null
       isClaimable: boolean
       startDate: Date
@@ -1913,11 +1985,16 @@ export namespace Prisma {
     readonly name: FieldRef<"Voucher", 'String'>
     readonly code: FieldRef<"Voucher", 'String'>
     readonly type: FieldRef<"Voucher", 'String'>
+    readonly category: FieldRef<"Voucher", 'String'>
+    readonly applyScope: FieldRef<"Voucher", 'String'>
     readonly value: FieldRef<"Voucher", 'Float'>
     readonly minSpend: FieldRef<"Voucher", 'Float'>
     readonly maxDiscount: FieldRef<"Voucher", 'Float'>
     readonly usageLimit: FieldRef<"Voucher", 'Int'>
     readonly usedCount: FieldRef<"Voucher", 'Int'>
+    readonly monthlyUserLimit: FieldRef<"Voucher", 'Int'>
+    readonly budgetLimit: FieldRef<"Voucher", 'Float'>
+    readonly budgetUsed: FieldRef<"Voucher", 'Float'>
     readonly targetUserId: FieldRef<"Voucher", 'String'>
     readonly isClaimable: FieldRef<"Voucher", 'Boolean'>
     readonly startDate: FieldRef<"Voucher", 'DateTime'>
@@ -2389,8 +2466,18 @@ export namespace Prisma {
 
   export type AggregateVoucherUsage = {
     _count: VoucherUsageCountAggregateOutputType | null
+    _avg: VoucherUsageAvgAggregateOutputType | null
+    _sum: VoucherUsageSumAggregateOutputType | null
     _min: VoucherUsageMinAggregateOutputType | null
     _max: VoucherUsageMaxAggregateOutputType | null
+  }
+
+  export type VoucherUsageAvgAggregateOutputType = {
+    discountAmount: number | null
+  }
+
+  export type VoucherUsageSumAggregateOutputType = {
+    discountAmount: number | null
   }
 
   export type VoucherUsageMinAggregateOutputType = {
@@ -2398,6 +2485,7 @@ export namespace Prisma {
     voucherId: string | null
     userId: string | null
     orderId: string | null
+    discountAmount: number | null
     usedAt: Date | null
   }
 
@@ -2406,6 +2494,7 @@ export namespace Prisma {
     voucherId: string | null
     userId: string | null
     orderId: string | null
+    discountAmount: number | null
     usedAt: Date | null
   }
 
@@ -2414,16 +2503,26 @@ export namespace Prisma {
     voucherId: number
     userId: number
     orderId: number
+    discountAmount: number
     usedAt: number
     _all: number
   }
 
+
+  export type VoucherUsageAvgAggregateInputType = {
+    discountAmount?: true
+  }
+
+  export type VoucherUsageSumAggregateInputType = {
+    discountAmount?: true
+  }
 
   export type VoucherUsageMinAggregateInputType = {
     id?: true
     voucherId?: true
     userId?: true
     orderId?: true
+    discountAmount?: true
     usedAt?: true
   }
 
@@ -2432,6 +2531,7 @@ export namespace Prisma {
     voucherId?: true
     userId?: true
     orderId?: true
+    discountAmount?: true
     usedAt?: true
   }
 
@@ -2440,6 +2540,7 @@ export namespace Prisma {
     voucherId?: true
     userId?: true
     orderId?: true
+    discountAmount?: true
     usedAt?: true
     _all?: true
   }
@@ -2482,6 +2583,18 @@ export namespace Prisma {
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
      * 
+     * Select which fields to average
+    **/
+    _avg?: VoucherUsageAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: VoucherUsageSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
      * Select which fields to find the minimum value
     **/
     _min?: VoucherUsageMinAggregateInputType
@@ -2512,6 +2625,8 @@ export namespace Prisma {
     take?: number
     skip?: number
     _count?: VoucherUsageCountAggregateInputType | true
+    _avg?: VoucherUsageAvgAggregateInputType
+    _sum?: VoucherUsageSumAggregateInputType
     _min?: VoucherUsageMinAggregateInputType
     _max?: VoucherUsageMaxAggregateInputType
   }
@@ -2521,8 +2636,11 @@ export namespace Prisma {
     voucherId: string
     userId: string
     orderId: string | null
+    discountAmount: number
     usedAt: Date
     _count: VoucherUsageCountAggregateOutputType | null
+    _avg: VoucherUsageAvgAggregateOutputType | null
+    _sum: VoucherUsageSumAggregateOutputType | null
     _min: VoucherUsageMinAggregateOutputType | null
     _max: VoucherUsageMaxAggregateOutputType | null
   }
@@ -2546,6 +2664,7 @@ export namespace Prisma {
     voucherId?: boolean
     userId?: boolean
     orderId?: boolean
+    discountAmount?: boolean
     usedAt?: boolean
     voucher?: boolean | VoucherDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["voucherUsage"]>
@@ -2555,6 +2674,7 @@ export namespace Prisma {
     voucherId?: boolean
     userId?: boolean
     orderId?: boolean
+    discountAmount?: boolean
     usedAt?: boolean
     voucher?: boolean | VoucherDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["voucherUsage"]>
@@ -2564,6 +2684,7 @@ export namespace Prisma {
     voucherId?: boolean
     userId?: boolean
     orderId?: boolean
+    discountAmount?: boolean
     usedAt?: boolean
     voucher?: boolean | VoucherDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["voucherUsage"]>
@@ -2573,10 +2694,11 @@ export namespace Prisma {
     voucherId?: boolean
     userId?: boolean
     orderId?: boolean
+    discountAmount?: boolean
     usedAt?: boolean
   }
 
-  export type VoucherUsageOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "voucherId" | "userId" | "orderId" | "usedAt", ExtArgs["result"]["voucherUsage"]>
+  export type VoucherUsageOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "voucherId" | "userId" | "orderId" | "discountAmount" | "usedAt", ExtArgs["result"]["voucherUsage"]>
   export type VoucherUsageInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     voucher?: boolean | VoucherDefaultArgs<ExtArgs>
   }
@@ -2597,6 +2719,7 @@ export namespace Prisma {
       voucherId: string
       userId: string
       orderId: string | null
+      discountAmount: number
       usedAt: Date
     }, ExtArgs["result"]["voucherUsage"]>
     composites: {}
@@ -3026,6 +3149,7 @@ export namespace Prisma {
     readonly voucherId: FieldRef<"VoucherUsage", 'String'>
     readonly userId: FieldRef<"VoucherUsage", 'String'>
     readonly orderId: FieldRef<"VoucherUsage", 'String'>
+    readonly discountAmount: FieldRef<"VoucherUsage", 'Float'>
     readonly usedAt: FieldRef<"VoucherUsage", 'DateTime'>
   }
     
@@ -4516,11 +4640,16 @@ export namespace Prisma {
     name: 'name',
     code: 'code',
     type: 'type',
+    category: 'category',
+    applyScope: 'applyScope',
     value: 'value',
     minSpend: 'minSpend',
     maxDiscount: 'maxDiscount',
     usageLimit: 'usageLimit',
     usedCount: 'usedCount',
+    monthlyUserLimit: 'monthlyUserLimit',
+    budgetLimit: 'budgetLimit',
+    budgetUsed: 'budgetUsed',
     targetUserId: 'targetUserId',
     isClaimable: 'isClaimable',
     startDate: 'startDate',
@@ -4537,6 +4666,7 @@ export namespace Prisma {
     voucherId: 'voucherId',
     userId: 'userId',
     orderId: 'orderId',
+    discountAmount: 'discountAmount',
     usedAt: 'usedAt'
   };
 
@@ -4657,11 +4787,16 @@ export namespace Prisma {
     name?: StringFilter<"Voucher"> | string
     code?: StringFilter<"Voucher"> | string
     type?: StringFilter<"Voucher"> | string
+    category?: StringFilter<"Voucher"> | string
+    applyScope?: StringFilter<"Voucher"> | string
     value?: FloatFilter<"Voucher"> | number
     minSpend?: FloatFilter<"Voucher"> | number
     maxDiscount?: FloatNullableFilter<"Voucher"> | number | null
     usageLimit?: IntFilter<"Voucher"> | number
     usedCount?: IntFilter<"Voucher"> | number
+    monthlyUserLimit?: IntNullableFilter<"Voucher"> | number | null
+    budgetLimit?: FloatNullableFilter<"Voucher"> | number | null
+    budgetUsed?: FloatFilter<"Voucher"> | number
     targetUserId?: StringNullableFilter<"Voucher"> | string | null
     isClaimable?: BoolFilter<"Voucher"> | boolean
     startDate?: DateTimeFilter<"Voucher"> | Date | string
@@ -4678,11 +4813,16 @@ export namespace Prisma {
     name?: SortOrder
     code?: SortOrder
     type?: SortOrder
+    category?: SortOrder
+    applyScope?: SortOrder
     value?: SortOrder
     minSpend?: SortOrder
     maxDiscount?: SortOrderInput | SortOrder
     usageLimit?: SortOrder
     usedCount?: SortOrder
+    monthlyUserLimit?: SortOrderInput | SortOrder
+    budgetLimit?: SortOrderInput | SortOrder
+    budgetUsed?: SortOrder
     targetUserId?: SortOrderInput | SortOrder
     isClaimable?: SortOrder
     startDate?: SortOrder
@@ -4703,11 +4843,16 @@ export namespace Prisma {
     name?: StringFilter<"Voucher"> | string
     code?: StringFilter<"Voucher"> | string
     type?: StringFilter<"Voucher"> | string
+    category?: StringFilter<"Voucher"> | string
+    applyScope?: StringFilter<"Voucher"> | string
     value?: FloatFilter<"Voucher"> | number
     minSpend?: FloatFilter<"Voucher"> | number
     maxDiscount?: FloatNullableFilter<"Voucher"> | number | null
     usageLimit?: IntFilter<"Voucher"> | number
     usedCount?: IntFilter<"Voucher"> | number
+    monthlyUserLimit?: IntNullableFilter<"Voucher"> | number | null
+    budgetLimit?: FloatNullableFilter<"Voucher"> | number | null
+    budgetUsed?: FloatFilter<"Voucher"> | number
     targetUserId?: StringNullableFilter<"Voucher"> | string | null
     isClaimable?: BoolFilter<"Voucher"> | boolean
     startDate?: DateTimeFilter<"Voucher"> | Date | string
@@ -4724,11 +4869,16 @@ export namespace Prisma {
     name?: SortOrder
     code?: SortOrder
     type?: SortOrder
+    category?: SortOrder
+    applyScope?: SortOrder
     value?: SortOrder
     minSpend?: SortOrder
     maxDiscount?: SortOrderInput | SortOrder
     usageLimit?: SortOrder
     usedCount?: SortOrder
+    monthlyUserLimit?: SortOrderInput | SortOrder
+    budgetLimit?: SortOrderInput | SortOrder
+    budgetUsed?: SortOrder
     targetUserId?: SortOrderInput | SortOrder
     isClaimable?: SortOrder
     startDate?: SortOrder
@@ -4751,11 +4901,16 @@ export namespace Prisma {
     name?: StringWithAggregatesFilter<"Voucher"> | string
     code?: StringWithAggregatesFilter<"Voucher"> | string
     type?: StringWithAggregatesFilter<"Voucher"> | string
+    category?: StringWithAggregatesFilter<"Voucher"> | string
+    applyScope?: StringWithAggregatesFilter<"Voucher"> | string
     value?: FloatWithAggregatesFilter<"Voucher"> | number
     minSpend?: FloatWithAggregatesFilter<"Voucher"> | number
     maxDiscount?: FloatNullableWithAggregatesFilter<"Voucher"> | number | null
     usageLimit?: IntWithAggregatesFilter<"Voucher"> | number
     usedCount?: IntWithAggregatesFilter<"Voucher"> | number
+    monthlyUserLimit?: IntNullableWithAggregatesFilter<"Voucher"> | number | null
+    budgetLimit?: FloatNullableWithAggregatesFilter<"Voucher"> | number | null
+    budgetUsed?: FloatWithAggregatesFilter<"Voucher"> | number
     targetUserId?: StringNullableWithAggregatesFilter<"Voucher"> | string | null
     isClaimable?: BoolWithAggregatesFilter<"Voucher"> | boolean
     startDate?: DateTimeWithAggregatesFilter<"Voucher"> | Date | string
@@ -4772,6 +4927,7 @@ export namespace Prisma {
     voucherId?: StringFilter<"VoucherUsage"> | string
     userId?: StringFilter<"VoucherUsage"> | string
     orderId?: StringNullableFilter<"VoucherUsage"> | string | null
+    discountAmount?: FloatFilter<"VoucherUsage"> | number
     usedAt?: DateTimeFilter<"VoucherUsage"> | Date | string
     voucher?: XOR<VoucherScalarRelationFilter, VoucherWhereInput>
   }
@@ -4781,6 +4937,7 @@ export namespace Prisma {
     voucherId?: SortOrder
     userId?: SortOrder
     orderId?: SortOrderInput | SortOrder
+    discountAmount?: SortOrder
     usedAt?: SortOrder
     voucher?: VoucherOrderByWithRelationInput
   }
@@ -4793,6 +4950,7 @@ export namespace Prisma {
     voucherId?: StringFilter<"VoucherUsage"> | string
     userId?: StringFilter<"VoucherUsage"> | string
     orderId?: StringNullableFilter<"VoucherUsage"> | string | null
+    discountAmount?: FloatFilter<"VoucherUsage"> | number
     usedAt?: DateTimeFilter<"VoucherUsage"> | Date | string
     voucher?: XOR<VoucherScalarRelationFilter, VoucherWhereInput>
   }, "id">
@@ -4802,10 +4960,13 @@ export namespace Prisma {
     voucherId?: SortOrder
     userId?: SortOrder
     orderId?: SortOrderInput | SortOrder
+    discountAmount?: SortOrder
     usedAt?: SortOrder
     _count?: VoucherUsageCountOrderByAggregateInput
+    _avg?: VoucherUsageAvgOrderByAggregateInput
     _max?: VoucherUsageMaxOrderByAggregateInput
     _min?: VoucherUsageMinOrderByAggregateInput
+    _sum?: VoucherUsageSumOrderByAggregateInput
   }
 
   export type VoucherUsageScalarWhereWithAggregatesInput = {
@@ -4816,6 +4977,7 @@ export namespace Prisma {
     voucherId?: StringWithAggregatesFilter<"VoucherUsage"> | string
     userId?: StringWithAggregatesFilter<"VoucherUsage"> | string
     orderId?: StringNullableWithAggregatesFilter<"VoucherUsage"> | string | null
+    discountAmount?: FloatWithAggregatesFilter<"VoucherUsage"> | number
     usedAt?: DateTimeWithAggregatesFilter<"VoucherUsage"> | Date | string
   }
 
@@ -4876,11 +5038,16 @@ export namespace Prisma {
     name: string
     code: string
     type: string
+    category?: string
+    applyScope?: string
     value: number
     minSpend: number
     maxDiscount?: number | null
     usageLimit: number
     usedCount?: number
+    monthlyUserLimit?: number | null
+    budgetLimit?: number | null
+    budgetUsed?: number
     targetUserId?: string | null
     isClaimable?: boolean
     startDate: Date | string
@@ -4897,11 +5064,16 @@ export namespace Prisma {
     name: string
     code: string
     type: string
+    category?: string
+    applyScope?: string
     value: number
     minSpend: number
     maxDiscount?: number | null
     usageLimit: number
     usedCount?: number
+    monthlyUserLimit?: number | null
+    budgetLimit?: number | null
+    budgetUsed?: number
     targetUserId?: string | null
     isClaimable?: boolean
     startDate: Date | string
@@ -4918,11 +5090,16 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     code?: StringFieldUpdateOperationsInput | string
     type?: StringFieldUpdateOperationsInput | string
+    category?: StringFieldUpdateOperationsInput | string
+    applyScope?: StringFieldUpdateOperationsInput | string
     value?: FloatFieldUpdateOperationsInput | number
     minSpend?: FloatFieldUpdateOperationsInput | number
     maxDiscount?: NullableFloatFieldUpdateOperationsInput | number | null
     usageLimit?: IntFieldUpdateOperationsInput | number
     usedCount?: IntFieldUpdateOperationsInput | number
+    monthlyUserLimit?: NullableIntFieldUpdateOperationsInput | number | null
+    budgetLimit?: NullableFloatFieldUpdateOperationsInput | number | null
+    budgetUsed?: FloatFieldUpdateOperationsInput | number
     targetUserId?: NullableStringFieldUpdateOperationsInput | string | null
     isClaimable?: BoolFieldUpdateOperationsInput | boolean
     startDate?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -4939,11 +5116,16 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     code?: StringFieldUpdateOperationsInput | string
     type?: StringFieldUpdateOperationsInput | string
+    category?: StringFieldUpdateOperationsInput | string
+    applyScope?: StringFieldUpdateOperationsInput | string
     value?: FloatFieldUpdateOperationsInput | number
     minSpend?: FloatFieldUpdateOperationsInput | number
     maxDiscount?: NullableFloatFieldUpdateOperationsInput | number | null
     usageLimit?: IntFieldUpdateOperationsInput | number
     usedCount?: IntFieldUpdateOperationsInput | number
+    monthlyUserLimit?: NullableIntFieldUpdateOperationsInput | number | null
+    budgetLimit?: NullableFloatFieldUpdateOperationsInput | number | null
+    budgetUsed?: FloatFieldUpdateOperationsInput | number
     targetUserId?: NullableStringFieldUpdateOperationsInput | string | null
     isClaimable?: BoolFieldUpdateOperationsInput | boolean
     startDate?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -4960,11 +5142,16 @@ export namespace Prisma {
     name: string
     code: string
     type: string
+    category?: string
+    applyScope?: string
     value: number
     minSpend: number
     maxDiscount?: number | null
     usageLimit: number
     usedCount?: number
+    monthlyUserLimit?: number | null
+    budgetLimit?: number | null
+    budgetUsed?: number
     targetUserId?: string | null
     isClaimable?: boolean
     startDate: Date | string
@@ -4979,11 +5166,16 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     code?: StringFieldUpdateOperationsInput | string
     type?: StringFieldUpdateOperationsInput | string
+    category?: StringFieldUpdateOperationsInput | string
+    applyScope?: StringFieldUpdateOperationsInput | string
     value?: FloatFieldUpdateOperationsInput | number
     minSpend?: FloatFieldUpdateOperationsInput | number
     maxDiscount?: NullableFloatFieldUpdateOperationsInput | number | null
     usageLimit?: IntFieldUpdateOperationsInput | number
     usedCount?: IntFieldUpdateOperationsInput | number
+    monthlyUserLimit?: NullableIntFieldUpdateOperationsInput | number | null
+    budgetLimit?: NullableFloatFieldUpdateOperationsInput | number | null
+    budgetUsed?: FloatFieldUpdateOperationsInput | number
     targetUserId?: NullableStringFieldUpdateOperationsInput | string | null
     isClaimable?: BoolFieldUpdateOperationsInput | boolean
     startDate?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -4998,11 +5190,16 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     code?: StringFieldUpdateOperationsInput | string
     type?: StringFieldUpdateOperationsInput | string
+    category?: StringFieldUpdateOperationsInput | string
+    applyScope?: StringFieldUpdateOperationsInput | string
     value?: FloatFieldUpdateOperationsInput | number
     minSpend?: FloatFieldUpdateOperationsInput | number
     maxDiscount?: NullableFloatFieldUpdateOperationsInput | number | null
     usageLimit?: IntFieldUpdateOperationsInput | number
     usedCount?: IntFieldUpdateOperationsInput | number
+    monthlyUserLimit?: NullableIntFieldUpdateOperationsInput | number | null
+    budgetLimit?: NullableFloatFieldUpdateOperationsInput | number | null
+    budgetUsed?: FloatFieldUpdateOperationsInput | number
     targetUserId?: NullableStringFieldUpdateOperationsInput | string | null
     isClaimable?: BoolFieldUpdateOperationsInput | boolean
     startDate?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -5015,6 +5212,7 @@ export namespace Prisma {
     id?: string
     userId: string
     orderId?: string | null
+    discountAmount?: number
     usedAt?: Date | string
     voucher: VoucherCreateNestedOneWithoutUsagesInput
   }
@@ -5024,6 +5222,7 @@ export namespace Prisma {
     voucherId: string
     userId: string
     orderId?: string | null
+    discountAmount?: number
     usedAt?: Date | string
   }
 
@@ -5031,6 +5230,7 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     userId?: StringFieldUpdateOperationsInput | string
     orderId?: NullableStringFieldUpdateOperationsInput | string | null
+    discountAmount?: FloatFieldUpdateOperationsInput | number
     usedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     voucher?: VoucherUpdateOneRequiredWithoutUsagesNestedInput
   }
@@ -5040,6 +5240,7 @@ export namespace Prisma {
     voucherId?: StringFieldUpdateOperationsInput | string
     userId?: StringFieldUpdateOperationsInput | string
     orderId?: NullableStringFieldUpdateOperationsInput | string | null
+    discountAmount?: FloatFieldUpdateOperationsInput | number
     usedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -5048,6 +5249,7 @@ export namespace Prisma {
     voucherId: string
     userId: string
     orderId?: string | null
+    discountAmount?: number
     usedAt?: Date | string
   }
 
@@ -5055,6 +5257,7 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     userId?: StringFieldUpdateOperationsInput | string
     orderId?: NullableStringFieldUpdateOperationsInput | string | null
+    discountAmount?: FloatFieldUpdateOperationsInput | number
     usedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -5063,6 +5266,7 @@ export namespace Prisma {
     voucherId?: StringFieldUpdateOperationsInput | string
     userId?: StringFieldUpdateOperationsInput | string
     orderId?: NullableStringFieldUpdateOperationsInput | string | null
+    discountAmount?: FloatFieldUpdateOperationsInput | number
     usedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -5162,6 +5366,17 @@ export namespace Prisma {
     not?: NestedIntFilter<$PrismaModel> | number
   }
 
+  export type IntNullableFilter<$PrismaModel = never> = {
+    equals?: number | IntFieldRefInput<$PrismaModel> | null
+    in?: number[] | ListIntFieldRefInput<$PrismaModel> | null
+    notIn?: number[] | ListIntFieldRefInput<$PrismaModel> | null
+    lt?: number | IntFieldRefInput<$PrismaModel>
+    lte?: number | IntFieldRefInput<$PrismaModel>
+    gt?: number | IntFieldRefInput<$PrismaModel>
+    gte?: number | IntFieldRefInput<$PrismaModel>
+    not?: NestedIntNullableFilter<$PrismaModel> | number | null
+  }
+
   export type StringNullableFilter<$PrismaModel = never> = {
     equals?: string | StringFieldRefInput<$PrismaModel> | null
     in?: string[] | ListStringFieldRefInput<$PrismaModel> | null
@@ -5229,11 +5444,16 @@ export namespace Prisma {
     name?: SortOrder
     code?: SortOrder
     type?: SortOrder
+    category?: SortOrder
+    applyScope?: SortOrder
     value?: SortOrder
     minSpend?: SortOrder
     maxDiscount?: SortOrder
     usageLimit?: SortOrder
     usedCount?: SortOrder
+    monthlyUserLimit?: SortOrder
+    budgetLimit?: SortOrder
+    budgetUsed?: SortOrder
     targetUserId?: SortOrder
     isClaimable?: SortOrder
     startDate?: SortOrder
@@ -5248,6 +5468,9 @@ export namespace Prisma {
     maxDiscount?: SortOrder
     usageLimit?: SortOrder
     usedCount?: SortOrder
+    monthlyUserLimit?: SortOrder
+    budgetLimit?: SortOrder
+    budgetUsed?: SortOrder
   }
 
   export type VoucherMaxOrderByAggregateInput = {
@@ -5256,11 +5479,16 @@ export namespace Prisma {
     name?: SortOrder
     code?: SortOrder
     type?: SortOrder
+    category?: SortOrder
+    applyScope?: SortOrder
     value?: SortOrder
     minSpend?: SortOrder
     maxDiscount?: SortOrder
     usageLimit?: SortOrder
     usedCount?: SortOrder
+    monthlyUserLimit?: SortOrder
+    budgetLimit?: SortOrder
+    budgetUsed?: SortOrder
     targetUserId?: SortOrder
     isClaimable?: SortOrder
     startDate?: SortOrder
@@ -5275,11 +5503,16 @@ export namespace Prisma {
     name?: SortOrder
     code?: SortOrder
     type?: SortOrder
+    category?: SortOrder
+    applyScope?: SortOrder
     value?: SortOrder
     minSpend?: SortOrder
     maxDiscount?: SortOrder
     usageLimit?: SortOrder
     usedCount?: SortOrder
+    monthlyUserLimit?: SortOrder
+    budgetLimit?: SortOrder
+    budgetUsed?: SortOrder
     targetUserId?: SortOrder
     isClaimable?: SortOrder
     startDate?: SortOrder
@@ -5294,6 +5527,9 @@ export namespace Prisma {
     maxDiscount?: SortOrder
     usageLimit?: SortOrder
     usedCount?: SortOrder
+    monthlyUserLimit?: SortOrder
+    budgetLimit?: SortOrder
+    budgetUsed?: SortOrder
   }
 
   export type StringWithAggregatesFilter<$PrismaModel = never> = {
@@ -5362,6 +5598,22 @@ export namespace Prisma {
     _max?: NestedIntFilter<$PrismaModel>
   }
 
+  export type IntNullableWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: number | IntFieldRefInput<$PrismaModel> | null
+    in?: number[] | ListIntFieldRefInput<$PrismaModel> | null
+    notIn?: number[] | ListIntFieldRefInput<$PrismaModel> | null
+    lt?: number | IntFieldRefInput<$PrismaModel>
+    lte?: number | IntFieldRefInput<$PrismaModel>
+    gt?: number | IntFieldRefInput<$PrismaModel>
+    gte?: number | IntFieldRefInput<$PrismaModel>
+    not?: NestedIntNullableWithAggregatesFilter<$PrismaModel> | number | null
+    _count?: NestedIntNullableFilter<$PrismaModel>
+    _avg?: NestedFloatNullableFilter<$PrismaModel>
+    _sum?: NestedIntNullableFilter<$PrismaModel>
+    _min?: NestedIntNullableFilter<$PrismaModel>
+    _max?: NestedIntNullableFilter<$PrismaModel>
+  }
+
   export type StringNullableWithAggregatesFilter<$PrismaModel = never> = {
     equals?: string | StringFieldRefInput<$PrismaModel> | null
     in?: string[] | ListStringFieldRefInput<$PrismaModel> | null
@@ -5412,7 +5664,12 @@ export namespace Prisma {
     voucherId?: SortOrder
     userId?: SortOrder
     orderId?: SortOrder
+    discountAmount?: SortOrder
     usedAt?: SortOrder
+  }
+
+  export type VoucherUsageAvgOrderByAggregateInput = {
+    discountAmount?: SortOrder
   }
 
   export type VoucherUsageMaxOrderByAggregateInput = {
@@ -5420,6 +5677,7 @@ export namespace Prisma {
     voucherId?: SortOrder
     userId?: SortOrder
     orderId?: SortOrder
+    discountAmount?: SortOrder
     usedAt?: SortOrder
   }
 
@@ -5428,7 +5686,12 @@ export namespace Prisma {
     voucherId?: SortOrder
     userId?: SortOrder
     orderId?: SortOrder
+    discountAmount?: SortOrder
     usedAt?: SortOrder
+  }
+
+  export type VoucherUsageSumOrderByAggregateInput = {
+    discountAmount?: SortOrder
   }
 
   export type UserVoucherWalletUserIdVoucherIdCompoundUniqueInput = {
@@ -5507,6 +5770,14 @@ export namespace Prisma {
 
   export type IntFieldUpdateOperationsInput = {
     set?: number
+    increment?: number
+    decrement?: number
+    multiply?: number
+    divide?: number
+  }
+
+  export type NullableIntFieldUpdateOperationsInput = {
+    set?: number | null
     increment?: number
     decrement?: number
     multiply?: number
@@ -5656,6 +5927,17 @@ export namespace Prisma {
     not?: NestedIntFilter<$PrismaModel> | number
   }
 
+  export type NestedIntNullableFilter<$PrismaModel = never> = {
+    equals?: number | IntFieldRefInput<$PrismaModel> | null
+    in?: number[] | ListIntFieldRefInput<$PrismaModel> | null
+    notIn?: number[] | ListIntFieldRefInput<$PrismaModel> | null
+    lt?: number | IntFieldRefInput<$PrismaModel>
+    lte?: number | IntFieldRefInput<$PrismaModel>
+    gt?: number | IntFieldRefInput<$PrismaModel>
+    gte?: number | IntFieldRefInput<$PrismaModel>
+    not?: NestedIntNullableFilter<$PrismaModel> | number | null
+  }
+
   export type NestedStringNullableFilter<$PrismaModel = never> = {
     equals?: string | StringFieldRefInput<$PrismaModel> | null
     in?: string[] | ListStringFieldRefInput<$PrismaModel> | null
@@ -5735,17 +6017,6 @@ export namespace Prisma {
     _max?: NestedFloatNullableFilter<$PrismaModel>
   }
 
-  export type NestedIntNullableFilter<$PrismaModel = never> = {
-    equals?: number | IntFieldRefInput<$PrismaModel> | null
-    in?: number[] | ListIntFieldRefInput<$PrismaModel> | null
-    notIn?: number[] | ListIntFieldRefInput<$PrismaModel> | null
-    lt?: number | IntFieldRefInput<$PrismaModel>
-    lte?: number | IntFieldRefInput<$PrismaModel>
-    gt?: number | IntFieldRefInput<$PrismaModel>
-    gte?: number | IntFieldRefInput<$PrismaModel>
-    not?: NestedIntNullableFilter<$PrismaModel> | number | null
-  }
-
   export type NestedIntWithAggregatesFilter<$PrismaModel = never> = {
     equals?: number | IntFieldRefInput<$PrismaModel>
     in?: number[] | ListIntFieldRefInput<$PrismaModel>
@@ -5760,6 +6031,22 @@ export namespace Prisma {
     _sum?: NestedIntFilter<$PrismaModel>
     _min?: NestedIntFilter<$PrismaModel>
     _max?: NestedIntFilter<$PrismaModel>
+  }
+
+  export type NestedIntNullableWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: number | IntFieldRefInput<$PrismaModel> | null
+    in?: number[] | ListIntFieldRefInput<$PrismaModel> | null
+    notIn?: number[] | ListIntFieldRefInput<$PrismaModel> | null
+    lt?: number | IntFieldRefInput<$PrismaModel>
+    lte?: number | IntFieldRefInput<$PrismaModel>
+    gt?: number | IntFieldRefInput<$PrismaModel>
+    gte?: number | IntFieldRefInput<$PrismaModel>
+    not?: NestedIntNullableWithAggregatesFilter<$PrismaModel> | number | null
+    _count?: NestedIntNullableFilter<$PrismaModel>
+    _avg?: NestedFloatNullableFilter<$PrismaModel>
+    _sum?: NestedIntNullableFilter<$PrismaModel>
+    _min?: NestedIntNullableFilter<$PrismaModel>
+    _max?: NestedIntNullableFilter<$PrismaModel>
   }
 
   export type NestedStringNullableWithAggregatesFilter<$PrismaModel = never> = {
@@ -5805,6 +6092,7 @@ export namespace Prisma {
     id?: string
     userId: string
     orderId?: string | null
+    discountAmount?: number
     usedAt?: Date | string
   }
 
@@ -5812,6 +6100,7 @@ export namespace Prisma {
     id?: string
     userId: string
     orderId?: string | null
+    discountAmount?: number
     usedAt?: Date | string
   }
 
@@ -5871,6 +6160,7 @@ export namespace Prisma {
     voucherId?: StringFilter<"VoucherUsage"> | string
     userId?: StringFilter<"VoucherUsage"> | string
     orderId?: StringNullableFilter<"VoucherUsage"> | string | null
+    discountAmount?: FloatFilter<"VoucherUsage"> | number
     usedAt?: DateTimeFilter<"VoucherUsage"> | Date | string
   }
 
@@ -5906,11 +6196,16 @@ export namespace Prisma {
     name: string
     code: string
     type: string
+    category?: string
+    applyScope?: string
     value: number
     minSpend: number
     maxDiscount?: number | null
     usageLimit: number
     usedCount?: number
+    monthlyUserLimit?: number | null
+    budgetLimit?: number | null
+    budgetUsed?: number
     targetUserId?: string | null
     isClaimable?: boolean
     startDate: Date | string
@@ -5926,11 +6221,16 @@ export namespace Prisma {
     name: string
     code: string
     type: string
+    category?: string
+    applyScope?: string
     value: number
     minSpend: number
     maxDiscount?: number | null
     usageLimit: number
     usedCount?: number
+    monthlyUserLimit?: number | null
+    budgetLimit?: number | null
+    budgetUsed?: number
     targetUserId?: string | null
     isClaimable?: boolean
     startDate: Date | string
@@ -5962,11 +6262,16 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     code?: StringFieldUpdateOperationsInput | string
     type?: StringFieldUpdateOperationsInput | string
+    category?: StringFieldUpdateOperationsInput | string
+    applyScope?: StringFieldUpdateOperationsInput | string
     value?: FloatFieldUpdateOperationsInput | number
     minSpend?: FloatFieldUpdateOperationsInput | number
     maxDiscount?: NullableFloatFieldUpdateOperationsInput | number | null
     usageLimit?: IntFieldUpdateOperationsInput | number
     usedCount?: IntFieldUpdateOperationsInput | number
+    monthlyUserLimit?: NullableIntFieldUpdateOperationsInput | number | null
+    budgetLimit?: NullableFloatFieldUpdateOperationsInput | number | null
+    budgetUsed?: FloatFieldUpdateOperationsInput | number
     targetUserId?: NullableStringFieldUpdateOperationsInput | string | null
     isClaimable?: BoolFieldUpdateOperationsInput | boolean
     startDate?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -5982,11 +6287,16 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     code?: StringFieldUpdateOperationsInput | string
     type?: StringFieldUpdateOperationsInput | string
+    category?: StringFieldUpdateOperationsInput | string
+    applyScope?: StringFieldUpdateOperationsInput | string
     value?: FloatFieldUpdateOperationsInput | number
     minSpend?: FloatFieldUpdateOperationsInput | number
     maxDiscount?: NullableFloatFieldUpdateOperationsInput | number | null
     usageLimit?: IntFieldUpdateOperationsInput | number
     usedCount?: IntFieldUpdateOperationsInput | number
+    monthlyUserLimit?: NullableIntFieldUpdateOperationsInput | number | null
+    budgetLimit?: NullableFloatFieldUpdateOperationsInput | number | null
+    budgetUsed?: FloatFieldUpdateOperationsInput | number
     targetUserId?: NullableStringFieldUpdateOperationsInput | string | null
     isClaimable?: BoolFieldUpdateOperationsInput | boolean
     startDate?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -6002,11 +6312,16 @@ export namespace Prisma {
     name: string
     code: string
     type: string
+    category?: string
+    applyScope?: string
     value: number
     minSpend: number
     maxDiscount?: number | null
     usageLimit: number
     usedCount?: number
+    monthlyUserLimit?: number | null
+    budgetLimit?: number | null
+    budgetUsed?: number
     targetUserId?: string | null
     isClaimable?: boolean
     startDate: Date | string
@@ -6022,11 +6337,16 @@ export namespace Prisma {
     name: string
     code: string
     type: string
+    category?: string
+    applyScope?: string
     value: number
     minSpend: number
     maxDiscount?: number | null
     usageLimit: number
     usedCount?: number
+    monthlyUserLimit?: number | null
+    budgetLimit?: number | null
+    budgetUsed?: number
     targetUserId?: string | null
     isClaimable?: boolean
     startDate: Date | string
@@ -6058,11 +6378,16 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     code?: StringFieldUpdateOperationsInput | string
     type?: StringFieldUpdateOperationsInput | string
+    category?: StringFieldUpdateOperationsInput | string
+    applyScope?: StringFieldUpdateOperationsInput | string
     value?: FloatFieldUpdateOperationsInput | number
     minSpend?: FloatFieldUpdateOperationsInput | number
     maxDiscount?: NullableFloatFieldUpdateOperationsInput | number | null
     usageLimit?: IntFieldUpdateOperationsInput | number
     usedCount?: IntFieldUpdateOperationsInput | number
+    monthlyUserLimit?: NullableIntFieldUpdateOperationsInput | number | null
+    budgetLimit?: NullableFloatFieldUpdateOperationsInput | number | null
+    budgetUsed?: FloatFieldUpdateOperationsInput | number
     targetUserId?: NullableStringFieldUpdateOperationsInput | string | null
     isClaimable?: BoolFieldUpdateOperationsInput | boolean
     startDate?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -6078,11 +6403,16 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     code?: StringFieldUpdateOperationsInput | string
     type?: StringFieldUpdateOperationsInput | string
+    category?: StringFieldUpdateOperationsInput | string
+    applyScope?: StringFieldUpdateOperationsInput | string
     value?: FloatFieldUpdateOperationsInput | number
     minSpend?: FloatFieldUpdateOperationsInput | number
     maxDiscount?: NullableFloatFieldUpdateOperationsInput | number | null
     usageLimit?: IntFieldUpdateOperationsInput | number
     usedCount?: IntFieldUpdateOperationsInput | number
+    monthlyUserLimit?: NullableIntFieldUpdateOperationsInput | number | null
+    budgetLimit?: NullableFloatFieldUpdateOperationsInput | number | null
+    budgetUsed?: FloatFieldUpdateOperationsInput | number
     targetUserId?: NullableStringFieldUpdateOperationsInput | string | null
     isClaimable?: BoolFieldUpdateOperationsInput | boolean
     startDate?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -6096,6 +6426,7 @@ export namespace Prisma {
     id?: string
     userId: string
     orderId?: string | null
+    discountAmount?: number
     usedAt?: Date | string
   }
 
@@ -6109,6 +6440,7 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     userId?: StringFieldUpdateOperationsInput | string
     orderId?: NullableStringFieldUpdateOperationsInput | string | null
+    discountAmount?: FloatFieldUpdateOperationsInput | number
     usedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -6116,6 +6448,7 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     userId?: StringFieldUpdateOperationsInput | string
     orderId?: NullableStringFieldUpdateOperationsInput | string | null
+    discountAmount?: FloatFieldUpdateOperationsInput | number
     usedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -6123,6 +6456,7 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     userId?: StringFieldUpdateOperationsInput | string
     orderId?: NullableStringFieldUpdateOperationsInput | string | null
+    discountAmount?: FloatFieldUpdateOperationsInput | number
     usedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 

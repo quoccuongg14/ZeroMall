@@ -110,7 +110,7 @@ export const ShopInvoicesTab: React.FC<ShopInvoicesTabProps> = ({ user, token, s
 
     periodFilteredOrders.forEach(order => {
       totalInvoices++
-      const isCancelled = ['CANCELLED', 'REFUNDED', 'RETURNED', 'PENDING', 'PENDING_PAYMENT', 'UNPAID'].includes(order.status)
+      const isCancelled = ['CANCELLED', 'REFUNDED', 'RETURNED', 'RETURNING', 'PENDING', 'PENDING_PAYMENT', 'UNPAID'].includes(order.status)
       if (isCancelled) {
         cancelledInvoices++
         return
@@ -153,7 +153,7 @@ export const ShopInvoicesTab: React.FC<ShopInvoicesTabProps> = ({ user, token, s
       if (statusFilter === 'COMPLETED' && order.status !== 'COMPLETED') return false
       if (statusFilter === 'DELIVERED' && order.status !== 'DELIVERED') return false
       if (statusFilter === 'IN_TRANSIT' && !['SHIPPING', 'SHIPPED', 'IN_TRANSIT', 'PROCESSING', 'PREPARING', 'CONFIRMED'].includes(order.status)) return false
-      if (statusFilter === 'CANCELLED' && !['CANCELLED', 'REFUNDED', 'RETURNED'].includes(order.status)) return false
+      if (statusFilter === 'CANCELLED' && !['CANCELLED', 'REFUNDED', 'RETURNED', 'RETURNING'].includes(order.status)) return false
 
       // Search Query
       if (searchQuery.trim()) {
@@ -227,7 +227,7 @@ export const ShopInvoicesTab: React.FC<ShopInvoicesTabProps> = ({ user, token, s
       const netSubtotal = Math.max(0, itemSubtotal - shopDiscount)
       const commRate = (order as any).commissionRate ?? commissionRate
       const commAmount = Math.round(netSubtotal * (commRate / 100))
-      const isCancelled = ['CANCELLED', 'REFUNDED', 'RETURNED'].includes(order.status)
+      const isCancelled = ['CANCELLED', 'REFUNDED', 'RETURNED', 'RETURNING'].includes(order.status)
       const netPayout = isCancelled ? 0 : Math.max(0, netSubtotal - commAmount)
       const grossProfit = isCancelled ? 0 : (netPayout - itemCOGS)
 
@@ -498,7 +498,7 @@ export const ShopInvoicesTab: React.FC<ShopInvoicesTabProps> = ({ user, token, s
                   const netSubtotal = Math.max(0, itemSubtotal - shopDiscount)
                   const commRate = (order as any).commissionRate ?? commissionRate
                   const commAmount = Math.round(netSubtotal * (commRate / 100))
-                  const isCancelled = ['CANCELLED', 'REFUNDED', 'RETURNED'].includes(order.status)
+                  const isCancelled = ['CANCELLED', 'REFUNDED', 'RETURNED', 'RETURNING'].includes(order.status)
                   const netPayout = isCancelled ? 0 : Math.max(0, netSubtotal - commAmount)
                   const grossProfit = isCancelled ? 0 : (netPayout - itemCOGS)
 

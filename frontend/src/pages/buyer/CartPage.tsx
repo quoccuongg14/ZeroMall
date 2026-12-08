@@ -11,6 +11,7 @@ import { PlatformVoucherModal } from '../../components/buyer/PlatformVoucherModa
 import type { ShippingAddress } from '../../models/address.model'
 import { ZeroMallLogoMark } from '../../components/common/ZeroMallLogo'
 import { trackUserEngagement } from '../../services/ai-recommendation.service'
+import { DEFAULT_VIETQR_EXPIRE_MINUTES, getOrderPaymentDeadline } from '../../utils/paymentExpiry'
 
 export const VIETNAM_PROVINCES = [
   "Thành phố Hà Nội",
@@ -324,16 +325,28 @@ export const CartPage: React.FC<CartPageProps> = ({
   const [sepayMemo, setSepayMemo] = useState('')
   const [sepayBankInfo, setSepayBankInfo] = useState<any>(null)
   const [activeOrderId, setActiveOrderId] = useState<string>('')
+  const [sepayExpiresAt, setSepayExpiresAt] = useState<number | null>(null)
+  const [sepayExpired, setSepayExpired] = useState(false)
 
-  // Polling check trạng thái chuyển khoản Sepay
+  // Polling check trạng thái chuyển khoản Sepay (tự dừng khi hết hạn 15 phút)
   useEffect(() => {
     let intervalId: any
-    if (showSepayModal && activeOrderId) {
+    if (showSepayModal && activeOrderId && !sepayExpired) {
       intervalId = setInterval(async () => {
+        if (sepayExpiresAt && Date.now() >= sepayExpiresAt) {
+          setSepayExpired(true)
+          clearInterval(intervalId)
+          return
+        }
         try {
           const res = await fetch(`${API_BASE_URL}/payments/status/${activeOrderId}`)
           if (res.ok) {
             const data = await res.json()
+            if (data.status === 'EXPIRED' || data.status === 'FAILED') {
+              setSepayExpired(true)
+              clearInterval(intervalId)
+              return
+            }
             if (data.status === 'SUCCESS') {
               clearInterval(intervalId)
               setShowSepayModal(false)
@@ -370,7 +383,7 @@ export const CartPage: React.FC<CartPageProps> = ({
     return () => {
       if (intervalId) clearInterval(intervalId)
     }
-  }, [showSepayModal, activeOrderId, selectedShopVouchers, selectedCartItems])
+  }, [showSepayModal, activeOrderId, sepayExpired, sepayExpiresAt, selectedShopVouchers, selectedCartItems])
 
   // Calculations helpers
   const parsePrice = (priceVal: any): number => {
@@ -650,12 +663,11 @@ export const CartPage: React.FC<CartPageProps> = ({
   const baseShippingFee = dynamicShippingTotal
 
   // Kiểm tra giỏ hàng có Shop nào đã đăng ký gói Freeship Xtra không (100% dữ liệu thật từ DB)
-  const hasFreeshipXtraEligible = useMemo(() => {
-    return uniqueSelectedShops.some(shopId => {
-      const settings = shopsInfo[shopId]?.shippingSettings
-      return Boolean(settings?.hasFreeshipXtra)
-    })
-  }, [uniqueSelectedShops, shopsInfo])
+  const freeshipXtraShopIds = useMemo(
+    () => uniqueSelectedShops.filter(shopId => Boolean(shopsInfo[shopId]?.shippingSettings?.hasFreeshipXtra)),
+    [uniqueSelectedShops, shopsInfo]
+  )
+  const hasFreeshipXtraEligible = freeshipXtraShopIds.length > 0
 
   // Tổng phí ship của riêng các Shop đã đăng ký Freeship Xtra
   const freeshipXtraBaseShippingFee = useMemo(() => {
@@ -865,6 +877,7 @@ export const CartPage: React.FC<CartPageProps> = ({
         platformDiscountAmount: voucherDiscount || 0,
         platformShippingDiscount: shippingDiscount || 0,
         isFreeshipXtraVoucher,
+        freeshipXtraShopIds,
         platformVoucherCode: appliedPlatformCodes.length > 0 ? appliedPlatformCodes.join(', ') : null,
         appliedVoucherIds: appliedVoucherIds.length > 0 ? JSON.stringify(appliedVoucherIds) : null,
         voucherAmounts,
@@ -882,43 +895,48 @@ export const CartPage: React.FC<CartPageProps> = ({
       })
 
       if (!response.ok) {
-        throw new Error('Đặt hàng thất bại. Vui lòng thử lại.')
+        const errJson = await response.json().catch(() => ({}))
+        throw new Error(errJson.message || 'Đặt hàng thất bại. Vui lòng thử lại.')
       }
 
       const orderJson = await response.json()
       const orders = Array.isArray(orderJson) ? orderJson : [orderJson]
 
-      // Gọi API thanh toán cho TỪNG đơn hàng (1 đơn / 1 shop)
-      for (const ord of orders) {
-        const paymentResponse = await fetch(`${API_BASE_URL}/payments/charge`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            orderId: ord.id,
-            buyerId: user?.id || 'guest-buyer-id',
-            amount: ord.totalAmount,
-            paymentMethod
-          })
-        })
-
-        if (!paymentResponse.ok) {
-          const errJson = await paymentResponse.json()
-          throw new Error(errJson.message || 'Thanh toán thất bại. Vui lòng kiểm tra lại số dư ví!')
-        }
-      }
-
+      // Gọi API thanh toán cho TỪNG đơn hàng (1 đơn / 1 shop); nếu lỗi phải tự động hủy các đơn vừa tạo để hoàn kho & mã giảm giá
       try {
-        const appliedVoucherIds = Object.values(selectedShopVouchers).filter(Boolean)
-        if (appliedVoucherIds.length > 0) {
-          await fetch(`${API_BASE_URL}/discounts/use`, {
+        for (const ord of orders) {
+          const paymentResponse = await fetch(`${API_BASE_URL}/payments/charge`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ voucherIds: appliedVoucherIds })
+            body: JSON.stringify({
+              orderId: ord.id,
+              buyerId: user?.id || 'guest-buyer-id',
+              amount: ord.totalAmount,
+              paymentMethod
+            })
           })
+
+          if (!paymentResponse.ok) {
+            const errJson = await paymentResponse.json().catch(() => ({}))
+            throw new Error(errJson.message || 'Thanh toán thất bại. Vui lòng kiểm tra lại số dư ví!')
+          }
         }
-      } catch (e) {
-        console.error('Error updating shop voucher usage on checkout:', e)
+      } catch (payErr: any) {
+        await Promise.all(
+          orders.map((ord: any) =>
+            fetch(`${API_BASE_URL}/orders/${encodeURIComponent(ord.id)}/status`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                status: 'CANCELLED',
+                refundReason: 'Thanh toán không thành công - tự động hoàn kho và mã giảm giá',
+              }),
+            }).catch(() => {}),
+          ),
+        )
+        throw payErr
       }
+
       setSelectedShopVouchers({})
 
       if (paymentMethod === 'sepay') {
@@ -934,6 +952,11 @@ export const CartPage: React.FC<CartPageProps> = ({
             setSepayQrUrl(qr)
             setSepayBankInfo(config)
             setActiveOrderId(firstOrderId)
+            setSepayExpired(false)
+            setSepayExpiresAt(
+              getOrderPaymentDeadline(orders[0]?.createdAt) ||
+                Date.now() + DEFAULT_VIETQR_EXPIRE_MINUTES * 60 * 1000,
+            )
             setShowSepayModal(true)
           } else {
             throw new Error('Không thể tải cấu hình chuyển khoản ngân hàng.')
@@ -1136,7 +1159,12 @@ export const CartPage: React.FC<CartPageProps> = ({
         <SepayPaymentModal
           isOpen={showSepayModal}
           onClose={() => {
-            if (window.confirm('Đóng? Đơn hàng vẫn ở trạng thái "Chờ thanh toán". Bạn có thể vào Đơn mua để thanh toán lại sau.')) {
+            if (sepayExpired) {
+              setShowSepayModal(false)
+              goToPurchases()
+              return
+            }
+            if (window.confirm('Đóng? Đơn hàng vẫn ở trạng thái "Chờ thanh toán" trong 15 phút. Bạn có thể vào Đơn mua để thanh toán lại trước khi hết hạn.')) {
               setShowSepayModal(false)
               goToPurchases()
             }
@@ -1145,6 +1173,9 @@ export const CartPage: React.FC<CartPageProps> = ({
           qrUrl={sepayQrUrl}
           memo={sepayMemo}
           amount={grandTotal}
+          expiresAt={sepayExpiresAt}
+          expireMinutes={DEFAULT_VIETQR_EXPIRE_MINUTES}
+          onExpired={() => setSepayExpired(true)}
         />
       )}
 
@@ -1177,12 +1208,6 @@ export const CartPage: React.FC<CartPageProps> = ({
       <PlatformVoucherModal
         isOpen={showVoucherModal}
         onClose={() => setShowVoucherModal(false)}
-        userId={user?.id}
-        onVoucherClaimed={(voucherId) => {
-          setAllShopVouchers((prev) =>
-            prev.map((v) => (v.id === voucherId ? { ...v, isClaimed: true } : v)),
-          )
-        }}
         selectedShippingVoucher={selectedShippingVoucher}
         selectedOrderVoucher={selectedOrderVoucher}
         onSelectVouchers={(shippingV, orderV) => {

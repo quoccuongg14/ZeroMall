@@ -1,7 +1,13 @@
 import React, { useState, useEffect } from 'react';
+import { API_BASE_URL } from '../../config/api.config';
 import { returnService, type ReturnData } from '../../services/return.service';
 import { ReturnStockDecisionModal } from './ReturnStockDecisionModal';
 import { ReturnTrackingView } from '../buyer/ReturnTrackingView';
+import {
+  getDemoHelperPin,
+  isDemoFastDeliveryEnabled,
+  subscribeDemoHelper,
+} from '../../utils/demoHelperState';
 
 interface ShopReturnsTabProps {
   currentShop: any;
@@ -23,6 +29,12 @@ export const ShopReturnsTab: React.FC<ShopReturnsTabProps> = ({ currentShop }) =
   const [actionLoading, setActionLoading] = useState(false);
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
   const [selectedForTrackingModal, setSelectedForTrackingModal] = useState<ReturnData | null>(null);
+  const [fastDeliveryOn, setFastDeliveryOn] = useState<boolean>(() => isDemoFastDeliveryEnabled());
+
+  useEffect(() => {
+    setFastDeliveryOn(isDemoFastDeliveryEnabled());
+    return subscribeDemoHelper(() => setFastDeliveryOn(isDemoFastDeliveryEnabled()));
+  }, []);
 
   const fetchReturns = async () => {
     if (!currentShop?.id) return;
@@ -163,6 +175,40 @@ export const ShopReturnsTab: React.FC<ShopReturnsTabProps> = ({ currentShop }) =
 
   const handleOpenOriginalOrder = (orderId: string) => {
     window.location.href = `/seller?menu=orders&sub=all-orders&search=${orderId}`;
+  };
+
+  const handleFastForwardReturn = async (ret: ReturnData) => {
+    const pin = getDemoHelperPin();
+    if (!pin || !isDemoFastDeliveryEnabled()) {
+      alert('Vui lòng bật Chế độ Giao Nhanh Demo (Option/Alt + Shift + D) trước.');
+      return;
+    }
+    if (!window.confirm(`Tua nhanh kiện hoàn #${ret.returnNumber} về kho Shop (DELIVERED_TO_SELLER)?`)) {
+      return;
+    }
+    setActionLoading(true);
+    try {
+      const res = await fetch(
+        `${API_BASE_URL}/delivery/route-accounts/fast-forward-return/${encodeURIComponent(ret.id)}`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-demo-pin': pin,
+          },
+        },
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || 'Không thể tua nhanh kiện hàng hoàn.');
+      }
+      alert(`Đã đưa kiện hoàn ${data.returnTrackingNumber || ret.returnNumber} về kho Shop! Bạn có thể bấm Mở Kiện Hàng & Xử Lý Tồn Kho.`);
+      fetchReturns();
+    } catch (e: any) {
+      alert(e.message || 'Lỗi khi tua nhanh kiện hàng hoàn.');
+    } finally {
+      setActionLoading(false);
+    }
   };
 
   // Status badges
@@ -592,6 +638,18 @@ export const ShopReturnsTab: React.FC<ShopReturnsTabProps> = ({ currentShop }) =
                         🔍 Mở Kiện Hàng & Xử Lý Tồn Kho
                       </button>
                     )}
+
+                    {fastDeliveryOn &&
+                      ['RETURN_SHIPPING', 'RETURN_IN_TRANSIT', 'RETURN_AT_HUB'].includes(ret.status) && (
+                        <button
+                          type="button"
+                          disabled={actionLoading}
+                          onClick={() => handleFastForwardReturn(ret)}
+                          className="px-3.5 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-sm transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          ⚡ Tua nhanh hàng hoàn về Shop
+                        </button>
+                      )}
                   </div>
                 </div>
 

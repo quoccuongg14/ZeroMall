@@ -22,7 +22,7 @@ model Transaction {
 model Wallet {
   id            String              @id @default(uuid())
   buyerId       String              @unique
-  balance       Float               @default(5000000) // 5 triệu đồng mặc định để test
+  balance       Float               @default(0) // Mọi ví mới tạo bắt đầu từ 0đ
   onHoldBalance Float               @default(0) // Số dư đóng băng tạm giữ
   createdAt     DateTime            @default(now())
   updatedAt     DateTime            @updatedAt
@@ -43,16 +43,21 @@ model WalletTransaction {
 }
 
 model WithdrawRequest {
-  id             String   @id @default(uuid())
+  id             String    @id @default(uuid())
   shopId         String
   amount         Float
   bankName       String
   bankAccount    String
   accountName    String
-  status         String   @default("PENDING") // "PENDING" | "APPROVED" | "REJECTED"
-  idempotencyKey String?  @unique // Khóa chống nhân đôi yêu cầu rút tiền
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  status         String    @default("PENDING") // "PENDING" | "APPROVED" | "REJECTED"
+  idempotencyKey String?   @unique // Khóa chống nhân đôi yêu cầu rút tiền
+  processedBy    String?
+  processedAt    DateTime?
+  payoutChannel  String?
+  bankReference  String?
+  reviewNote     String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   @@index([shopId, status])
 }

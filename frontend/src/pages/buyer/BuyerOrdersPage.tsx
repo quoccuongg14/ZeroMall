@@ -101,6 +101,10 @@ export const BuyerOrdersPage: React.FC<BuyerOrdersPageProps> = ({ user, onBackTo
       case 'SELLER_DISPUTED':
       case 'CS_ARBITRATING':
         return { label: 'Tranh Chấp Khiếu Nại • CS Phân Xử', color: 'text-rose-700 bg-rose-50 border-rose-200' }
+      case 'RETURNING':
+        return { label: 'Đang Hoàn Về Shop (RTO)', color: 'text-amber-700 bg-amber-50 border-amber-200' }
+      case 'RETURNED':
+        return { label: 'Đã Hoàn Về Shop (RTO)', color: 'text-rose-700 bg-rose-50 border-rose-200' }
       case 'REFUNDED':
         return { label: 'Đã Hoàn Tiền Thành Công', color: 'text-emerald-700 bg-emerald-50 border-emerald-200' }
       case 'RETURN_REJECTED':
@@ -141,6 +145,7 @@ export const BuyerOrdersPage: React.FC<BuyerOrdersPageProps> = ({ user, onBackTo
       case 'REFUND_DISPUTED':
       case 'REFUNDED':
       case 'RETURNED':
+      case 'RETURNING':
         return 'REFUND'
       case 'CANCELLED':
       case 'CANCELED':

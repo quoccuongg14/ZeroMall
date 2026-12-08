@@ -8,21 +8,31 @@ generator client {
 }
 
 model User {
-  id           String    @id @default(uuid())
-  email        String    @unique
-  password     String
-  name         String
-  role         String // "BUYER", "ADMIN", "SHOP_OWNER", "SHOP_STAFF", "PLATFORM_SUPPORT"
-  status       String    @default("ACTIVE") // "ACTIVE" | "BLOCKED"
-  blockedUntil DateTime?
-  blockReason  String?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  id              String    @id @default(uuid())
+  email           String    @unique
+  password        String
+  name            String
+  role            String // "BUYER", "ADMIN", "SHOP_OWNER", "SHOP_STAFF", "PLATFORM_SUPPORT"
+  status          String    @default("ACTIVE") // "ACTIVE" | "BLOCKED"
+  blockedUntil    DateTime?
+  blockReason     String?
+  codFailCount    Int       @default(0)
+  codBlockedUntil DateTime?
+  codBlockReason  String?
+  lastCodFailAt   DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
-  avatar      String?
-  gender      String?
-  birthday    String?
-  phoneNumber String?
+  avatar              String?
+  gender              String?
+  birthday            String?
+  phoneNumber         String?
+  mustChangePassword  Boolean   @default(false)
+  emailVerified       Boolean   @default(false)
+  failedLoginAttempts Int       @default(0)
+  loginLockedUntil    DateTime?
+  lastLoginAt         DateTime?
+  lastLoginIp         String?
 
   // Mối quan hệ Nhân viên CSKH của shop (Nhiều nhân viên thuộc 1 Shop)
   shopId String?
@@ -43,28 +53,50 @@ model User {
 }
 
 model Shop {
-  id               String    @id @default(uuid())
-  name             String
-  logo             String?
-  description      String?
-  ownerId          String    @unique
-  owner            User      @relation("ShopOwner", fields: [ownerId], references: [id], onDelete: Cascade)
-  staff            User[]    @relation("ShopStaff")
-  responseRate     Int       @default(100)
-  responseTime     String    @default("trong vài giờ")
-  status           String    @default("DRAFT") // "DRAFT" | "PENDING_APPROVAL" | "APPROVED" | "REJECTED" | "BLOCKED"
-  blockedUntil     DateTime?
-  blockReason      String?
-  email            String?
-  phoneNumber      String?
-  pickupAddress    String?   @db.Text
-  shippingSettings String?   @db.Text
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  id                    String    @id @default(uuid())
+  name                  String
+  logo                  String?
+  description           String?
+  ownerId               String    @unique
+  owner                 User      @relation("ShopOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  staff                 User[]    @relation("ShopStaff")
+  responseRate          Int       @default(100)
+  responseTime          String    @default("trong vài giờ")
+  status                String    @default("DRAFT") // "DRAFT" | "PENDING_APPROVAL" | "APPROVED" | "REJECTED" | "BLOCKED"
+  blockedUntil          DateTime?
+  blockReason           String?
+  penaltyPoints         Int       @default(0)
+  lateDispatchCount     Int       @default(0)
+  sellerCancelCount     Int       @default(0)
+  lostDisputeCount      Int       @default(0)
+  penaltyTier           String    @default("GOOD") // "GOOD" | "WARNING" | "RESTRICTED" | "SEVERE"
+  flashSaleBlockedUntil DateTime?
+  lastPenaltyAt         DateTime?
+  email                 String?
+  phoneNumber           String?
+  pickupAddress         String?   @db.Text
+  shippingSettings      String?   @db.Text
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
 
   // Người dùng theo dõi shop này
   followers      ShopFollow[]
   updateRequests ShopUpdateRequest[]
+  penaltyRecords ShopPenaltyRecord[]
+}
+
+model ShopPenaltyRecord {
+  id          String   @id @default(uuid())
+  shopId      String
+  shop        Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  points      Int
+  reasonType  String // "SLA_48H_EXPIRED" | "SELLER_CANCEL" | "DISPUTE_LOST" | "CS_MANUAL_PENALTY" | "CS_APPEAL_FORGIVE"
+  orderId     String?
+  description String
+  actor       String   @default("Hệ thống SLA ZeroMall")
+  createdAt   DateTime @default(now())
+
+  @@index([shopId, createdAt])
 }
 
 model ShopFollow {
@@ -126,4 +158,18 @@ model ShopUpdateRequest {
 
   @@index([shopId])
   @@index([status])
+}
+
+model EmailOtp {
+  id        String    @id @default(uuid())
+  email     String
+  purpose   String
+  codeHash  String
+  attempts  Int       @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([email, purpose])
+  @@index([expiresAt])
 }

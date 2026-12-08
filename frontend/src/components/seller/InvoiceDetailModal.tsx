@@ -339,7 +339,7 @@ export const InvoiceDetailModal: React.FC<InvoiceDetailModalProps> = ({
                 <div className="flex justify-between items-center text-emerald-700 font-black text-sm pt-1">
                   <span>Doanh thu thực thu về Ví Shop:</span>
                   <span className="text-base text-emerald-600">
-                    {['CANCELLED', 'REFUNDED', 'RETURNED'].includes(order.status) ? '0đ (Đã hủy)' : formatVND(netPayout)}
+                    {['CANCELLED', 'REFUNDED', 'RETURNED', 'RETURNING'].includes(order.status) ? '0đ (Đã hủy/hoàn)' : formatVND(netPayout)}
                   </span>
                 </div>
               </div>

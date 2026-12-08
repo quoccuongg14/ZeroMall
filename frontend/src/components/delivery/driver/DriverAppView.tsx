@@ -57,6 +57,13 @@ export interface DriverAppViewProps {
       }
     }>
     trackingLogs: Array<{ status: string; title: string; description: string; timestamp: string }>
+    attempts?: Array<{
+      id: string
+      attemptNumber: number
+      failureReason: string
+      note?: string
+      createdAt: string
+    }>
   }>
   onRefresh: () => void
   onUpdateStatus: (shipmentId: string, status: string, failureReason?: string, proofImage?: string) => Promise<void>
@@ -461,7 +468,12 @@ export const DriverAppView: React.FC<DriverAppViewProps> = ({
   }
 
   // ── Delivery fail modal ──
-  const [failModal, setFailModal] = useState<{ id: string; trackingNumber: string } | null>(null)
+  const [failModal, setFailModal] = useState<{
+    id: string
+    trackingNumber: string
+    attemptsCount: number
+    codAmount: number
+  } | null>(null)
 
   const myShipments = shipments.filter((s) => s.assignments?.some(isMyAssignment))
 
@@ -494,12 +506,13 @@ export const DriverAppView: React.FC<DriverAppViewProps> = ({
   )
 
   // 2. Đơn giao hàng Last-Mile:
-  // CHỈ lấy các đơn mà tài xế này ĐƯỢC PHÂN CÔNG GIAO HÀNG (DELIVERY) và đang active!
-  // Tuyệt đối không hiển thị nếu đơn được phân công cho tài xế bưu cục khác
+  // CHỈ lấy các đơn mà tài xế này ĐƯỢC PHÂN CÔNG GIAO HÀNG (DELIVERY) và đang active
+  // hoặc đã giao thất bại < 3 lần để tài xế có thể xuất kho giao lại!
   const deliveryTasks = shipments.filter(
     (s) =>
       s.status !== 'CANCELLED' &&
-      ['DELIVERY_ASSIGNED', 'OUT_FOR_DELIVERY'].includes(s.status) &&
+      (['DELIVERY_ASSIGNED', 'OUT_FOR_DELIVERY'].includes(s.status) ||
+        (s.status === 'DELIVERY_FAILED' && (s.attempts?.length || 0) < 3)) &&
       s.assignments?.some(
         (a) =>
           a.type === 'DELIVERY' &&
@@ -535,10 +548,10 @@ export const DriverAppView: React.FC<DriverAppViewProps> = ({
       )
   )
 
-  // 5. Đơn giao thất bại bởi tài xế này
+  // 5. Đơn giao thất bại hoặc đã chuyển hoàn RTO bởi tài xế này
   const failedTasks = shipments.filter(
     (s) =>
-      s.status === 'DELIVERY_FAILED' &&
+      ['DELIVERY_FAILED', 'RETURNING', 'RETURNED'].includes(s.status) &&
       s.assignments?.some((a) => a.type === 'DELIVERY' && isMyAssignment(a))
   )
 
@@ -641,7 +654,14 @@ export const DriverAppView: React.FC<DriverAppViewProps> = ({
               onDeliverReturnToSeller={handleDriverDeliverReturnToSeller}
               onUpdateStatus={onUpdateStatus}
               actionLoading={actionLoading}
-              onShowFailModal={(s) => setFailModal({ id: s.id, trackingNumber: s.trackingNumber })}
+              onShowFailModal={(s) =>
+                setFailModal({
+                  id: s.id,
+                  trackingNumber: s.trackingNumber,
+                  attemptsCount: s.attempts?.length || 0,
+                  codAmount: s.codAmount || 0,
+                })
+              }
               isOnline={driverState === 'ONLINE'}
               onOpenCheckIn={() => setShowCheckInModal(true)}
             />
@@ -708,6 +728,8 @@ export const DriverAppView: React.FC<DriverAppViewProps> = ({
         <DriverDeliveryFailModal
           trackingNumber={failModal.trackingNumber}
           shipmentId={failModal.id}
+          currentAttemptsCount={failModal.attemptsCount}
+          codAmount={failModal.codAmount}
           onClose={() => setFailModal(null)}
           onSubmit={(shipmentId, reason) => {
             onUpdateStatus(shipmentId, 'DELIVERY_FAILED', reason)

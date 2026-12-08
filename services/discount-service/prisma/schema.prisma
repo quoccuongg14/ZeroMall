@@ -18,9 +18,10 @@ model Voucher {
   value        Float
   minSpend     Float
   maxDiscount  Float?
-  usageLimit   Int
-  usedCount    Int      @default(0)
-  budgetLimit  Float?   // Ngân sách tối đa (VNĐ), null = không giới hạn theo tiền
+  usageLimit       Int
+  usedCount        Int      @default(0)
+  monthlyUserLimit Int?     // Số lượt tối đa mỗi khách được dùng trong 1 tháng (VD: 6 lượt Freeship Xtra/tháng; null = 1 lần/khách)
+  budgetLimit      Float?   // Ngân sách tối đa (VNĐ), null = không giới hạn theo tiền
   budgetUsed   Float    @default(0) // Tổng số tiền đã chi thực tế (VNĐ)
   targetUserId String?  // ID của user được cấp riêng (Goodwill Compensation Voucher CSKH)
   isClaimable  Boolean  @default(false) // Voucher khung giờ vàng cần bấm Lưu vào ví (Claimable)

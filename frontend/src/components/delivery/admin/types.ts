@@ -37,6 +37,14 @@ export interface Assignment {
   }
 }
 
+export interface DeliveryAttemptInfo {
+  id: string
+  attemptNumber: number
+  failureReason: string
+  note?: string
+  createdAt: string
+}
+
 export interface Shipment {
   id: string
   orderId: string
@@ -55,6 +63,7 @@ export interface Shipment {
   currentHub?: { id?: string; name: string; code: string; type?: string }
   package?: PackageInfo
   assignments?: Assignment[]
+  attempts?: DeliveryAttemptInfo[]
   trackingLogs: TrackingLog[]
   podImageUrl?: string
   deliveryNote?: string

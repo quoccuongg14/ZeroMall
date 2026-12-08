@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { formatCurrencyVND } from '../../../utils/formatters'
 import { addOutfitBundleToCart } from '../../../utils/cartBundleHelper'
-import { loadSavedBodyProfile, predictProductSize } from '../../../utils/sizePredictor'
+import { type BodyProfile, loadSavedBodyProfile, predictProductSize } from '../../../utils/sizePredictor'
 import type { Product } from '../FlashSale'
 
 export interface OutfitItem {
@@ -33,6 +33,8 @@ interface ProductOutfitModalProps {
   product: Product
   outfits: ScoredOutfitBundle[]
   isLoading: boolean
+  bodyProfile?: BodyProfile | null
+  onEditBodyProfile?: () => void
   onAddToCart?: (product: Product, quantity: number, variant: string) => void
   onOpenTryOnModal?: (bundle?: ScoredOutfitBundle) => void
 }
@@ -50,6 +52,8 @@ export const ProductOutfitModal: React.FC<ProductOutfitModalProps> = ({
   product,
   outfits,
   isLoading,
+  bodyProfile: bodyProfileProp,
+  onEditBodyProfile,
   onAddToCart,
   onOpenTryOnModal,
 }) => {
@@ -60,7 +64,7 @@ export const ProductOutfitModal: React.FC<ProductOutfitModalProps> = ({
   const hasLoggedUser = Boolean(localStorage.getItem('zm_user'))
   if (!isOpen || !hasLoggedUser) return null
 
-  const bodyProfile = loadSavedBodyProfile()
+  const bodyProfile = bodyProfileProp || loadSavedBodyProfile()
 
   const showToast = (msg: string) => {
     setToastMsg(msg)
@@ -148,12 +152,27 @@ export const ProductOutfitModal: React.FC<ProductOutfitModalProps> = ({
                 Ưu Đãi Combo Giảm 8%
               </span>
             </div>
-            <p className="text-xs text-slate-500 mt-1 truncate max-w-2xl">
-              Phối chuẩn quanh: <strong className="text-slate-700">{product.name}</strong> • Gợi ý theo vóc dáng{' '}
-              <strong className="text-slate-700">
-                {bodyProfile.heightCm}cm • {bodyProfile.weightKg}kg
-              </strong>
-            </p>
+            <div className="text-xs text-slate-500 mt-1 flex items-center gap-2 flex-wrap">
+              <span className="truncate max-w-md">
+                Phối chuẩn quanh: <strong className="text-slate-700">{product.name}</strong>
+              </span>
+              <span>•</span>
+              <span>
+                Vóc dáng:{' '}
+                <strong className="text-slate-700">
+                  {bodyProfile.heightCm}cm • {bodyProfile.weightKg}kg ({bodyProfile.gender === 'female' ? 'Nữ' : 'Nam'})
+                </strong>
+              </span>
+              {onEditBodyProfile && (
+                <button
+                  type="button"
+                  onClick={onEditBodyProfile}
+                  className="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-indigo-50 text-slate-600 hover:text-indigo-700 border border-slate-200 text-[10px] font-bold transition cursor-pointer"
+                >
+                  ✏️ Đổi số đo
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
