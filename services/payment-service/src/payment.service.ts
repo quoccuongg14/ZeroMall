@@ -90,7 +90,34 @@ export class PaymentService implements OnModuleInit {
       });
     }
 
-    return wallet;
+    let netOnHoldBalance = wallet.onHoldBalance || 0;
+    let estimatedOnHoldCommission = 0;
+
+    if ((wallet.onHoldBalance || 0) > 0) {
+      const heldEscrows = await this.prisma.escrowTransaction.findMany({
+        where: {
+          shopId: buyerId,
+          status: { in: ['HELD', 'DISPUTE_FROZEN'] },
+        },
+        select: { amount: true, commissionRate: true },
+      });
+
+      if (heldEscrows.length > 0) {
+        const netSum = heldEscrows.reduce((sum, esc) => {
+          const amt = Number(esc.amount || 0);
+          const rate = Number(esc.commissionRate || 0);
+          return sum + Math.max(0, amt * (1 - rate / 100));
+        }, 0);
+        netOnHoldBalance = Math.round(netSum);
+        estimatedOnHoldCommission = Math.max(0, Math.round((wallet.onHoldBalance || 0) - netOnHoldBalance));
+      }
+    }
+
+    return {
+      ...wallet,
+      netOnHoldBalance,
+      estimatedOnHoldCommission,
+    };
   }
 
   async deposit(dto: DepositDto) {
@@ -1669,6 +1696,18 @@ export class PaymentService implements OnModuleInit {
 
     const buyerWallet = await this.getWallet(buyerId);
 
+    // Guard chống hoàn tiền trùng lặp (idempotency)
+    if (escrow && escrow.status === 'REFUNDED') {
+      console.log(`[Payment] Order #${orderId} escrow is already REFUNDED. Skipping duplicate return refund.`);
+      return {
+        success: true,
+        skipped: true,
+        type: 'ALREADY_REFUNDED',
+        refundedAmount: 0,
+        buyerBalance: buyerWallet.balance,
+      };
+    }
+
     // Trường hợp 1: Escrow đang được giữ (HELD hoặc DISPUTE_FROZEN)
     if (escrow && (escrow.status === 'HELD' || escrow.status === 'DISPUTE_FROZEN')) {
       return await this.prisma.$transaction(async (tx) => {
@@ -1903,8 +1942,27 @@ export class PaymentService implements OnModuleInit {
       });
     }
 
-    // Trường hợp 3: Hoàn tiền trực tiếp
+    // Trường hợp 3: Hoàn tiền trực tiếp (khi chưa có Escrow)
     return await this.prisma.$transaction(async (tx) => {
+      const existingDirectRefund = await tx.walletTransaction.findFirst({
+        where: {
+          walletId: buyerWallet.id,
+          type: 'REFUND',
+          status: 'SUCCESS',
+          description: { contains: `#${orderId}` },
+        },
+      });
+      if (existingDirectRefund) {
+        console.log(`[Payment] Direct refund already processed for order #${orderId}. Skipping duplicate.`);
+        return {
+          success: true,
+          skipped: true,
+          type: 'ALREADY_REFUNDED',
+          refundedAmount: 0,
+          buyerBalance: buyerWallet.balance,
+        };
+      }
+
       const updatedBuyerWallet = await tx.wallet.update({
         where: { id: buyerWallet.id },
         data: { balance: { increment: refundAmount } },

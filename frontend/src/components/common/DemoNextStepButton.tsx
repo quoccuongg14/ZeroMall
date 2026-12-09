@@ -31,6 +31,14 @@ interface NextStepResponse {
     trackingNumber: string;
     status: string;
   } | null;
+  activeReturn?: {
+    id: string;
+    returnNumber: string;
+    status: string;
+    resolution: string;
+    refundAmount: number;
+    returnTrackingNumber?: string | null;
+  } | null;
   stage: {
     step: number;
     stageKey: string;
@@ -160,6 +168,53 @@ export const DemoNextStepButton: React.FC<DemoNextStepButtonProps> = ({
       notifyDemoOrderUpdated(data.orderId || targetId);
     } catch (err: any) {
       setError(err.message || 'Lỗi khi tua nhanh vận đơn.');
+    } finally {
+      setFastForwarding(false);
+    }
+  };
+
+  const handleFastForwardReturn = async () => {
+    const pin = getDemoHelperPin();
+    const returnId = hint?.activeReturn?.id;
+    if (!pin || !returnId || fastForwarding) return;
+    setFastForwarding(true);
+    setError(null);
+    setFastMsg(null);
+    try {
+      const res = await fetch(
+        `${API_BASE_URL}/delivery/route-accounts/fast-forward-return/${encodeURIComponent(returnId)}`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-demo-pin': pin,
+          },
+          body: JSON.stringify({ completeRefund: true, restockAction: 'RESTOCK' }),
+        },
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || 'Không thể rút gọn hoàn đơn.');
+      }
+      setFastMsg(
+        `Đã hoàn tất hoàn đơn ${data.returnTrackingNumber || data.returnNumber}: Bàn giao về Shop, hoàn ${Number(
+          data.refundAmount || 0,
+        ).toLocaleString('vi-VN')}đ cho Khách & thu hồi tiền Shop.`,
+      );
+      const targetId = hint?.order?.id || identifier;
+      const qs = new URLSearchParams();
+      if (portal) qs.set('portal', portal);
+      if (hubId) qs.set('hubId', hubId);
+      const hintRes = await fetch(
+        `${API_BASE_URL}/delivery/route-accounts/next-step/${encodeURIComponent(targetId)}?${qs.toString()}`,
+        { headers: { 'x-demo-pin': pin } },
+      );
+      if (hintRes.ok) {
+        setHint(await hintRes.json());
+      }
+      notifyDemoOrderUpdated(data.orderId || targetId);
+    } catch (err: any) {
+      setError(err.message || 'Lỗi khi rút gọn hoàn đơn.');
     } finally {
       setFastForwarding(false);
     }
@@ -324,6 +379,7 @@ export const DemoNextStepButton: React.FC<DemoNextStepButtonProps> = ({
 
               {hint?.shipment &&
                 !hint.completed &&
+                !hint.activeReturn &&
                 hint.shipment.status !== 'DELIVERED' &&
                 hint.shipment.status !== 'CANCELLED' && (
                   <button
@@ -337,6 +393,19 @@ export const DemoNextStepButton: React.FC<DemoNextStepButtonProps> = ({
                       : '⚡ Tua nhanh hoàn tất Express (Đã giao)'}
                   </button>
                 )}
+
+              {hint?.activeReturn && hint.activeReturn.status !== 'COMPLETED' && (
+                <button
+                  type="button"
+                  disabled={fastForwarding}
+                  onClick={handleFastForwardReturn}
+                  className="w-full py-2 px-3 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                >
+                  {fastForwarding
+                    ? 'Đang xử lý hoàn đơn & hoàn tiền...'
+                    : '⚡ Rút gọn hoàn đơn (Về Shop & Hoàn tiền)'}
+                </button>
+              )}
 
               <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-400">
                 <button

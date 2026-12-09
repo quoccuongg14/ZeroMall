@@ -140,12 +140,10 @@ export const ShopRevenue: React.FC<ShopRevenueProps> = ({ user, token, shopDetai
         return
       }
 
-      totalOrdersCount++
       // GMV = Tổng tiền hàng bán (tiền SP của Shop)
       const itemSubtotal = order.items.reduce((sum, item) => sum + item.price * item.quantity, 0)
       const shopDiscount = (order as any).shopDiscountAmount || 0
       const netSubtotal = Math.max(0, itemSubtotal - shopDiscount)
-      totalGMV += itemSubtotal
 
       // Chiết khấu sàn (%) tính trên giá trị tiền hàng SP của Shop (không tính phí ship)
       const commRate = (order as any).commissionRate ?? commissionRate
@@ -163,18 +161,10 @@ export const ShopRevenue: React.FC<ShopRevenueProps> = ({ user, token, shopDetai
         freeshipXtraFee = Math.min(grossAfterComm, freeshipXtraFee)
       }
 
-      totalCommission += commAmount + freeshipXtraFee
-
       // Doanh thu thực nhận về ví Shop
       const netRevenue = grossAfterComm - freeshipXtraFee
 
-      if (order.status === 'COMPLETED') {
-        releasedRevenue += netRevenue
-        releasedCount++
-      } else if (order.status === 'DELIVERED') {
-        heldRevenue += netRevenue
-        heldCount++
-      } else if ([
+      const isDisputeOrReturn = [
         'RETURN_REQUESTED',
         'RETURN_PENDING',
         'RETURN_APPROVED',
@@ -185,16 +175,32 @@ export const ShopRevenue: React.FC<ShopRevenueProps> = ({ user, token, shopDetai
         'REFUND_PENDING',
         'REFUND_DISPUTED',
         'RETURN_DISPUTED'
-      ].includes(order.status)) {
+      ].includes(order.status)
+
+      if (isDisputeOrReturn) {
+        // Đơn đang khiếu nại / đã duyệt đổi trả: đóng băng chờ hoàn tất trả hàng, KHÔNG tính vào GMV & Doanh thu thực thu
         frozenDisputeRevenue += netRevenue
         frozenDisputeCount++
+        return
+      }
+
+      totalOrdersCount++
+      totalGMV += itemSubtotal
+      totalCommission += commAmount + freeshipXtraFee
+
+      if (order.status === 'COMPLETED') {
+        releasedRevenue += netRevenue
+        releasedCount++
+      } else if (order.status === 'DELIVERED') {
+        heldRevenue += netRevenue
+        heldCount++
       } else {
         inTransitRevenue += netRevenue
         inTransitCount++
       }
     })
 
-    const netEstimatedRevenue = releasedRevenue + heldRevenue + frozenDisputeRevenue + inTransitRevenue
+    const netEstimatedRevenue = releasedRevenue + heldRevenue + inTransitRevenue
 
     return {
       totalGMV,
@@ -377,6 +383,11 @@ export const ShopRevenue: React.FC<ShopRevenueProps> = ({ user, token, shopDetai
             <p className="text-[10px] text-slate-500 font-semibold mt-0.5">
               Đã giải ngân: {formatPrice(metrics.releasedRevenue)} · Tạm giữ: {formatPrice(metrics.heldRevenue)}
             </p>
+            {metrics.frozenDisputeRevenue > 0 && (
+              <p className="text-[10px] text-amber-700 font-bold mt-0.5">
+                Đóng băng đổi trả/khiếu nại: {formatPrice(metrics.frozenDisputeRevenue)} ({metrics.frozenDisputeCount} đơn)
+              </p>
+            )}
           </div>
         </div>
       </div>

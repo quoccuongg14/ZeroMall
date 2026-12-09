@@ -444,7 +444,7 @@ export const BuyerOrderDetail: React.FC<BuyerOrderDetailProps> = ({
               </div>
               <div className="text-right">
                 <span className="font-mono text-xs font-bold text-slate-600">
-                  {trackingData?.trackingNumber || (order as any).trackingNumber || 'ZMX' + order.id.slice(0, 10)}
+                  {trackingData?.trackingNumber || (order as any).trackingNumber || 'Chờ Shop bàn giao ĐVVC'}
                 </span>
               </div>
             </div>
@@ -519,8 +519,10 @@ export const BuyerOrderDetail: React.FC<BuyerOrderDetailProps> = ({
                 </>
               ) : (
                 <div className="text-xs text-slate-500 space-y-1">
-                  <p className="font-semibold text-slate-700">Đang chuẩn bị hàng tại kho người bán</p>
-                  <p className="text-[11px] text-slate-400">Hệ thống ZMX sẽ cập nhật lộ trình ngay khi Shipper lấy hàng.</p>
+                  <p className="font-semibold text-slate-700">Chờ người bán xác nhận & chuẩn bị hàng</p>
+                  <p className="text-[11px] text-slate-400">
+                    Hệ thống ZeroExpress sẽ tạo mã vận đơn và điều phối tài xế đến lấy hàng ngay khi Shop bấm bàn giao.
+                  </p>
                 </div>
               )}
             </div>

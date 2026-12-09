@@ -405,14 +405,41 @@ export const DriverAppView: React.FC<DriverAppViewProps> = ({
 
   // Xử lý khi tài xế hoặc bưu cục hoàn tất bàn giao kiện hàng hoàn về Shop (hoặc test nhập kho)
   const handleDriverDeliverReturnToSeller = async (ret: ReturnData) => {
-    if (!window.confirm(`[MÔ PHỎNG TEST] Xác nhận bưu kiện hoàn #${ret.returnTrackingNumber || ret.returnNumber} đã được bàn giao nhập kho Bưu Cục hoặc giao tới Người Bán?`)) return
+    if (!window.confirm(`Xác nhận bàn giao kiện hoàn #${ret.returnTrackingNumber || ret.returnNumber} về kho Người Bán?`)) return
     try {
       await returnService.markDeliveredToSeller(ret.id)
-      alert('Đã xác nhận bàn giao hàng hoàn thành công!')
+      alert('Đã xác nhận bàn giao hàng hoàn về kho Shop thành công!')
       fetchReturnPickups()
       onRefresh()
     } catch (e: any) {
       alert(e.message || 'Lỗi bàn giao hàng hoàn')
+    }
+  }
+
+  // Bước rút gọn cho Shipper: lấy hàng hoàn thành công & bàn giao về Shop luôn (tùy chọn hoàn tiền + thu hồi tiền Shop)
+  const handleDriverQuickHandoverReturn = async (ret: ReturnData, autoCompleteRefund: boolean) => {
+    const code = ret.returnTrackingNumber || ret.returnNumber
+    const refundFormatted = (ret.refundAmount || 0).toLocaleString('vi-VN') + 'đ'
+    const confirmMsg = autoCompleteRefund
+      ? `Xác nhận hoàn tất quy trình rút gọn cho đơn hoàn #${code}?\n\nHệ thống sẽ tự động:\n1. Ghi nhận lấy hàng & bàn giao về kho Shop\n2. Hoàn ${refundFormatted} về ví Khách hàng\n3. Thu hồi tiền đóng băng / ví Shop & nhập lại tồn kho`
+      : `Xác nhận bàn giao kiện hoàn #${code} trực tiếp về kho Shop (chờ Shop mở kiện kiểm tra)?`
+
+    if (!window.confirm(confirmMsg)) return
+
+    try {
+      const driverName = effectiveProfile?.name || currentUser?.name || 'ZMX'
+      const driverPhone = effectiveProfile?.phone || currentUser?.phoneNumber || ''
+      const res = await returnService.quickHandoverToSeller(ret.id, {
+        driverId: effectiveProfile?.id,
+        note: `Tài xế ${driverName}${driverPhone ? ` (${driverPhone})` : ''} thu hồi & bàn giao hoàn đơn về Shop`,
+        autoCompleteRefund,
+        restockAction: 'RESTOCK',
+      })
+      alert(res.message || 'Đã xử lý hoàn đơn thành công!')
+      fetchReturnPickups()
+      onRefresh()
+    } catch (e: any) {
+      alert(e.message || 'Lỗi khi xử lý bàn giao hoàn đơn')
     }
   }
 
@@ -652,6 +679,7 @@ export const DriverAppView: React.FC<DriverAppViewProps> = ({
               onSubTabChange={(tab) => setOrdersSubTab(tab)}
               onConfirmReturnPickup={handleDriverConfirmReturnPickup}
               onDeliverReturnToSeller={handleDriverDeliverReturnToSeller}
+              onQuickHandoverReturn={handleDriverQuickHandoverReturn}
               onUpdateStatus={onUpdateStatus}
               actionLoading={actionLoading}
               onShowFailModal={(s) =>

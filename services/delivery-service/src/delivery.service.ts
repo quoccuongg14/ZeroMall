@@ -513,6 +513,15 @@ export class DeliveryService implements OnModuleInit, OnModuleDestroy {
               }],
             };
           }
+          // Tuyệt đối không tự tạo vận đơn hay điều phối tài xế khi Shop chưa xác nhận & bàn giao cho ĐVVC
+          if (['PENDING_PAYMENT', 'UNPAID', 'PENDING', 'PROCESSING', 'CONFIRMED'].includes(ord.status)) {
+            return {
+              orderId: ord.id,
+              status: 'WAITING_SELLER_HANDOVER',
+              trackingNumber: null,
+              trackingLogs: [],
+            };
+          }
           const itemsSummary = ord.items?.map((i: any) => `${i.name} x${i.quantity}`).join(', ');
           return this.createShipment({
             orderId: ord.id,
@@ -654,68 +663,85 @@ export class DeliveryService implements OnModuleInit, OnModuleDestroy {
           return a.activeCount - b.activeCount;
         });
 
-      // Priority 1: Khớp chính xác theo Quận/Huyện (district có cấu trúc)
-      if (lowerDistrict) {
-        matchedDriver = sortedDrivers.find((d) => {
-          const driverDistrict = normalizeLocationText(d.assignedDistrict);
-          if (driverDistrict && (lowerDistrict.includes(driverDistrict) || driverDistrict.includes(lowerDistrict))) {
-            return true;
-          }
-          if (d.operatingArea) {
-            const areas = d.operatingArea.split(',');
-            if (
-              areas.some((a) => {
-                const areaNorm = normalizeLocationText(a);
-                return areaNorm && (lowerDistrict.includes(areaNorm) || areaNorm.includes(lowerDistrict));
-              })
-            ) {
-              return true;
-            }
-          }
-          return false;
-        });
-      }
+        const hasWholeTerm = (haystack: string, needle: string): boolean => {
+          if (!haystack || !needle || needle.length < 3) return false;
+          const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          return new RegExp(`(?:^|\\s)${escaped}(?:\\s|$)`).test(haystack);
+        };
 
-      // Priority 2: Khớp theo chuỗi địa chỉ đầy đủ (fullAddress text search)
-      if (!matchedDriver && lowerFullAddr) {
-        matchedDriver = sortedDrivers.find((d) => {
-          const driverDistrict = normalizeLocationText(d.assignedDistrict);
-          if (driverDistrict && lowerFullAddr.includes(driverDistrict)) return true;
-          if (d.operatingArea) {
-            const areas = d.operatingArea.split(',');
-            if (
-              areas.some((a) => {
-                const areaNorm = normalizeLocationText(a);
-                return areaNorm && lowerFullAddr.includes(areaNorm);
-              })
-            ) {
-              return true;
-            }
-          }
-          return false;
-        });
-      }
-
-      // Priority 3: Khớp theo Tỉnh/Thành (province có cấu trúc hoặc trong fullAddress)
-      const provTarget = lowerProvince || lowerFullAddr;
-      if (!matchedDriver && provTarget) {
-        matchedDriver = sortedDrivers.find((d) => {
+        const provTarget = lowerProvince || lowerFullAddr;
+        const isDriverInTargetProvince = (d: any): boolean => {
+          if (!provTarget) return false;
           const driverProvince = normalizeLocationText(d.assignedProvince);
           const hubProvince = normalizeLocationText(d.hub?.province);
           return (
-            (driverProvince && (provTarget.includes(driverProvince) || (lowerProvince && driverProvince.includes(lowerProvince)))) ||
-            (hubProvince && (provTarget.includes(hubProvince) || (lowerProvince && hubProvince.includes(lowerProvince))))
+            (Boolean(driverProvince) &&
+              (hasWholeTerm(provTarget, driverProvince) ||
+                (Boolean(lowerProvince) && hasWholeTerm(driverProvince, lowerProvince)))) ||
+            (Boolean(hubProvince) &&
+              (hasWholeTerm(provTarget, hubProvince) ||
+                (Boolean(lowerProvince) && hasWholeTerm(hubProvince, lowerProvince))))
           );
-        });
-      }
+        };
 
-      // Priority 4: Khớp Hub cùng tỉnh/thành
-      if (!matchedDriver && provTarget) {
-        matchedDriver = sortedDrivers.find((d) => {
-          const hubProvince = normalizeLocationText(d.hub?.province);
-          return hubProvince && (hubProvince === lowerProvince || provTarget.includes(hubProvince));
-        });
-      }
+        // Bắt buộc lọc theo cùng Tỉnh/Thành trước khi khớp Quận/Huyện để không bao giờ gán nhầm tài xế tỉnh khác
+        const sameProvinceDrivers = provTarget ? sortedDrivers.filter(isDriverInTargetProvince) : [];
+        const searchPool = sameProvinceDrivers.length > 0 ? sameProvinceDrivers : lowerProvince ? [] : sortedDrivers;
+
+        // Priority 1: Khớp chính xác theo Quận/Huyện (district có cấu trúc)
+        if (lowerDistrict && searchPool.length > 0) {
+          matchedDriver = searchPool.find((d) => {
+            const driverDistrict = normalizeLocationText(d.assignedDistrict);
+            if (driverDistrict && (hasWholeTerm(lowerDistrict, driverDistrict) || hasWholeTerm(driverDistrict, lowerDistrict))) {
+              return true;
+            }
+            if (d.operatingArea) {
+              const areas = d.operatingArea.split(',');
+              if (
+                areas.some((a) => {
+                  const areaNorm = normalizeLocationText(a);
+                  return areaNorm && (hasWholeTerm(lowerDistrict, areaNorm) || hasWholeTerm(areaNorm, lowerDistrict));
+                })
+              ) {
+                return true;
+              }
+            }
+            return false;
+          });
+        }
+
+        // Priority 2: Khớp theo chuỗi địa chỉ đầy đủ (fullAddress text search)
+        if (!matchedDriver && lowerFullAddr && searchPool.length > 0) {
+          matchedDriver = searchPool.find((d) => {
+            const driverDistrict = normalizeLocationText(d.assignedDistrict);
+            if (driverDistrict && hasWholeTerm(lowerFullAddr, driverDistrict)) return true;
+            if (d.operatingArea) {
+              const areas = d.operatingArea.split(',');
+              if (
+                areas.some((a) => {
+                  const areaNorm = normalizeLocationText(a);
+                  return areaNorm && hasWholeTerm(lowerFullAddr, areaNorm);
+                })
+              ) {
+                return true;
+              }
+            }
+            return false;
+          });
+        }
+
+        // Priority 3: Khớp theo Tỉnh/Thành (province có cấu trúc hoặc trong fullAddress)
+        if (!matchedDriver && provTarget && sameProvinceDrivers.length > 0) {
+          matchedDriver = sameProvinceDrivers[0];
+        }
+
+        // Priority 4: Khớp Hub cùng tỉnh/thành
+        if (!matchedDriver && provTarget && searchPool.length > 0) {
+          matchedDriver = searchPool.find((d) => {
+            const hubProvince = normalizeLocationText(d.hub?.province);
+            return hubProvince && (hubProvince === lowerProvince || hasWholeTerm(provTarget, hubProvince));
+          });
+        }
     }
   }
 

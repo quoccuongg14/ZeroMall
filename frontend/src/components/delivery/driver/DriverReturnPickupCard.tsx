@@ -4,12 +4,14 @@ import type { ReturnData } from '../../../services/return.service';
 interface DriverReturnPickupCardProps {
   returnData: ReturnData;
   onConfirmPickup: (ret: ReturnData) => void;
+  onQuickHandoverAndRefund?: (ret: ReturnData) => void;
   actionLoading?: boolean;
 }
 
 export const DriverReturnPickupCard: React.FC<DriverReturnPickupCardProps> = ({
   returnData,
   onConfirmPickup,
+  onQuickHandoverAndRefund,
   actionLoading = false,
 }) => {
   const buyerName = returnData.shipment?.buyerName || 'Người Mua';
@@ -106,6 +108,18 @@ export const DriverReturnPickupCard: React.FC<DriverReturnPickupCardProps> = ({
         >
           <span>📷 Xác Nhận Đã Lấy Hàng Hoàn Từ Khách</span>
         </button>
+
+        {onQuickHandoverAndRefund && (
+          <button
+            type="button"
+            onClick={() => onQuickHandoverAndRefund(returnData)}
+            disabled={actionLoading}
+            title="Rút gọn toàn bộ quy trình: Thu hồi từ khách → Bàn giao về Shop → Hoàn tiền ví khách & Thu hồi tiền Shop"
+            className="col-span-2 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 disabled:opacity-50 text-white font-bold rounded-xl text-xs transition cursor-pointer shadow-xs flex items-center justify-center gap-1.5"
+          >
+            <span>⚡ Lấy Hàng & Bàn Giao Về Shop (Hoàn Tiền Luôn)</span>
+          </button>
+        )}
       </div>
     </div>
   );

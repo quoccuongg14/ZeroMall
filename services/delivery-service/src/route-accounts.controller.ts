@@ -48,8 +48,9 @@ export class RouteAccountsController {
   async fastForwardReturn(
     @Param('identifier') identifier: string,
     @Headers('x-demo-pin') pin?: string,
+    @Body() body?: { completeRefund?: boolean; restockAction?: 'RESTOCK' | 'SCRAP' },
   ) {
     this.routeAccountsService.verifyPin(pin);
-    return this.routeAccountsService.fastForwardReturnToSeller(identifier);
+    return this.routeAccountsService.fastForwardReturnToSeller(identifier, body);
   }
 }

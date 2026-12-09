@@ -626,6 +626,20 @@ export class ReturnDeliveryService {
       },
     });
 
+    if (ret.shipmentId) {
+      await this.prisma.deliveryAssignment.updateMany({
+        where: {
+          shipmentId: ret.shipmentId,
+          type: 'RETURN_PICKUP',
+          status: 'IN_PROGRESS',
+        },
+        data: {
+          status: 'COMPLETED',
+          completedAt: new Date(),
+        },
+      });
+    }
+
     await this.prisma.shipmentTracking.create({
       data: {
         shipmentId: ret.shipmentId,
@@ -639,6 +653,189 @@ export class ReturnDeliveryService {
     await this.syncOrderStatus(ret.orderId, 'DELIVERED_TO_SELLER');
 
     return updated;
+  }
+
+  /**
+   * Bước rút gọn cho Shipper thu hồi hoàn đơn:
+   * Ghi nhận đã lấy hàng từ Khách (nếu chưa) -> bàn giao về kho Shop (DELIVERED_TO_SELLER) -> đóng phân công Shipper,
+   * và nếu `autoCompleteRefund = true` thì hoàn tất hoàn tiền cho khách + thu hồi tiền bên Shop + nhập lại kho luôn.
+   */
+  async quickHandoverReturnToSeller(
+    id: string,
+    dto: {
+      driverId?: string;
+      note?: string;
+      autoCompleteRefund?: boolean;
+      restockAction?: 'RESTOCK' | 'SCRAP';
+    } = {},
+  ) {
+    const ret = await this.getReturnById(id);
+    if (['CANCELLED', 'REJECTED', 'COMPLETED'].includes(ret.status)) {
+      throw new BadRequestException(
+        `Yêu cầu trả hàng đang ở trạng thái [${ret.status}], không thể bàn giao hoàn đơn.`,
+      );
+    }
+
+    const now = new Date();
+    const yy = String(now.getFullYear()).slice(2);
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    const rand = Math.floor(1000 + Math.random() * 9000);
+    const returnTrackingNumber = ret.returnTrackingNumber || `RTX${yy}${mm}${dd}${rand}`;
+    const sellerInspectDeadline = new Date(now.getTime() + 48 * 60 * 60 * 1000);
+
+    let driverInfo = '';
+    if (dto.driverId) {
+      const driver = await this.prisma.driver.findUnique({ where: { id: dto.driverId } });
+      if (driver) {
+        driverInfo = ` (${driver.name}${driver.phone ? ` - ${driver.phone}` : ''})`;
+      }
+    }
+
+    if (ret.shipmentId) {
+      const existingLogs = await this.prisma.shipmentTracking.findMany({
+        where: { shipmentId: ret.shipmentId },
+        orderBy: { timestamp: 'asc' },
+      });
+      const existingStatuses = new Set(existingLogs.map((l) => (l.status || '').toUpperCase()));
+
+      const stagesToAdd: Array<{
+        status: string;
+        title: string;
+        description: string;
+        location: string;
+        offsetMs: number;
+      }> = [];
+
+      if (!existingStatuses.has('RETURN_IN_TRANSIT')) {
+        stagesToAdd.push({
+          status: 'RETURN_IN_TRANSIT',
+          title: 'Shipper ZMX đã thu hồi hàng hoàn từ Người Mua',
+          description: `Bưu tá ZMX${driverInfo} đã lấy kiện hàng hoàn #${returnTrackingNumber} và chuyển thẳng về kho Shop.`,
+          location: 'Trên tuyến thu hồi ZMX',
+          offsetMs: -120000,
+        });
+      }
+      if (!existingStatuses.has('RETURN_AT_HUB')) {
+        stagesToAdd.push({
+          status: 'RETURN_AT_HUB',
+          title: 'Kiện hàng hoàn đã qua đối soát bàn giao nhanh ZMX',
+          description: `Đã xác thực bàn giao rút gọn kiện hoàn #${returnTrackingNumber} về tuyến trả kho Người Bán.`,
+          location: 'Trung tâm bàn giao nhanh ZMX',
+          offsetMs: -60000,
+        });
+      }
+      if (!existingStatuses.has('DELIVERED_TO_SELLER')) {
+        stagesToAdd.push({
+          status: 'DELIVERED_TO_SELLER',
+          title: 'Hàng hoàn đã được bàn giao về kho Người Bán',
+          description: dto.autoCompleteRefund
+            ? `Shipper ZMX${driverInfo} đã bàn giao kiện hoàn #${returnTrackingNumber} về kho Người Bán và kích hoạt hoàn tiền tự động cho Người Mua.`
+            : `Shipper ZMX${driverInfo} đã bàn giao kiện hoàn #${returnTrackingNumber} về kho Người Bán. Người bán có 48 giờ để kiểm tra hàng.`,
+          location: 'Kho người bán',
+          offsetMs: 0,
+        });
+      }
+
+      for (const st of stagesToAdd) {
+        await this.prisma.shipmentTracking.create({
+          data: {
+            shipmentId: ret.shipmentId,
+            driverId: dto.driverId || null,
+            status: st.status,
+            title: st.title,
+            description: st.description,
+            location: st.location,
+            timestamp: new Date(now.getTime() + st.offsetMs),
+          },
+        });
+      }
+
+      const closed = await this.prisma.deliveryAssignment.updateMany({
+        where: {
+          shipmentId: ret.shipmentId,
+          type: 'RETURN_PICKUP',
+          status: 'IN_PROGRESS',
+        },
+        data: {
+          status: 'COMPLETED',
+          completedAt: now,
+        },
+      });
+
+      if (closed.count === 0 && dto.driverId) {
+        await this.prisma.deliveryAssignment.create({
+          data: {
+            shipmentId: ret.shipmentId,
+            driverId: dto.driverId,
+            type: 'RETURN_PICKUP',
+            status: 'COMPLETED',
+            completedAt: now,
+            note: dto.note || `Thu hồi & bàn giao rút gọn về Shop (${returnTrackingNumber})`,
+          },
+        });
+      }
+    }
+
+    if (dto.autoCompleteRefund) {
+      await this.executePaymentRefund(
+        ret.orderId,
+        ret.buyerId,
+        ret.sellerId,
+        ret.refundAmount,
+        ret.reason,
+      );
+
+      const updated = await this.prisma.return.update({
+        where: { id: ret.id },
+        data: {
+          status: 'COMPLETED',
+          returnTrackingNumber,
+          returnMethod: ret.returnMethod || 'ZMX_PICKUP',
+          sellerNote:
+            dto.note ||
+            `Shipper ZMX${driverInfo} thu hồi và bàn giao hàng hoàn về kho Shop (rút gọn hoàn tất & hoàn tiền)`,
+          completedAt: now,
+        },
+      });
+
+      await this.syncOrderStatus(ret.orderId, 'REFUNDED');
+
+      const restockAction = dto.restockAction || 'RESTOCK';
+      if (restockAction === 'RESTOCK') {
+        await this.restockReturnedItems(ret.returnNumber, ret.items);
+      }
+
+      return {
+        success: true,
+        status: 'COMPLETED',
+        returnTrackingNumber,
+        refundAmount: ret.refundAmount,
+        return: updated,
+        message:
+          'Đã thu hồi & bàn giao hàng hoàn về Shop, hoàn tiền về ví Khách hàng và thu hồi tiền bên Shop thành công!',
+      };
+    }
+
+    const updated = await this.prisma.return.update({
+      where: { id: ret.id },
+      data: {
+        status: 'DELIVERED_TO_SELLER',
+        returnTrackingNumber,
+        returnMethod: ret.returnMethod || 'ZMX_PICKUP',
+        sellerInspectDeadline,
+      },
+    });
+
+    await this.syncOrderStatus(ret.orderId, 'DELIVERED_TO_SELLER');
+
+    return {
+      success: true,
+      status: 'DELIVERED_TO_SELLER',
+      returnTrackingNumber,
+      return: updated,
+      message: `Đã bàn giao kiện hoàn #${returnTrackingNumber} về kho Người Bán thành công!`,
+    };
   }
 
   // Seller xác nhận đã nhận hàng hoàn và kiểm tra tình trạng
@@ -678,23 +875,8 @@ export class ReturnDeliveryService {
       await this.executePaymentRefund(ret.orderId, ret.buyerId, ret.sellerId, ret.refundAmount, ret.reason);
       await this.syncOrderStatus(ret.orderId, 'REFUNDED');
 
-      if (dto.restockAction === 'RESTOCK' && ret.items && ret.items.length > 0) {
-        try {
-          const productUrl = process.env.PRODUCT_SERVICE_URL || 'http://product-service:3002';
-          await fetch(`${productUrl}/products/restock`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              items: ret.items.map((i) => ({
-                productId: i.productId,
-                quantity: i.quantity,
-              })),
-            }),
-          });
-          this.logger.log(`Restocked items for return #${ret.returnNumber}`);
-        } catch (e) {
-          this.logger.error(`Failed to restock product stock: ${(e as Error).message}`);
-        }
+      if (dto.restockAction === 'RESTOCK') {
+        await this.restockReturnedItems(ret.returnNumber, ret.items);
       }
 
       return {
@@ -838,6 +1020,29 @@ export class ReturnDeliveryService {
     };
   }
 
+  private async restockReturnedItems(
+    returnNumber: string,
+    items?: Array<{ productId: string; quantity: number }>,
+  ) {
+    if (!items || items.length === 0) return;
+    try {
+      const productUrl = process.env.PRODUCT_SERVICE_URL || 'http://product-service:3002';
+      await fetch(`${productUrl}/products/restock`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          items: items.map((i) => ({
+            productId: i.productId,
+            quantity: i.quantity,
+          })),
+        }),
+      });
+      this.logger.log(`Restocked items for return #${returnNumber}`);
+    } catch (e) {
+      this.logger.error(`Failed to restock product stock: ${(e as Error).message}`);
+    }
+  }
+
   private async executePaymentRefund(
     orderId: string,
     buyerId: string,
@@ -845,9 +1050,10 @@ export class ReturnDeliveryService {
     refundAmount: number,
     reason?: string
   ) {
+    const paymentUrl = process.env.PAYMENT_SERVICE_URL || 'http://payment-service:3005';
+    let res: Response;
     try {
-      const paymentUrl = process.env.PAYMENT_SERVICE_URL || 'http://payment-service:3005';
-      const res = await fetch(`${paymentUrl}/payments/return-refund`, {
+      res = await fetch(`${paymentUrl}/payments/return-refund`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -858,14 +1064,21 @@ export class ReturnDeliveryService {
           reason,
         }),
       });
-      if (res.ok) {
-        this.logger.log(`Refunded ${refundAmount}đ to buyer ${buyerId} for order ${orderId}`);
-      } else {
-        const err = await res.json().catch(() => ({}));
-        this.logger.error(`Error executing payment refund: ${JSON.stringify(err)}`);
-      }
     } catch (e) {
-      this.logger.error(`Failed to call payment-service return-refund: ${(e as Error).message}`);
+      const msg = (e as Error).message;
+      this.logger.error(`Failed to call payment-service return-refund: ${msg}`);
+      throw new BadRequestException(`Không thể kết nối payment-service để hoàn tiền: ${msg}`);
     }
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      this.logger.error(`Error executing payment refund: ${JSON.stringify(data)}`);
+      throw new BadRequestException(
+        data?.message || `Hoàn tiền thất bại (${res.status}) cho đơn hàng #${orderId}`,
+      );
+    }
+
+    this.logger.log(`Refunded ${refundAmount}đ to buyer ${buyerId} for order ${orderId}`);
+    return data;
   }
 }

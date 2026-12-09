@@ -226,12 +226,9 @@ export const VisualSearchModal: React.FC<VisualSearchModalProps> = ({
                 <h3 className="text-sm sm:text-base font-black text-slate-800">
                   ZeroAI Visual Search • Tìm Kiếm Bằng Hình Ảnh
                 </h3>
-                <span className="text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-emerald-600 text-white shadow-3xs">
-                  Multimodal Vision
-                </span>
               </div>
               <p className="text-[11px] text-slate-500 font-medium">
-                Tải ảnh hoặc chụp trực tiếp sản phẩm, AI sẽ tự động phân tích kiểu dáng và tìm mẫu tương tự trên ZeroMall.
+                Tải ảnh hoặc chụp trực tiếp sản phẩm để tìm mẫu tương tự trên ZeroMall.
               </p>
             </div>
           </div>
@@ -287,7 +284,7 @@ export const VisualSearchModal: React.FC<VisualSearchModalProps> = ({
                         <div className="absolute inset-0 bg-emerald-500/10 backdrop-blur-[1px]"></div>
                         <div className="absolute bottom-2 left-1/2 -translate-x-1/2 px-3 py-1 bg-slate-900/80 backdrop-blur-md rounded-full text-[10px] font-bold text-emerald-400 flex items-center gap-1.5 border border-emerald-500/30">
                           <span className="animate-spin text-xs">✨</span>
-                          <span>ZeroAI Multimodal Vision đang quét...</span>
+                          <span>Đang phân tích hình ảnh...</span>
                         </div>
                       </div>
                     )}
@@ -372,61 +369,77 @@ export const VisualSearchModal: React.FC<VisualSearchModalProps> = ({
             {/* Right Area: AI Analysis & Product Results (7 cols) */}
             <div className="md:col-span-7 space-y-4">
               {/* AI VISUAL ANALYSIS CARD */}
-              {searchResult && (
-                <div className="p-3.5 bg-gradient-to-r from-emerald-50/80 via-teal-50/60 to-slate-50 border border-emerald-200/80 rounded-2xl space-y-2 text-xs shadow-3xs">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="text-base">✨</span>
-                      <strong className="text-emerald-950 font-black">
-                        {searchResult.visualAnalysis.detectedProduct}
-                      </strong>
-                    </div>
-                    <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-emerald-600 text-white">
-                      {searchResult.source === 'clip-vector-engine'
-                        ? '⚡ Vector Vision (CLIP)'
-                        : searchResult.source === 'local-knowledge'
-                          ? '🎯 Bộ Não Đã Học'
-                          : searchResult.source === 'local-ai-engine'
-                            ? '🧠 ZeroAI Local Engine'
-                            : '✨ Gemini Vision'}
-                    </span>
-                  </div>
+              {searchResult && (() => {
+                const isNonRetail =
+                  searchResult.visualAnalysis.isProhibited ||
+                  searchResult.visualAnalysis.isRetailProduct === false;
 
-                  <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-                    {searchResult.visualAnalysis.suggestedCategory && (
-                      <span className="px-2 py-0.5 bg-white border border-slate-200 rounded-md font-bold text-slate-700">
-                        🏷️ {searchResult.visualAnalysis.suggestedCategory}
-                      </span>
-                    )}
-                    {searchResult.visualAnalysis.dominantColors?.map((c, i) => (
-                      <span key={i} className="px-2 py-0.5 bg-white border border-slate-200 rounded-md font-semibold text-slate-600">
-                        🎨 {c}
-                      </span>
-                    ))}
-                    {searchResult.visualAnalysis.style && (
-                      <span className="px-2 py-0.5 bg-white border border-slate-200 rounded-md font-semibold text-slate-600">
-                        👔 {searchResult.visualAnalysis.style}
-                      </span>
-                    )}
-                    {searchResult.visualAnalysis.gender && (
-                      <span className="px-2 py-0.5 bg-white border border-slate-200 rounded-md font-semibold text-slate-600">
-                        👥 {searchResult.visualAnalysis.gender}
-                      </span>
-                    )}
-                  </div>
-
-                  {searchResult.visualAnalysis.searchTerms?.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1 pt-1 border-t border-emerald-200/40">
-                      <span className="text-[10px] text-slate-400 font-semibold">Từ khóa gợi ý:</span>
-                      {searchResult.visualAnalysis.searchTerms.slice(0, 5).map((term, i) => (
-                        <span key={i} className="text-[10px] font-medium bg-emerald-100/60 text-emerald-800 px-1.5 py-0.2 rounded">
-                          #{term}
+                return (
+                  <div
+                    className={`p-3.5 rounded-2xl space-y-2 text-xs shadow-3xs border ${
+                      isNonRetail
+                        ? 'bg-amber-50/80 border-amber-200/80'
+                        : 'bg-gradient-to-r from-emerald-50/80 via-teal-50/60 to-slate-50 border-emerald-200/80'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-base">{isNonRetail ? '🔎' : '✨'}</span>
+                        <strong className={isNonRetail ? 'text-amber-950 font-black' : 'text-emerald-950 font-black'}>
+                          {searchResult.visualAnalysis.detectedProduct}
+                        </strong>
+                      </div>
+                      {isNonRetail && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-200 shrink-0">
+                          {searchResult.visualAnalysis.isProhibited ? 'Không hỗ trợ' : 'Không phải sản phẩm bán'}
                         </span>
-                      ))}
+                      )}
                     </div>
-                  )}
-                </div>
-              )}
+
+                    {isNonRetail && searchResult.visualAnalysis.nonRetailReason && (
+                      <p className="text-[11px] font-medium text-amber-900/90">
+                        {searchResult.visualAnalysis.nonRetailReason}
+                      </p>
+                    )}
+
+                    {!isNonRetail && (
+                      <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                        {searchResult.visualAnalysis.suggestedCategory && (
+                          <span className="px-2 py-0.5 bg-white border border-slate-200 rounded-md font-bold text-slate-700">
+                            🏷️ {searchResult.visualAnalysis.suggestedCategory}
+                          </span>
+                        )}
+                        {searchResult.visualAnalysis.dominantColors?.map((c, i) => (
+                          <span key={i} className="px-2 py-0.5 bg-white border border-slate-200 rounded-md font-semibold text-slate-600">
+                            🎨 {c}
+                          </span>
+                        ))}
+                        {searchResult.visualAnalysis.style && (
+                          <span className="px-2 py-0.5 bg-white border border-slate-200 rounded-md font-semibold text-slate-600">
+                            👔 {searchResult.visualAnalysis.style}
+                          </span>
+                        )}
+                        {searchResult.visualAnalysis.gender && (
+                          <span className="px-2 py-0.5 bg-white border border-slate-200 rounded-md font-semibold text-slate-600">
+                            👥 {searchResult.visualAnalysis.gender}
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    {!isNonRetail && searchResult.visualAnalysis.searchTerms?.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1 pt-1 border-t border-emerald-200/40">
+                        <span className="text-[10px] text-slate-400 font-semibold">Từ khóa gợi ý:</span>
+                        {searchResult.visualAnalysis.searchTerms.slice(0, 5).map((term, i) => (
+                          <span key={i} className="text-[10px] font-medium bg-emerald-100/60 text-emerald-800 px-1.5 py-0.2 rounded">
+                            #{term}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* PRODUCT RESULTS LIST */}
               <div>
@@ -484,9 +497,16 @@ export const VisualSearchModal: React.FC<VisualSearchModalProps> = ({
                 ) : searchResult ? (
                   <div className="p-8 text-center bg-slate-50 rounded-2xl border border-slate-100 space-y-2">
                     <span className="text-2xl">📦</span>
-                    <p className="text-xs font-bold text-slate-700">Chưa tìm thấy sản phẩm hoàn toàn khớp kiểu dáng</p>
+                    <p className="text-xs font-bold text-slate-700">
+                      {searchResult.visualAnalysis.isProhibited
+                        ? 'Sản phẩm này không thuộc danh mục được phép kinh doanh trên ZeroMall'
+                        : searchResult.visualAnalysis.isRetailProduct === false
+                          ? 'Không tìm thấy sản phẩm mua sắm phù hợp trong hình ảnh này'
+                          : 'Chưa tìm thấy sản phẩm hoàn toàn khớp kiểu dáng'}
+                    </p>
                     <p className="text-[10px] text-slate-400">
-                      Hãy thử đổi góc chụp rõ nét hơn hoặc chọn một hình ảnh khác.
+                      {searchResult.visualAnalysis.nonRetailReason ||
+                        'Hãy thử tải ảnh chụp rõ sản phẩm cần tìm (quần áo, giày dép, phụ kiện, đồ gia dụng...).'}
                     </p>
                   </div>
                 ) : (

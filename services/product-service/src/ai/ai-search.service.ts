@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 import { LocalAiService } from './local-ai.service';
@@ -10,14 +11,8 @@ import {
   SearchStatsResult,
 } from './ai.types';
 
-function createSimpleHash(str: string): string {
-  let hash = 0;
-  for (let i = 0; i < str.length; i++) {
-    const char = str.charCodeAt(i);
-    hash = (hash << 5) - hash + char;
-    hash |= 0;
-  }
-  return Math.abs(hash).toString(36);
+function createImageSignature(base64Data: string): string {
+  return 'v2_' + createHash('sha256').update(base64Data).digest('hex').slice(0, 32);
 }
 
 @Injectable()
@@ -205,7 +200,7 @@ export class AiSearchService {
       };
     }
 
-    const imageSig = createSimpleHash(base64Data.substring(0, 200) + base64Data.length);
+    const imageSig = createImageSignature(base64Data);
 
     // -------------------------------------------------------------------------
     // BƯỚC 1: TÌM KIẾM VECTOR QUANG HỌC (CLIP-ViT-B-32 + PGVECTOR)
@@ -224,8 +219,8 @@ export class AiSearchService {
       if (clipRes.ok) {
         const clipData: any = await clipRes.json();
         if (Array.isArray(clipData.embedding) && clipData.embedding.length === 512) {
-          // Ngưỡng >= 82.0 giúp bắt chuẩn ảnh sản phẩm gốc kể cả khi người dùng upload ảnh có viền banner/chữ
-          const vectorProducts = await this.searchByImageVector(clipData.embedding, limit, 82.0);
+          // Ngưỡng >= 85.0 giúp bắt chuẩn ảnh sản phẩm gốc trên sàn mà không nhận nhầm ảnh ngoài đời
+          const vectorProducts = await this.searchByImageVector(clipData.embedding, limit, 85.0);
           if (vectorProducts.length > 0) {
             const topProd = vectorProducts[0];
             return {
@@ -233,15 +228,17 @@ export class AiSearchService {
                 detectedProduct: topProd.name,
                 suggestedCategory: topProd.category,
                 dominantColors: [],
+                isRetailProduct: true,
+                isProhibited: false,
                 searchTerms: [topProd.name, topProd.category].filter(Boolean),
               },
               products: vectorProducts,
               totalMatches: vectorProducts.length,
               source: 'clip-vector-engine',
-              message: '⚡ Tìm kiếm quang học chuẩn xác bằng Vector Embeddings (CLIP-ViT-B-32)',
+              message: 'Tìm thấy sản phẩm trùng khớp hình ảnh trên ZeroMall',
             };
           } else {
-            this.logger.log('CLIP vector similarity < 86% (chưa có sản phẩm trùng ảnh trên sàn), chuyển sang Vision AI...');
+            this.logger.log('CLIP vector similarity < 85% (chưa có sản phẩm trùng ảnh trên sàn), chuyển sang Vision AI...');
           }
         }
       }
@@ -250,8 +247,7 @@ export class AiSearchService {
     }
 
     // -------------------------------------------------------------------------
-    // BƯỚC 2: TRA CỨU BỘ NÃO THỊ GIÁC ZEROAI (ẢNH ĐÃ ĐƯỢC NHẬN DIỆN TRƯỚC ĐÓ)
-    // Nếu ảnh này đã quét qua -> TRẢ VỀ NGAY (0ms delay, 0 tốn token Gemini/Ollama)
+    // BƯỚC 2: TRA CỨU CACHE THỊ GIÁC ZEROAI (KHỚP CHÍNH XÁC SHA-256)
     // -------------------------------------------------------------------------
     try {
       const existingVisual = await this.prisma.aiSearchKnowledge.findFirst({
@@ -271,93 +267,231 @@ export class AiSearchService {
           cachedTerms = [existingVisual.detectedIntent || 'Sản phẩm tương tự'];
         }
 
+        let cachedMeta: any = {};
+        try {
+          if (existingVisual.rawQuery?.startsWith('{')) {
+            cachedMeta = JSON.parse(existingVisual.rawQuery);
+          }
+        } catch {
+          cachedMeta = {};
+        }
+
+        const isProhibited = Boolean(cachedMeta.isProhibited);
+        const isRetailProduct = isProhibited ? false : cachedMeta.isRetailProduct !== false;
+        const nonRetailReason = cachedMeta.nonRetailReason || null;
+        const dominantColors: string[] = Array.isArray(cachedMeta.dominantColors) ? cachedMeta.dominantColors : [];
+
+        if (!isRetailProduct || isProhibited) {
+          return {
+            visualAnalysis: {
+              detectedProduct: existingVisual.detectedIntent || 'Vật phẩm không hỗ trợ kinh doanh',
+              suggestedCategory: existingVisual.suggestedCategory || undefined,
+              dominantColors,
+              style: cachedMeta.style,
+              material: cachedMeta.material,
+              gender: cachedMeta.gender,
+              primaryKeyword: cachedMeta.primaryKeyword,
+              isRetailProduct: false,
+              isProhibited,
+              nonRetailReason,
+              searchTerms: [],
+            },
+            products: [],
+            totalMatches: 0,
+            source: 'local-knowledge',
+            hitCount: existingVisual.hitCount + 1,
+            message: nonRetailReason || 'Vật phẩm trong ảnh không thuộc danh mục sản phẩm kinh doanh trên ZeroMall.',
+          };
+        }
+
         const matchedProducts = await this.fetchAndScoreProducts(
           cachedTerms,
           existingVisual.suggestedCategory || undefined,
           undefined,
           undefined,
           limit,
-          true
+          true,
+          {
+            dominantColors,
+            gender: cachedMeta.gender,
+            primaryKeyword: cachedMeta.primaryKeyword,
+          },
         );
 
         return {
           visualAnalysis: {
             detectedProduct: existingVisual.detectedIntent || 'Sản phẩm tương tự',
             suggestedCategory: existingVisual.suggestedCategory || undefined,
-            dominantColors: [],
+            dominantColors,
+            style: cachedMeta.style,
+            material: cachedMeta.material,
+            gender: cachedMeta.gender,
+            primaryKeyword: cachedMeta.primaryKeyword,
+            isRetailProduct: true,
+            isProhibited: false,
             searchTerms: cachedTerms,
           },
           products: matchedProducts,
           totalMatches: matchedProducts.length,
           source: 'local-knowledge',
           hitCount: existingVisual.hitCount + 1,
-          message: `🎯 Khớp từ Bộ Não Thị Giác ZeroAI (Đã học • 0ms • 0 Token)`,
+          message: matchedProducts.length > 0
+            ? 'Đã tìm thấy các sản phẩm tương đồng trên ZeroMall'
+            : 'Chưa có sản phẩm phù hợp với hình ảnh này trên ZeroMall',
         };
       }
     } catch {
-      // Tiếp tục nếu chưa có trong bộ nhớ thị giác
+      // Tiếp tục nếu chưa có trong cache thị giác
     }
 
     // -------------------------------------------------------------------------
-    // BƯỚC 3: ƯU TIÊN GỌI OLLAMA VISION LOCAL (MINICPM-V + QWEN2.5) TRÊN MÁY MAC M4
-    // Chạy 100% On-device, 0 tốn tiền Token, bảo mật và phân tích trang phục chuẩn xác
+    // BƯỚC 3: CHUỖI MULTIMODAL VISION AI ĐA NĂNG (GEMINI VISION → GROQ VISION → OLLAMA)
     // -------------------------------------------------------------------------
     let visualParsed: any = null;
-    let visualSource: 'local-ai-engine' | 'gemini-ai' = 'local-ai-engine';
+    let visualSource: 'groq-vision' | 'gemini-ai' | 'local-ai-engine' = 'gemini-ai';
 
-    // 1. ƯU TIÊN HÀNG ĐẦU: Ollama Vision Local
+    // 1. Ưu tiên 1: Gemini Multimodal Vision (hỗ trợ Vision mạnh trên cả Local & VPS)
     try {
-      const ollamaVisual = await this.localAi.parseVisualWithMoondream(base64Data);
-      if (ollamaVisual && ollamaVisual.detectedProduct) {
-        visualParsed = {
-          detectedProduct: ollamaVisual.detectedProduct,
-          searchTerms: ollamaVisual.searchTerms,
-          suggestedCategory: ollamaVisual.suggestedCategory || undefined,
-          dominantColors: (ollamaVisual as any).dominantColors || [],
-        };
-        visualSource = 'local-ai-engine';
-        this.logger.log(`✅ Ollama Local Vision nhận diện thành công: "${visualParsed.detectedProduct}" (${visualParsed.suggestedCategory})`);
+      const geminiVisual = await this.geminiAi.parseVisual(dto.customApiKey, base64Data, mimeType);
+      if (geminiVisual && geminiVisual.detectedProduct) {
+        visualParsed = geminiVisual;
+        visualSource = 'gemini-ai';
       }
-    } catch (ollamaErr: any) {
-      this.logger.warn(`Ollama Vision Local lỗi: ${ollamaErr.message}`);
+    } catch (gemErr: any) {
+      this.logger.warn(`Gemini Vision lỗi: ${gemErr.message}`);
     }
 
-    // 2. DỰ PHÒNG THỨ YẾU: Chỉ dùng Gemini khi người dùng truyền customApiKey riêng
-    if (!visualParsed && dto.customApiKey) {
-      visualParsed = await this.geminiAi.parseVisual(dto.customApiKey, base64Data, mimeType);
-      if (visualParsed) {
-        visualSource = 'gemini-ai';
+    // 2. Ưu tiên 2: Groq Multimodal Vision (chỉ gọi nếu có cấu hình GROQ_VISION_MODEL)
+    if (!visualParsed && process.env.GROQ_VISION_MODEL) {
+      try {
+        const groqVisual = await this.localAi.parseVisualWithGroq(base64Data, mimeType);
+        if (groqVisual && groqVisual.detectedProduct) {
+          visualParsed = groqVisual;
+          visualSource = 'groq-vision';
+        }
+      } catch (groqErr: any) {
+        this.logger.warn(`Groq Vision lỗi: ${groqErr.message}`);
+      }
+    }
+
+    // 3. Ưu tiên 3: Ollama Vision Local (chỉ chạy khi có máy local cài Ollama)
+    if (!visualParsed) {
+      try {
+        const ollamaVisual = await this.localAi.parseVisualWithMoondream(base64Data);
+        if (ollamaVisual && ollamaVisual.detectedProduct) {
+          visualParsed = {
+            detectedProduct: ollamaVisual.detectedProduct,
+            isRetailProduct: true,
+            isProhibited: false,
+            searchTerms: ollamaVisual.searchTerms,
+            suggestedCategory: ollamaVisual.suggestedCategory || undefined,
+            dominantColors: (ollamaVisual as any).dominantColors || [],
+          };
+          visualSource = 'local-ai-engine';
+        }
+      } catch (ollamaErr: any) {
+        this.logger.warn(`Ollama Vision Local lỗi: ${ollamaErr.message}`);
       }
     }
 
     if (!visualParsed) {
       return {
         visualAnalysis: {
-          detectedProduct: 'Mô hình AI Vision đang bận',
+          detectedProduct: 'Không thể nhận diện hình ảnh lúc này',
           dominantColors: [],
           searchTerms: [],
         },
         products: [],
         totalMatches: 0,
-        source: 'local-ai-engine',
-        message: 'Hệ thống AI Vision tạm thời quá tải. Vui lòng bấm thử lại sau 3-5 giây.',
+        source: 'groq-vision',
+        message: 'Hệ thống nhận diện hình ảnh đang bận. Vui lòng thử lại sau vài giây.',
       };
     }
 
     const detectedProduct = visualParsed.detectedProduct || 'Sản phẩm tương tự';
-    const suggestedCategory = visualParsed.suggestedCategory;
-    const dominantColors = visualParsed.dominantColors || [];
-    const searchTerms = Array.isArray(visualParsed.searchTerms) && visualParsed.searchTerms.length > 0
+    const isProhibited = Boolean(visualParsed.isProhibited);
+    const isRetailProduct = isProhibited ? false : visualParsed.isRetailProduct !== false;
+    const nonRetailReason = visualParsed.nonRetailReason || null;
+    const suggestedCategory = visualParsed.suggestedCategory || undefined;
+    const dominantColors = Array.isArray(visualParsed.dominantColors) ? visualParsed.dominantColors : [];
+    const primaryKeyword = visualParsed.primaryKeyword ? String(visualParsed.primaryKeyword).trim() : undefined;
+    const searchTerms = isRetailProduct && Array.isArray(visualParsed.searchTerms) && visualParsed.searchTerms.length > 0
       ? visualParsed.searchTerms
-      : [detectedProduct];
+      : isRetailProduct
+        ? [primaryKeyword || detectedProduct]
+        : [];
 
-    // Tìm kiếm trong CSDL
-    const matchedProducts = await this.fetchAndScoreProducts(searchTerms, suggestedCategory, undefined, undefined, limit, true);
+    const metaJson = JSON.stringify({
+      isRetailProduct,
+      isProhibited,
+      nonRetailReason,
+      dominantColors,
+      style: visualParsed.style,
+      material: visualParsed.material,
+      gender: visualParsed.gender,
+      primaryKeyword,
+    });
 
-    // -------------------------------------------------------------------------
-    // BƯỚC 4: ĐỒNG THỜI NẠP TRI THỨC THỊ GIÁC CHO LẦN SAU (0 TOKEN)
-    // -------------------------------------------------------------------------
-    this.cacheSearchResult('VISUAL', imageSig, detectedProduct, detectedProduct, searchTerms, suggestedCategory, matchedProducts.map(p => p.id), visualSource).catch(() => {});
+    // Nếu ảnh là vật phẩm bị cấm/hạn chế hoặc không phải sản phẩm thương mại -> không gợi ý bừa
+    if (!isRetailProduct || isProhibited) {
+      this.cacheSearchResult(
+        'VISUAL',
+        imageSig,
+        metaJson,
+        detectedProduct,
+        [],
+        suggestedCategory,
+        [],
+        visualSource,
+      ).catch(() => {});
+
+      return {
+        visualAnalysis: {
+          detectedProduct,
+          suggestedCategory,
+          dominantColors,
+          style: visualParsed.style,
+          material: visualParsed.material,
+          gender: visualParsed.gender,
+          primaryKeyword,
+          isRetailProduct: false,
+          isProhibited,
+          nonRetailReason,
+          searchTerms: [],
+        },
+        products: [],
+        totalMatches: 0,
+        source: visualSource,
+        message: nonRetailReason || 'Vật phẩm trong ảnh không thuộc danh mục sản phẩm kinh doanh trên ZeroMall.',
+      };
+    }
+
+    // Tìm kiếm & xếp hạng trong CSDL theo từ khóa, loại sản phẩm, màu sắc và giới tính
+    const matchedProducts = await this.fetchAndScoreProducts(
+      searchTerms,
+      suggestedCategory,
+      undefined,
+      undefined,
+      limit,
+      true,
+      {
+        dominantColors,
+        gender: visualParsed.gender,
+        primaryKeyword,
+      },
+    );
+
+    // Nạp cache SHA-256 cho lần tra cứu sau
+    this.cacheSearchResult(
+      'VISUAL',
+      imageSig,
+      metaJson,
+      detectedProduct,
+      searchTerms,
+      suggestedCategory,
+      matchedProducts.map((p) => p.id),
+      visualSource,
+    ).catch(() => {});
 
     return {
       visualAnalysis: {
@@ -367,14 +501,17 @@ export class AiSearchService {
         style: visualParsed.style,
         material: visualParsed.material,
         gender: visualParsed.gender,
+        primaryKeyword,
+        isRetailProduct: true,
+        isProhibited: false,
         searchTerms,
       },
       products: matchedProducts,
       totalMatches: matchedProducts.length,
       source: visualSource,
-      message: visualSource === 'local-ai-engine'
-        ? '🧠 ZeroAI Local Engine (Ollama MiniCPM-V + Qwen2.5) đã nhận diện chi tiết hình ảnh'
-        : '📸 ZeroAI Visual Vision đã phân tích chi tiết hình ảnh',
+      message: matchedProducts.length > 0
+        ? 'Đã tìm thấy các sản phẩm tương đồng trên ZeroMall'
+        : 'Chưa có sản phẩm phù hợp với hình ảnh này trên ZeroMall',
     };
   }
 
@@ -438,6 +575,11 @@ export class AiSearchService {
     priceMax?: number,
     limit: number = 30,
     isVisual: boolean = false,
+    visualHints?: {
+      dominantColors?: string[];
+      gender?: string;
+      primaryKeyword?: string;
+    },
   ) {
     const orClauses: any[] = [];
     const termSet = new Set<string>();
@@ -575,6 +717,55 @@ export class AiSearchService {
         score += 5;
       }
 
+      // Bonus theo thuộc tính thị giác tổng quát (loại SP cốt lõi, màu sắc, giới tính)
+      if (visualHints?.primaryKeyword) {
+        const pk = visualHints.primaryKeyword.toLowerCase().trim();
+        if (pk && pNameLower.includes(pk)) {
+          score += 35;
+        }
+        // Chặn xung đột giữa các dòng trang phục/giày dép dễ nhầm
+        if (/sơ mi/.test(pk) && !/sơ mi/.test(pNameLower) && /(áo thun|áo phông|áo polo|hoodie)/.test(pNameLower)) {
+          continue;
+        }
+        if (/(áo thun|áo phông)/.test(pk) && /sơ mi/.test(pNameLower) && !/(thun|phông)/.test(pNameLower)) {
+          continue;
+        }
+        if (/polo/.test(pk) && /sơ mi/.test(pNameLower) && !/polo/.test(pNameLower)) {
+          continue;
+        }
+        if (/cao gót/.test(pk) && /(sneaker|thể thao)/.test(pNameLower) && !/cao gót/.test(pNameLower)) {
+          continue;
+        }
+      }
+
+      if (Array.isArray(visualHints?.dominantColors) && visualHints!.dominantColors.length > 0) {
+        for (const colorRaw of visualHints!.dominantColors) {
+          const c = String(colorRaw || '').toLowerCase().trim();
+          if (c.length < 2) continue;
+          if (matchWholeWord(pNameLower, c) || pNameLower.includes(c)) {
+            score += 18;
+          } else if (matchWholeWord(pDescLower, c) || pDescLower.includes(c)) {
+            score += 6;
+          }
+        }
+      }
+
+      if (visualHints?.gender && !/unisex/i.test(visualHints.gender)) {
+        const g = visualHints.gender.toLowerCase().trim();
+        const pCatLower = p.category.toLowerCase();
+        const targetIsMale = g === 'nam';
+        const targetIsFemale = g === 'nữ';
+        const prodIsMale = matchWholeWord(pNameLower, 'nam') || pCatLower.includes('nam');
+        const prodIsFemale = matchWholeWord(pNameLower, 'nữ') || pCatLower.includes('nữ');
+        const prodIsUnisex = pNameLower.includes('unisex');
+
+        if ((targetIsMale && prodIsMale) || (targetIsFemale && prodIsFemale)) {
+          score += 15;
+        } else if (!prodIsUnisex && ((targetIsMale && prodIsFemale && !prodIsMale) || (targetIsFemale && prodIsMale && !prodIsFemale))) {
+          score -= 25;
+        }
+      }
+
       // Bonus nhẹ cho sản phẩm bán chạy
       if (p.sales > 20) score += 2;
 
@@ -591,25 +782,32 @@ export class AiSearchService {
       const finalScore = Math.min(score, 99);
 
       // ===================================================================
-      // HÀNG RÀO KHÓA NGÀNH HÀNG (CATEGORY COMPATIBILITY GATE)
-      // Tuyệt đối không cho phép bàn phím / đồ điện tử xuất hiện khi tìm quần áo / đồ thể thao
+      // HÀNG RÀO KHÓA NGÀNH HÀNG TỔNG QUÁT (CATEGORY COMPATIBILITY GATE)
+      // Không để từ khóa chung (công sở, oxford, thời trang...) kéo nhầm ngành hàng khác
       // ===================================================================
       if (isVisual && suggestedCategory) {
         const catTarget = suggestedCategory.toLowerCase();
         const pCat = p.category.toLowerCase();
 
-        const isTargetApparelOrSports = /thời trang|thể thao|giày dép|phụ kiện|túi ví|balo/i.test(catTarget);
-        const isProductElectronics = /thiết bị điện tử|máy tính|điện thoại|máy ảnh/i.test(pCat);
-        const isProductHome = /gia dụng|nhà cửa/i.test(pCat);
+        const getBucket = (c: string): string | null => {
+          if (/giày dép/.test(c)) return 'FOOTWEAR';
+          if (/đồng hồ/.test(c)) return 'WATCH';
+          if (/túi ví|balo/.test(c)) return 'BAG';
+          if (/phụ kiện nữ/.test(c)) return 'ACCESSORY';
+          if (/thời trang|thể thao/.test(c)) return 'CLOTHING';
+          if (/thiết bị điện tử|điện thoại|máy tính|máy ảnh/.test(c)) return 'TECH';
+          if (/gia dụng|nhà cửa/.test(c)) return 'HOME';
+          if (/sắc đẹp/.test(c)) return 'BEAUTY';
+          if (/sách/.test(c)) return 'BOOKS';
+          if (/mẹ & bé/.test(c)) return 'BABY';
+          if (/sức khỏe/.test(c)) return 'HEALTH';
+          return null;
+        };
 
-        if (isTargetApparelOrSports && (isProductElectronics || isProductHome)) {
-          continue; // Loại bỏ hoàn toàn thiết bị điện tử, gia dụng
-        }
-
-        const isTargetElectronics = /thiết bị điện tử|máy tính|điện thoại|máy ảnh/i.test(catTarget);
-        const isProductApparel = /thời trang|giày dép|phụ kiện|túi ví|thể thao/i.test(pCat);
-        if (isTargetElectronics && isProductApparel) {
-          continue; // Loại bỏ quần áo khi đang tìm thiết bị điện tử
+        const targetBucket = getBucket(catTarget);
+        const prodBucket = getBucket(pCat);
+        if (targetBucket && prodBucket && targetBucket !== prodBucket) {
+          continue;
         }
       }
 
@@ -648,64 +846,13 @@ export class AiSearchService {
         shopId: p.shopId,
         sku: p.sku || undefined,
         relevanceScore: finalScore,
+        _rankScore: score,
         matchBadge: isVisual ? `${finalScore}% Khớp hình ảnh` : `${finalScore}% Khớp ngữ nghĩa`,
       });
     }
 
-    // ===================================================================
-    // CƠ CHẾ GỢI Ý SẢN PHẨM TƯƠNG ĐỒNG (SMART SIMILARITY FALLBACK)
-    // Nếu là Visual Search mà chưa đủ sản phẩm (ví dụ nhãn hiệu ảnh chưa có trên sàn)
-    // -> Tự động gợi ý các sản phẩm cùng ngành hàng (suggestedCategory) để người dùng có lựa chọn thay thế
-    // ===================================================================
-    if (isVisual && suggestedCategory && scoredList.length < 4) {
-      const existingIds = new Set(scoredList.map(p => p.id));
-      const fallbackProducts = await this.prisma.product.findMany({
-        where: {
-          status: 'active',
-          isViolated: false,
-          stock: { gt: 0 },
-          category: { contains: suggestedCategory, mode: 'insensitive' },
-          id: { notIn: Array.from(existingIds) },
-        },
-        take: Math.min(limit - scoredList.length, 12),
-        orderBy: { sales: 'desc' },
-      });
-
-      for (const p of fallbackProducts) {
-        let parsedImages: string[] = [];
-        if (p.images) {
-          try {
-            parsedImages = JSON.parse(p.images);
-          } catch {
-            parsedImages = [p.images];
-          }
-        }
-        scoredList.push({
-          id: p.id,
-          name: p.name,
-          price: p.price,
-          originalPrice: p.originalPrice || undefined,
-          costPrice: p.costPrice || 0,
-          image: p.image || parsedImages[0] || '',
-          images: parsedImages,
-          category: p.category,
-          categoryId: p.categoryId || undefined,
-          brand: p.brand,
-          description: p.description,
-          stock: p.stock,
-          sales: p.sales,
-          sold: p.sales,
-          rating: 5,
-          shopId: p.shopId,
-          sku: p.sku || undefined,
-          relevanceScore: 78,
-          matchBadge: 'Sản phẩm tương tự cùng ngành hàng',
-        });
-      }
-    }
-
-    scoredList.sort((a, b) => b.relevanceScore - a.relevanceScore);
-    return scoredList.slice(0, limit);
+    scoredList.sort((a, b) => (b._rankScore ?? b.relevanceScore) - (a._rankScore ?? a.relevanceScore));
+    return scoredList.slice(0, limit).map(({ _rankScore, ...rest }) => rest);
   }
 
   /**

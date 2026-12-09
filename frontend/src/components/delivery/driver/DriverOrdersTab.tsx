@@ -61,6 +61,7 @@ export interface DriverOrdersTabProps {
   onSubTabChange?: (tab: 'PICKUP' | 'DELIVERY' | 'HISTORY') => void
   onConfirmReturnPickup?: (ret: ReturnData) => Promise<void>
   onDeliverReturnToSeller?: (ret: ReturnData) => Promise<void>
+  onQuickHandoverReturn?: (ret: ReturnData, autoCompleteRefund: boolean) => Promise<void>
   onUpdateStatus: (shipmentId: string, status: string, failureReason?: string, proofImage?: string) => Promise<void>
   actionLoading: boolean
   onShowFailModal: (shipment: Shipment) => void
@@ -102,6 +103,7 @@ export const DriverOrdersTab: React.FC<DriverOrdersTabProps> = ({
   onSubTabChange,
   onConfirmReturnPickup,
   onDeliverReturnToSeller,
+  onQuickHandoverReturn,
   onUpdateStatus,
   actionLoading,
   onShowFailModal,
@@ -415,6 +417,13 @@ export const DriverOrdersTab: React.FC<DriverOrdersTabProps> = ({
                         await onConfirmReturnPickup(r)
                       }
                     }}
+                    onQuickHandoverAndRefund={
+                      onQuickHandoverReturn
+                        ? async (r) => {
+                            await onQuickHandoverReturn(r, true)
+                          }
+                        : undefined
+                    }
                   />
                 ))}
               </div>
@@ -446,6 +455,13 @@ export const DriverOrdersTab: React.FC<DriverOrdersTabProps> = ({
                           await onConfirmReturnPickup(r)
                         }
                       }}
+                      onQuickHandoverAndRefund={
+                        onQuickHandoverReturn
+                          ? async (r) => {
+                              await onQuickHandoverReturn(r, true)
+                            }
+                          : undefined
+                      }
                     />
                   </div>
                 ))}
@@ -727,39 +743,57 @@ export const DriverOrdersTab: React.FC<DriverOrdersTabProps> = ({
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setBarcodeModalInfo({
-                                trackingNumber: trackingNum,
-                                title: 'Mã Bàn Giao Hàng Hoàn',
-                                typeLabel: 'Reverse Inbound Barcode / Quét Nhập Kho',
-                                isReturn: true,
-                                packageSummary: itemsSummary,
-                                senderInfo: `Khách gửi: ${buyerName} • ${buyerPhone}`,
-                                recipientInfo: `Gửi về Shop: ${shopName}`,
-                                codAmount: 0,
-                              })
-                            }
-                            className="flex-1 py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl text-xs transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
-                          >
-                            <span>📱</span> Mã Barcode Bàn Giao
-                          </button>
-
-                          <button
-                            type="button"
-                            disabled={actionLoading}
-                            title="Mô phỏng Bưu cục quét nhận nhập kho hàng hoàn"
-                            onClick={async () => {
-                              if (onDeliverReturnToSeller) {
-                                await onDeliverReturnToSeller(ret)
+                        <div className="space-y-2">
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setBarcodeModalInfo({
+                                  trackingNumber: trackingNum,
+                                  title: 'Mã Bàn Giao Hàng Hoàn',
+                                  typeLabel: 'Reverse Inbound Barcode / Quét Nhập Kho',
+                                  isReturn: true,
+                                  packageSummary: itemsSummary,
+                                  senderInfo: `Khách gửi: ${buyerName} • ${buyerPhone}`,
+                                  recipientInfo: `Gửi về Shop: ${shopName}`,
+                                  codAmount: 0,
+                                })
                               }
-                            }}
-                            className="py-2.5 px-3 bg-orange-50 hover:bg-orange-100 text-orange-800 border border-orange-200 font-bold rounded-xl text-[11px] transition cursor-pointer disabled:opacity-50 shrink-0"
-                          >
-                            🧪 Test Nhập Kho
-                          </button>
+                              className="flex-1 py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl text-xs transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                            >
+                              <span>📱</span> Mã Barcode Bàn Giao
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={actionLoading}
+                              title="Bàn giao kiện hoàn trực tiếp về kho Shop (Shop tự mở kiện kiểm tra)"
+                              onClick={async () => {
+                                if (onQuickHandoverReturn) {
+                                  await onQuickHandoverReturn(ret, false)
+                                } else if (onDeliverReturnToSeller) {
+                                  await onDeliverReturnToSeller(ret)
+                                }
+                              }}
+                              className="py-2.5 px-3 bg-orange-50 hover:bg-orange-100 text-orange-800 border border-orange-200 font-bold rounded-xl text-[11px] transition cursor-pointer disabled:opacity-50 shrink-0"
+                            >
+                              🏪 Bàn Giao Về Shop
+                            </button>
+                          </div>
+
+                          {onQuickHandoverReturn && (
+                            <button
+                              type="button"
+                              disabled={actionLoading}
+                              title="Rút gọn: Bàn giao về Shop + Hoàn tiền ví Khách + Thu hồi tiền Shop + Nhập lại kho"
+                              onClick={async () => {
+                                await onQuickHandoverReturn(ret, true)
+                              }}
+                              className="w-full py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold rounded-xl text-xs transition cursor-pointer disabled:opacity-50 shadow-xs flex items-center justify-center gap-1.5"
+                            >
+                              <span>⚡ Bàn Giao & Hoàn Tiền Luôn (Thu Hồi Tiền Shop)</span>
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>

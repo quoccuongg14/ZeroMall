@@ -177,13 +177,16 @@ export const ShopReturnsTab: React.FC<ShopReturnsTabProps> = ({ currentShop }) =
     window.location.href = `/seller?menu=orders&sub=all-orders&search=${orderId}`;
   };
 
-  const handleFastForwardReturn = async (ret: ReturnData) => {
+  const handleFastForwardReturn = async (ret: ReturnData, completeRefund = false) => {
     const pin = getDemoHelperPin();
     if (!pin || !isDemoFastDeliveryEnabled()) {
       alert('Vui lòng bật Chế độ Giao Nhanh Demo (Option/Alt + Shift + D) trước.');
       return;
     }
-    if (!window.confirm(`Tua nhanh kiện hoàn #${ret.returnNumber} về kho Shop (DELIVERED_TO_SELLER)?`)) {
+    const confirmMsg = completeRefund
+      ? `Hoàn tất rút gọn kiện hoàn #${ret.returnNumber}: Đưa về kho Shop + Hoàn tiền cho Khách + Thu hồi tiền Shop & Nhập kho luôn?`
+      : `Tua nhanh kiện hoàn #${ret.returnNumber} về kho Shop (DELIVERED_TO_SELLER)?`;
+    if (!window.confirm(confirmMsg)) {
       return;
     }
     setActionLoading(true);
@@ -196,13 +199,20 @@ export const ShopReturnsTab: React.FC<ShopReturnsTabProps> = ({ currentShop }) =
             'Content-Type': 'application/json',
             'x-demo-pin': pin,
           },
+          body: JSON.stringify(
+            completeRefund ? { completeRefund: true, restockAction: 'RESTOCK' } : {},
+          ),
         },
       );
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         throw new Error(data.message || 'Không thể tua nhanh kiện hàng hoàn.');
       }
-      alert(`Đã đưa kiện hoàn ${data.returnTrackingNumber || ret.returnNumber} về kho Shop! Bạn có thể bấm Mở Kiện Hàng & Xử Lý Tồn Kho.`);
+      alert(
+        completeRefund
+          ? `Đã hoàn tất hoàn đơn ${data.returnTrackingNumber || ret.returnNumber}: Đã về kho Shop, hoàn tiền khách & thu hồi tiền Shop!`
+          : `Đã đưa kiện hoàn ${data.returnTrackingNumber || ret.returnNumber} về kho Shop! Bạn có thể bấm Mở Kiện Hàng & Xử Lý Tồn Kho.`,
+      );
       fetchReturns();
     } catch (e: any) {
       alert(e.message || 'Lỗi khi tua nhanh kiện hàng hoàn.');
@@ -222,6 +232,8 @@ export const ShopReturnsTab: React.FC<ShopReturnsTabProps> = ({ currentShop }) =
         return { label: 'Chờ Khách Gửi Hàng', color: 'bg-blue-100 text-blue-800 border-blue-300' };
       case 'RETURN_IN_TRANSIT':
         return { label: 'Đang Vận Chuyển Về', color: 'bg-purple-100 text-purple-800 border-purple-300' };
+      case 'RETURN_AT_HUB':
+        return { label: 'Hàng Hoàn Tại Bưu Cục', color: 'bg-indigo-100 text-indigo-800 border-indigo-300' };
       case 'DELIVERED_TO_SELLER':
         return { label: 'Đã Đến Kho • Cần Kiểm Hàng', color: 'bg-orange-100 text-orange-800 border-orange-300 animate-pulse' };
       case 'SELLER_DISPUTED':
@@ -628,6 +640,27 @@ export const ShopReturnsTab: React.FC<ShopReturnsTabProps> = ({ currentShop }) =
                       </>
                     )}
 
+                    {/* Hành động khi hàng đã nhập bưu cục RETURN_AT_HUB */}
+                    {ret.status === 'RETURN_AT_HUB' && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenChatWithBuyer(ret.buyerId)}
+                          className="px-3.5 py-1.5 text-xs font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-xl transition-colors cursor-pointer flex items-center gap-1"
+                        >
+                          <span>💬</span> Nhắn Tin Cho Khách
+                        </button>
+                        <button
+                          type="button"
+                          disabled={actionLoading}
+                          onClick={() => handleImmediateRefund(ret)}
+                          className="px-4 py-1.5 text-xs font-bold text-white bg-amber-500 hover:bg-amber-600 rounded-xl shadow-sm transition-all cursor-pointer flex items-center gap-1"
+                        >
+                          <span>⚡</span> Hoàn Tiền Ngay
+                        </button>
+                      </>
+                    )}
+
                     {/* Hành động khi hàng đã về kho DELIVERED_TO_SELLER */}
                     {ret.status === 'DELIVERED_TO_SELLER' && (
                       <button
@@ -641,14 +674,24 @@ export const ShopReturnsTab: React.FC<ShopReturnsTabProps> = ({ currentShop }) =
 
                     {fastDeliveryOn &&
                       ['RETURN_SHIPPING', 'RETURN_IN_TRANSIT', 'RETURN_AT_HUB'].includes(ret.status) && (
-                        <button
-                          type="button"
-                          disabled={actionLoading}
-                          onClick={() => handleFastForwardReturn(ret)}
-                          className="px-3.5 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-sm transition-colors cursor-pointer disabled:opacity-50"
-                        >
-                          ⚡ Tua nhanh hàng hoàn về Shop
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            disabled={actionLoading}
+                            onClick={() => handleFastForwardReturn(ret, false)}
+                            className="px-3.5 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-sm transition-colors cursor-pointer disabled:opacity-50"
+                          >
+                            ⚡ Tua nhanh hàng hoàn về Shop
+                          </button>
+                          <button
+                            type="button"
+                            disabled={actionLoading}
+                            onClick={() => handleFastForwardReturn(ret, true)}
+                            className="px-3.5 py-1.5 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm transition-colors cursor-pointer disabled:opacity-50"
+                          >
+                            ✅ Hoàn tất về Shop & Hoàn tiền
+                          </button>
+                        </>
                       )}
                   </div>
                 </div>

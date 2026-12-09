@@ -22,11 +22,15 @@ export interface VisualSearchResponse {
     style?: string;
     material?: string;
     gender?: string;
+    primaryKeyword?: string;
+    isRetailProduct?: boolean;
+    isProhibited?: boolean;
+    nonRetailReason?: string | null;
     searchTerms: string[];
   };
   products: any[];
   totalMatches: number;
-  source: 'local-knowledge' | 'gemini-ai' | 'local-ai-engine' | 'gemini-2.5-flash' | 'smart-heuristic' | 'clip-vector-engine';
+  source: 'local-knowledge' | 'gemini-ai' | 'local-ai-engine' | 'gemini-2.5-flash' | 'smart-heuristic' | 'clip-vector-engine' | 'groq-vision';
   hitCount?: number;
   message?: string;
 }

@@ -4,10 +4,8 @@ const DEFAULT_GEMINI_KEY = '';
 
 // Danh sách các model Gemini chính thức hỗ trợ Vision & Multimodal theo thứ tự ưu tiên
 const CANDIDATE_MODELS = [
-  'gemini-3.5-flash',
-  'gemini-3.5-flash-lite',
-  'gemini-flash-lite-latest',
   'gemini-2.5-flash',
+  'gemini-2.0-flash',
   'gemini-flash-latest',
   'gemini-2.5-pro',
 ];
@@ -86,22 +84,38 @@ CHỈ TRẢ VỀ JSON:
    */
   async parseVisual(customApiKey?: string, base64Data: string = '', mimeType: string = 'image/jpeg') {
     const keys = this.getApiKeys(customApiKey);
-    const systemPrompt = `Bạn là Chuyên gia Trí tuệ Nhân tạo Thị giác Máy tính TMĐT của sàn ZeroMall Việt Nam.
-Nhiệm vụ: Phân tích bức ảnh sản phẩm để tìm kiếm sản phẩm tương đồng chính xác nhất trên sàn TMĐT.
-Nhận diện khách quan, toàn diện cho MỌI ngành hàng (không thiên vị bất kỳ loại hàng nào):
-1. LOẠI SẢN PHẨM: Nhận diện chính xác vật thể trọng tâm (ví dụ: balo, cặp sách, túi xách, ví, áo thun, áo khoác, váy, đầm, giày sneaker, dép, điện thoại, ốp lưng, tai nghe, bàn phím, nồi chiên, bình giữ nhiệt, bát đĩa, sách...).
-2. THƯƠNG HIỆU & CHỮ IN / LOGO: Đọc tất cả chữ, logo, thương hiệu, tên đội/tuyển thủ/nhân vật xuất hiện trên sản phẩm (ví dụ: Apple, Nike, Adidas, Corsair, Wika, Hanwha Life, HLE, T1, Lock&Lock, Philips...). Nếu là sản phẩm trơn không thương hiệu, ghi nhận loại kiểu dáng.
-3. TỪ ĐỒNG NGHĨA & TỪ KHÓA TÌM KIẾM TIẾNG VIỆT: Liệt kê các từ khóa mà người mua hàng Việt Nam thường gõ khi tìm sản phẩm này (kèm từ đồng nghĩa: balo/ba lô/cặp, mũ/nón, dép/sandal, bình nước/bình giữ nhiệt).
+    if (keys.length === 0) return null;
+    const systemPrompt = `Bạn là chuyên gia Thị giác Máy tính cho sàn thương mại điện tử ZeroMall Việt Nam.
+Hãy quan sát thật kỹ, khách quan và chính xác bức ảnh:
 
-CHỈ TRẢ VỀ DUY NHẤT 1 CHUỖI JSON HỢP LỆ:
+1. XÁC ĐỊNH VẬT THỂ CHÍNH & TÍNH HỢP LỆ THƯƠNG MẠI:
+   - Nếu ảnh chứa vật phẩm bị cấm/hạn chế (kim tiêm y tế, ống tiêm, thuốc kê đơn, vũ khí, dao súng, chất cấm, nội dung nhạy cảm) → đặt "isProhibited": true, "isRetailProduct": false, ghi tên thật của vật thể vào "detectedProduct" (VD: "Kim Tiêm / Ống Tiêm Y Tế") và giải thích ngắn vào "nonRetailReason".
+   - QUAN TRỌNG KHI ẢNH CÓ NGƯỜI (kể cả ảnh chụp chân dung, ảnh thẻ, selfie, người mẫu):
+     * Nếu nhìn thấy rõ trang phục hoặc phụ kiện người đó đang mặc/đeo (áo sơ mi, áo thun, áo polo, áo khoác, vest, váy, kính mắt, mũ nón, đồng hồ, túi xách...) → BẮT BUỘC đặt "isRetailProduct": true và nhận diện ĐÚNG MÓN ĐỒ/TRANG PHỤC ĐÓ (VD: "Áo Sơ Mi Trắng Nam"). Người mua thường dùng ảnh chụp bản thân hoặc ảnh người mẫu để tìm mua trang phục tương tự!
+   - CHỈ đặt "isRetailProduct": false (với "isProhibited": false) khi ảnh HOÀN TOÀN KHÔNG có sản phẩm hay trang phục nào có thể mua sắm (VD: ảnh phong cảnh thiên nhiên, ảnh động vật/thú cưng, ảnh chụp màn hình đoạn chat/văn bản, ảnh hóa đơn, bàn tay trống không, ảnh cận mặt không thấy quần áo/phụ kiện).
+   - TUYỆT ĐỐI KHÔNG đoán bừa sang quần áo/nón mũ/giày dép nếu vật thể trong ảnh là đồ vật khác (như kim tiêm, tài liệu, phong cảnh...).
+
+2. NẾU LÀ SẢN PHẨM THƯƠNG MẠI ("isRetailProduct": true):
+   - Phân biệt thật chính xác kiểu dáng trang phục & đồ dùng:
+     * "Áo sơ mi" (vải dệt, có cổ bẻ & hàng cúc cài phía trước) KHÁC HOÀN TOÀN "Áo polo" (vải thun dệt kim, trụ 2-3 nút) KHÁC "Áo thun / Áo phông" (không cổ, cổ tròn/tim).
+     * Phân biệt đầy đủ mọi ngành hàng: Quần jean / Quần tây / Quần short / Váy đầm / Áo khoác / Áo blazer / Hoodie / Giày sneaker / Giày cao gót / Balo / Túi xách / Nón lưỡi trai / Đồng hồ / Tai nghe / Điện thoại / Mỹ phẩm / Gia dụng / Sách...
+   - Chọn "suggestedCategory" CHÍNH XÁC trong 15 ngành hàng sau (hoặc null nếu không thuộc):
+     "Thời Trang Nam" | "Thời Trang Nữ" | "Giày Dép Nam" | "Giày Dép Nữ" | "Túi Ví Nữ" | "Phụ Kiện Nữ" | "Đồng Hồ" | "Điện Thoại & Phụ Kiện" | "Thiết Bị Điện Tử" | "Sắc Đẹp" | "Gia Dụng" | "Nhà Cửa" | "Mẹ & Bé" | "Sức Khỏe" | "Sách & VPP"
+   - Ghi đúng màu sắc chủ đạo bằng tiếng Việt (VD: ["Trắng"], ["Đen", "Xanh dương"]), giới tính ("Nam" | "Nữ" | "Unisex" | null), và "primaryKeyword" là cụm danh từ cốt lõi 2-3 chữ (VD: "áo sơ mi", "áo thun", "giày sneaker", "tai nghe", "đồng hồ", "son môi", "nồi chiên").
+
+CHỈ TRẢ VỀ DUY NHẤT 1 OBJECT JSON HỢP LỆ:
 {
-  "detectedProduct": "Tên sản phẩm định danh rõ ràng bằng tiếng Việt (ví dụ: Balo thời trang học sinh sinh viên / Áo thun thể thao Wika / Điện thoại iPhone 15 Pro Max)",
-  "suggestedCategory": "Ngành hàng phù hợp nhất (ví dụ: Balo & Túi Ví | Túi Ví Nữ | Thời Trang Nam | Thời Trang Nữ | Giày Dép Nam | Điện Thoại & Phụ Kiện | Thiết Bị Điện Tử | Nhà Cửa | Gia Dụng)",
-  "dominantColors": ["Màu chính 1", "Màu chính 2"],
-  "style": "Phong cách nhận diện (Học sinh, Công sở, Thể thao, Đường phố, Tối giản...)",
-  "material": "Chất liệu phỏng đoán (Vải oxford, Da, Cotton, Nhựa, Kim loại...)",
-  "gender": "Nam | Nữ | Unisex",
-  "searchTerms": ["6 đến 12 từ khóa tìm kiếm tiếng Việt phổ biến, gồm tên loại sản phẩm, từ đồng nghĩa, thương hiệu, màu sắc, công dụng"]
+  "detectedProduct": "Tên vật thể/sản phẩm chính xác bằng tiếng Việt",
+  "isRetailProduct": true,
+  "isProhibited": false,
+  "nonRetailReason": null,
+  "suggestedCategory": "1 trong 15 ngành hàng trên hoặc null",
+  "dominantColors": ["Màu chính 1"],
+  "style": "Phong cách ngắn gọn hoặc null",
+  "material": "Chất liệu phỏng đoán hoặc null",
+  "gender": "Nam | Nữ | Unisex | null",
+  "primaryKeyword": "Cụm danh từ cốt lõi định danh sản phẩm (hoặc chuỗi rỗng nếu không phải hàng bán)",
+  "searchTerms": ["5 đến 8 từ khóa tiếng Việt cụ thể, từ chính xác nhất đứng đầu; mảng rỗng nếu isRetailProduct=false"]
 }`;
 
     for (const model of CANDIDATE_MODELS) {

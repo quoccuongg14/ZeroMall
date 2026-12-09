@@ -61,8 +61,9 @@ export class RouteAccountsService {
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .replace(/[^a-z0-9.\s]/g, ' ')
-      // Chỉ bỏ tiền tố hành chính khi KHÔNG đứng trước số (giữ "quan 1", "phuong 4" để tránh "1" khớp nhầm "12")
-      .replace(/\b(tp\.?|thanh pho|tinh|thi tran)\b/g, ' ')
+      // Chỉ bỏ tiền tố hành chính khi KHÔNG đứng trước số (giữ "quan 1", "phuong 4") và giữ "ha tinh"
+      .replace(/\b(tp\.?|thanh pho|thi tran)\b/g, ' ')
+      .replace(/(?<!\bha\s)\btinh\b/g, ' ')
       .replace(/\b(quan|huyen|thi xa|phuong|xa)\b(?!\s*\d+)/g, ' ')
       .replace(/\./g, ' ')
       .replace(/\s+/g, ' ')
@@ -752,6 +753,22 @@ export class RouteAccountsService {
       ? allDrivers.find((d) => d.hubId === originSoc.id && d.vehicleType === 'TRUCK') || null
       : null;
 
+    const activeReturn = await this.prisma.return.findFirst({
+      where: {
+        orderId: order.id,
+        status: { notIn: ['CANCELLED', 'REJECTED'] },
+      },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        returnNumber: true,
+        status: true,
+        resolution: true,
+        refundAmount: true,
+        returnTrackingNumber: true,
+      },
+    });
+
     return {
       linehaulTarget,
       hubUsersMap,
@@ -793,6 +810,7 @@ export class RouteAccountsService {
               currentHubName: shipment.currentHub?.name || null,
             }
           : null,
+        activeReturn: activeReturn || null,
         isCrossSoc,
         stages,
       },
@@ -824,6 +842,7 @@ export class RouteAccountsService {
       stage: byKey.get(stageKey)!,
       order: trace.order,
       shipment: trace.shipment,
+      activeReturn: trace.activeReturn || null,
       isCrossSoc: trace.isCrossSoc,
     });
 
@@ -862,6 +881,7 @@ export class RouteAccountsService {
         stage: dynamicStage,
         order: trace.order,
         shipment: trace.shipment,
+        activeReturn: trace.activeReturn || null,
         isCrossSoc: trace.isCrossSoc,
       };
     };
@@ -880,12 +900,41 @@ export class RouteAccountsService {
         },
         order: trace.order,
         shipment: trace.shipment,
+        activeReturn: trace.activeReturn || null,
         isCrossSoc: trace.isCrossSoc,
       };
     };
 
     if (orderStatus === 'CANCELLED' || spStatus === 'CANCELLED') {
       return pick('SELLER', 'Đơn hàng này đã bị hủy, không còn bước tiếp theo.', true);
+    }
+
+    if (trace.activeReturn) {
+      const retStatus = (trace.activeReturn.status || '').toUpperCase();
+      if (retStatus === 'COMPLETED' || orderStatus === 'REFUNDED') {
+        return pickSellerReview(
+          `Đơn hoàn #${trace.activeReturn.returnNumber} đã hoàn tất hoàn tiền ${Number(
+            trace.activeReturn.refundAmount || 0,
+          ).toLocaleString('vi-VN')}đ cho Khách hàng & thu hồi tiền Shop.`,
+          true,
+        );
+      }
+      if (['RETURN_SHIPPING', 'RETURN_IN_TRANSIT', 'RETURN_AT_HUB'].includes(retStatus)) {
+        return pick(
+          'DELIVERY_DRIVER',
+          `Đơn hoàn #${trace.activeReturn.returnNumber} đang ở trạng thái [${retStatus}]. Shipper Giao Vận thu hồi & bàn giao về Shop (hoặc bấm nút Rút gọn hoàn đơn ở dưới).`,
+        );
+      }
+      if (retStatus === 'DELIVERED_TO_SELLER') {
+        return pickSellerReview(
+          `Kiện hoàn #${trace.activeReturn.returnNumber} đã về kho Shop. Đăng nhập Seller để bấm "Mở Kiện Hàng & Xử Lý Tồn Kho" và chốt hoàn tiền (hoặc bấm Rút gọn hoàn đơn ở dưới).`,
+          false,
+        );
+      }
+      return pickSellerReview(
+        `Yêu cầu trả hàng #${trace.activeReturn.returnNumber} đang ở trạng thái [${retStatus}]. Đăng nhập Seller (${trace.order.shopName || 'Shop'}) để phản hồi.`,
+        false,
+      );
     }
 
     if (orderStatus === 'COMPLETED' || spStatus === 'DELIVERED') {
@@ -1464,8 +1513,12 @@ export class RouteAccountsService {
   /**
    * Tua nhanh kiện hàng hoàn trả về kho Người Bán (DELIVERED_TO_SELLER) cho chế độ Demo ẩn,
    * ghi đầy đủ ShipmentTracking, HubScan & Return.sellerInspectDeadline để Shop mở kiện kiểm tra & RESTOCK.
+   * Nếu `completeRefund = true`: hoàn tất hoàn tiền cho khách + thu hồi tiền bên Shop + nhập lại tồn kho luôn.
    */
-  async fastForwardReturnToSeller(identifier: string) {
+  async fastForwardReturnToSeller(
+    identifier: string,
+    options?: { completeRefund?: boolean; restockAction?: 'RESTOCK' | 'SCRAP' },
+  ) {
     const cleanId = (identifier || '').trim();
     if (!cleanId) {
       throw new BadRequestException('Vui lòng cung cấp mã yêu cầu trả hàng hoặc mã đơn hàng.');
@@ -1476,6 +1529,7 @@ export class RouteAccountsService {
         OR: [{ id: cleanId }, { returnNumber: cleanId }, { orderId: cleanId }],
         status: { notIn: ['CANCELLED', 'REJECTED', 'COMPLETED'] },
       },
+      include: { items: true },
       orderBy: { createdAt: 'desc' },
     });
 
@@ -1496,6 +1550,7 @@ export class RouteAccountsService {
     const rand = Math.floor(1000 + Math.random() * 9000);
     const returnTrackingNumber = ret.returnTrackingNumber || `RTX${yy}${mm}${dd}${rand}`;
     const sellerInspectDeadline = new Date(now.getTime() + 48 * 60 * 60 * 1000);
+    const completeRefund = Boolean(options?.completeRefund);
 
     const existingLogs = await this.prisma.shipmentTracking.findMany({
       where: { shipmentId: shipment.id },
@@ -1540,12 +1595,35 @@ export class RouteAccountsService {
       stagesToAdd.push({
         status: 'DELIVERED_TO_SELLER',
         title: 'Hàng hoàn đã được giao đến Người Bán',
-        description: `Bưu tá ${pickupDriverEntity?.name || 'ZeroExpress'} đã bàn giao kiện hoàn #${returnTrackingNumber} về kho Người Bán. Người bán có 48 giờ để kiểm tra hàng.`,
+        description: completeRefund
+          ? `Bưu tá ${pickupDriverEntity?.name || 'ZeroExpress'} đã bàn giao kiện hoàn #${returnTrackingNumber} về kho Người Bán và hoàn tất hoàn tiền tự động cho Người Mua.`
+          : `Bưu tá ${pickupDriverEntity?.name || 'ZeroExpress'} đã bàn giao kiện hoàn #${returnTrackingNumber} về kho Người Bán. Người bán có 48 giờ để kiểm tra hàng.`,
         hubId: originHub?.id || null,
         driverId: pickupDriverEntity?.id || null,
         location: originHub?.name ? `Kho Người Bán (${originHub.name})` : 'Kho Người Bán',
         offsetMs: 0,
       });
+    }
+
+    if (completeRefund) {
+      const paymentUrl = process.env.PAYMENT_SERVICE_URL || 'http://payment-service:3005';
+      const refundRes = await fetch(`${paymentUrl}/payments/return-refund`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderId: ret.orderId,
+          buyerId: ret.buyerId,
+          shopId: ret.sellerId,
+          refundAmount: ret.refundAmount,
+          reason: ret.reason,
+        }),
+      });
+      const refundData = await refundRes.json().catch(() => ({}));
+      if (!refundRes.ok) {
+        throw new BadRequestException(
+          refundData?.message || `Không thể hoàn tiền đơn hàng #${ret.orderId} (${refundRes.status})`,
+        );
+      }
     }
 
     await this.prisma.$transaction(async (tx) => {
@@ -1576,13 +1654,34 @@ export class RouteAccountsService {
         }
       }
 
+      await tx.deliveryAssignment.updateMany({
+        where: {
+          shipmentId: shipment.id,
+          type: 'RETURN_PICKUP',
+          status: 'IN_PROGRESS',
+        },
+        data: {
+          status: 'COMPLETED',
+          completedAt: now,
+        },
+      });
+
       await tx.return.update({
         where: { id: ret.id },
-        data: {
-          status: 'DELIVERED_TO_SELLER',
-          returnTrackingNumber,
-          sellerInspectDeadline,
-        },
+        data: completeRefund
+          ? {
+              status: 'COMPLETED',
+              returnTrackingNumber,
+              returnMethod: ret.returnMethod || 'ZMX_PICKUP',
+              sellerNote: 'Rút gọn hoàn đơn về kho Shop và hoàn tiền tự động',
+              completedAt: now,
+            }
+          : {
+              status: 'DELIVERED_TO_SELLER',
+              returnTrackingNumber,
+              returnMethod: ret.returnMethod || 'ZMX_PICKUP',
+              sellerInspectDeadline,
+            },
       });
 
       if (originHub?.id) {
@@ -1593,10 +1692,30 @@ export class RouteAccountsService {
       }
     });
 
-    await this.syncOrderStatus(ret.orderId, 'DELIVERED_TO_SELLER');
+    await this.syncOrderStatus(ret.orderId, completeRefund ? 'REFUNDED' : 'DELIVERED_TO_SELLER');
+
+    if (completeRefund && (options?.restockAction || 'RESTOCK') === 'RESTOCK' && ret.items?.length) {
+      try {
+        const productUrl = process.env.PRODUCT_SERVICE_URL || 'http://product-service:3002';
+        await fetch(`${productUrl}/products/restock`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            items: ret.items.map((i) => ({
+              productId: i.productId,
+              quantity: i.quantity,
+            })),
+          }),
+        });
+      } catch (e) {
+        this.logger.warn(`[FastForwardReturn] Restock failed for #${ret.returnNumber}: ${(e as Error).message}`);
+      }
+    }
 
     this.logger.log(
-      `[FastForwardReturn] Return ${ret.returnNumber} (${returnTrackingNumber}) delivered to seller for order ${ret.orderId}`,
+      `[FastForwardReturn] Return ${ret.returnNumber} (${returnTrackingNumber}) -> ${
+        completeRefund ? 'COMPLETED/REFUNDED' : 'DELIVERED_TO_SELLER'
+      } for order ${ret.orderId}`,
     );
 
     return {
@@ -1605,7 +1724,8 @@ export class RouteAccountsService {
       returnNumber: ret.returnNumber,
       returnTrackingNumber,
       orderId: ret.orderId,
-      status: 'DELIVERED_TO_SELLER',
+      refundAmount: completeRefund ? ret.refundAmount : undefined,
+      status: completeRefund ? 'COMPLETED' : 'DELIVERED_TO_SELLER',
     };
   }
 

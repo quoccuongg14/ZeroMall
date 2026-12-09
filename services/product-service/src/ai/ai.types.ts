@@ -42,11 +42,15 @@ export interface VisualSearchResult {
     style?: string;
     material?: string;
     gender?: string;
+    primaryKeyword?: string;
+    isRetailProduct?: boolean;
+    isProhibited?: boolean;
+    nonRetailReason?: string | null;
     searchTerms: string[];
   };
   products: any[];
   totalMatches: number;
-  source: 'local-knowledge' | 'gemini-ai' | 'local-ai-engine' | 'clip-vector-engine';
+  source: 'local-knowledge' | 'gemini-ai' | 'local-ai-engine' | 'clip-vector-engine' | 'groq-vision';
   hitCount?: number;
   message?: string;
 }

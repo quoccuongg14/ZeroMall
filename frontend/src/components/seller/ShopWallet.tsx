@@ -12,6 +12,8 @@ interface Wallet {
   buyerId: string
   balance: number
   onHoldBalance: number
+  netOnHoldBalance?: number
+  estimatedOnHoldCommission?: number
   createdAt: string
   updatedAt: string
 }
@@ -20,7 +22,7 @@ interface WalletTransaction {
   id: string
   walletId: string
   amount: number
-  type: 'DEPOSIT' | 'PAYMENT' | 'REFUND' | 'WITHDRAW' | 'REVENUE'
+  type: 'DEPOSIT' | 'PAYMENT' | 'REFUND' | 'WITHDRAW' | 'REVENUE' | 'CLAWBACK'
   description: string
   status: 'PENDING' | 'SUCCESS' | 'FAILED'
   balanceBefore?: number
@@ -228,8 +230,16 @@ export const ShopWallet: React.FC<ShopWalletProps> = ({ user, onNavigateToBankAc
                   </div>
                 </div>
                 <div className="text-right shrink-0">
-                  <p className="font-black text-xl text-amber-700">{formatMoney(wallet.onHoldBalance)}</p>
-                  <p className="text-[9px] text-amber-500 font-semibold mt-0.5">Chưa thể rút</p>
+                  <p className="font-black text-xl text-amber-700">
+                    {formatMoney(wallet.netOnHoldBalance ?? wallet.onHoldBalance)}
+                  </p>
+                  {wallet.estimatedOnHoldCommission && wallet.estimatedOnHoldCommission > 0 ? (
+                    <p className="text-[10px] text-amber-700/80 font-medium mt-0.5">
+                      Thực nhận dự kiến (Escrow gốc: {formatMoney(wallet.onHoldBalance)} − Phí sàn {formatMoney(wallet.estimatedOnHoldCommission)})
+                    </p>
+                  ) : (
+                    <p className="text-[9px] text-amber-500 font-semibold mt-0.5">Chưa thể rút</p>
+                  )}
                 </div>
               </div>
             )}
@@ -413,7 +423,8 @@ export const ShopWallet: React.FC<ShopWalletProps> = ({ user, onNavigateToBankAc
                       const label =
                         tx.type === 'REVENUE' ? 'Doanh số bán' :
                         tx.type === 'WITHDRAW' ? 'Rút tiền' :
-                        tx.type === 'DEPOSIT' ? 'Nạp tiền' : 'Hoàn trả'
+                        tx.type === 'DEPOSIT' ? 'Nạp tiền' :
+                        tx.type === 'CLAWBACK' ? 'Thu hồi hoàn đơn' : 'Hoàn trả'
 
                       let balAfter = tx.balanceAfter
                       let balBefore = tx.balanceBefore

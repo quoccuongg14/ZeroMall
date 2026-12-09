@@ -295,6 +295,20 @@ export class DeliveryController {
     return this.returnService.markReturnDeliveredToSeller(id);
   }
 
+  @Patch('returns/:id/quick-handover')
+  async quickHandoverReturnToSeller(
+    @Param('id') id: string,
+    @Body()
+    body?: {
+      driverId?: string;
+      note?: string;
+      autoCompleteRefund?: boolean;
+      restockAction?: 'RESTOCK' | 'SCRAP';
+    },
+  ) {
+    return this.returnService.quickHandoverReturnToSeller(id, body || {});
+  }
+
   @Patch('returns/:id/confirm-receive')
   async sellerConfirmReceiveReturn(
     @Param('id') id: string,

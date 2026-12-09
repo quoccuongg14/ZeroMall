@@ -349,6 +349,145 @@ Trả về duy nhất JSON hợp lệ:
   }
 
   /**
+   * Gọi Groq Multimodal Vision (Llama 4 Scout / Maverick) để nhận diện chính xác mọi loại ảnh
+   * và phân biệt vật phẩm không kinh doanh / hạn chế trước khi truy vấn sàn.
+   */
+  async parseVisualWithGroq(
+    base64Image: string,
+    mimeType: string = 'image/jpeg',
+  ): Promise<{
+    detectedProduct: string;
+    isRetailProduct: boolean;
+    isProhibited: boolean;
+    nonRetailReason?: string | null;
+    suggestedCategory?: string;
+    dominantColors: string[];
+    style?: string;
+    material?: string;
+    gender?: string;
+    primaryKeyword?: string;
+    searchTerms: string[];
+  } | null> {
+    if (!this.groqApiKey || !base64Image) return null;
+
+    const visionModels = Array.from(
+      new Set([
+        (process.env.GROQ_VISION_MODEL || 'meta-llama/llama-4-scout-17b-16e-instruct').trim(),
+        'meta-llama/llama-4-maverick-17b-128e-instruct',
+      ].filter(Boolean)),
+    );
+
+    const prompt = `Bạn là chuyên gia Thị giác Máy tính cho sàn thương mại điện tử ZeroMall Việt Nam.
+Hãy quan sát thật kỹ, khách quan và chính xác bức ảnh:
+
+1. XÁC ĐỊNH VẬT THỂ CHÍNH & TÍNH HỢP LỆ THƯƠNG MẠI:
+   - Nếu ảnh chứa vật phẩm bị cấm/hạn chế (kim tiêm y tế, ống tiêm, thuốc kê đơn, vũ khí, dao súng, chất cấm, nội dung nhạy cảm) → đặt "isProhibited": true, "isRetailProduct": false, ghi tên thật của vật thể vào "detectedProduct" (VD: "Kim Tiêm / Ống Tiêm Y Tế") và giải thích ngắn tiếng Việt vào "nonRetailReason".
+   - Nếu ảnh KHÔNG chứa sản phẩm mua sắm rõ ràng (phong cảnh, thú cưng, giấy tờ/CMND/CCCD, ảnh chụp màn hình văn bản, meme, bàn tay trống không...) → đặt "isRetailProduct": false, "isProhibited": false, ghi mô tả trung thực vào "detectedProduct" và "nonRetailReason".
+   - TUYỆT ĐỐI KHÔNG đoán bừa sang quần áo/mũ nón/phụ kiện nếu ảnh không phải sản phẩm đó!
+
+2. NẾU LÀ SẢN PHẨM THƯƠNG MẠI ("isRetailProduct": true):
+   - Nếu là người/ảnh thẻ/chân dung đang mặc trang phục → nhận diện CHÍNH XÁC loại trang phục nổi bật nhất:
+     * Phân biệt rõ: "Áo sơ mi" (vải dệt, có cổ bẻ & hàng cúc cài phía trước) KHÁC HOÀN TOÀN "Áo polo" (vải thun dệt kim, trụ 2-3 nút) KHÁC "Áo thun / Áo phông" (không cổ, cổ tròn/tim).
+     * Phân biệt rõ: Quần jean / Quần tây / Quần short / Váy đầm / Áo khoác / Áo blazer / Hoodie / Giày sneaker / Giày cao gót / Balo / Túi xách / Nón lưỡi trai / Đồng hồ / Tai nghe / Điện thoại / Mỹ phẩm / Gia dụng / Sách...
+   - Chọn "suggestedCategory" CHÍNH XÁC trong 15 ngành hàng sau (hoặc null nếu không thuộc):
+     "Thời Trang Nam" | "Thời Trang Nữ" | "Giày Dép Nam" | "Giày Dép Nữ" | "Túi Ví Nữ" | "Phụ Kiện Nữ" | "Đồng Hồ" | "Điện Thoại & Phụ Kiện" | "Thiết Bị Điện Tử" | "Sắc Đẹp" | "Gia Dụng" | "Nhà Cửa" | "Mẹ & Bé" | "Sức Khỏe" | "Sách & VPP"
+   - Ghi đúng màu sắc chủ đạo bằng tiếng Việt (VD: ["Trắng"], ["Đen"]), giới tính ("Nam" | "Nữ" | "Unisex" | null), và "primaryKeyword" là cụm danh từ cốt lõi 2-3 chữ (VD: "áo sơ mi", "áo thun", "giày sneaker", "tai nghe", "đồng hồ").
+
+CHỈ TRẢ VỀ DUY NHẤT 1 OBJECT JSON HỢP LỆ:
+{
+  "detectedProduct": "Tên vật thể/sản phẩm chính xác bằng tiếng Việt",
+  "isRetailProduct": true,
+  "isProhibited": false,
+  "nonRetailReason": null,
+  "suggestedCategory": "1 trong 15 ngành hàng trên hoặc null",
+  "dominantColors": ["Màu chính 1"],
+  "style": "Phong cách ngắn gọn hoặc null",
+  "material": "Chất liệu phỏng đoán hoặc null",
+  "gender": "Nam | Nữ | Unisex | null",
+  "primaryKeyword": "Cụm danh từ cốt lõi định danh sản phẩm (hoặc chuỗi rỗng nếu không phải hàng bán)",
+  "searchTerms": ["5 đến 8 từ khóa tiếng Việt cụ thể, từ chính xác nhất đứng đầu; mảng rỗng nếu isRetailProduct=false"]
+}`;
+
+    for (const model of visionModels) {
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 20000);
+
+        const res = await fetch(this.groqUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${this.groqApiKey}`,
+          },
+          body: JSON.stringify({
+            model,
+            messages: [
+              {
+                role: 'user',
+                content: [
+                  { type: 'text', text: prompt },
+                  {
+                    type: 'image_url',
+                    image_url: { url: `data:${mimeType || 'image/jpeg'};base64,${base64Image}` },
+                  },
+                ],
+              },
+            ],
+            temperature: 0.1,
+            max_tokens: 700,
+            response_format: { type: 'json_object' },
+          }),
+          signal: controller.signal,
+        });
+        clearTimeout(timeout);
+
+        if (!res.ok) {
+          this.logger.warn(`Groq Vision [${model}] HTTP ${res.status}`);
+          continue;
+        }
+
+        const data: any = await res.json();
+        const rawText = data?.choices?.[0]?.message?.content || '';
+        const parsed = this.extractJsonObject(rawText);
+        if (!parsed || !parsed.detectedProduct) continue;
+
+        const isProhibited = Boolean(parsed.isProhibited);
+        const isRetailProduct = isProhibited ? false : parsed.isRetailProduct !== false;
+        const dominantColors = Array.isArray(parsed.dominantColors)
+          ? parsed.dominantColors.map((c: any) => String(c || '').trim()).filter(Boolean)
+          : [];
+        const searchTerms = isRetailProduct && Array.isArray(parsed.searchTerms)
+          ? parsed.searchTerms.map((t: any) => String(t || '').trim()).filter(Boolean)
+          : [];
+
+        this.logger.log(
+          `✅ Groq Vision [${model}] -> "${parsed.detectedProduct}" (retail=${isRetailProduct}, prohibited=${isProhibited}, cat=${parsed.suggestedCategory || 'none'})`,
+        );
+
+        return {
+          detectedProduct: String(parsed.detectedProduct).trim(),
+          isRetailProduct,
+          isProhibited,
+          nonRetailReason: parsed.nonRetailReason ? String(parsed.nonRetailReason).trim() : null,
+          suggestedCategory: parsed.suggestedCategory && parsed.suggestedCategory !== 'null'
+            ? String(parsed.suggestedCategory).trim()
+            : undefined,
+          dominantColors,
+          style: parsed.style && parsed.style !== 'null' ? String(parsed.style).trim() : undefined,
+          material: parsed.material && parsed.material !== 'null' ? String(parsed.material).trim() : undefined,
+          gender: parsed.gender && parsed.gender !== 'null' ? String(parsed.gender).trim() : undefined,
+          primaryKeyword: parsed.primaryKeyword ? String(parsed.primaryKeyword).trim() : undefined,
+          searchTerms,
+        };
+      } catch (err: any) {
+        this.logger.warn(`Groq Vision [${model}] error: ${err.message}`);
+      }
+    }
+
+    return null;
+  }
+
+  /**
    * Gọi mô hình Ollama Vision Local để phân tích hình ảnh
    * Ưu tiên: minicpm-v:latest (nhận diện vật thể, OCR, trang phục chi tiết) → moondream (fallback)
    * Sau đó dùng Qwen2.5:1.5b để trích xuất chuẩn cấu trúc tiếng Việt cho e-commerce TMĐT
@@ -472,9 +611,15 @@ Answer concisely in 2-3 sentences.`,
         cat = 'Thời Trang Nam';
         kws = ['áo khoác', 'áo bomber', 'áo khoác nam'];
       } else if (/\bshirt\b/i.test(targetText)) {
-        product = 'Áo Thun / Áo Thể Thao Nam';
-        cat = 'Thời Trang Nam';
-        kws = ['áo thun', 'áo thể thao', 'áo nam', 'áo polo thể thao'];
+        if (/white shirt|dress shirt|collared|button-down|button up|oxford|formal|office|sơ mi/i.test(descLower)) {
+          product = 'Áo Sơ Mi Nam Tay Dài';
+          cat = 'Thời Trang Nam';
+          kws = ['áo sơ mi', 'sơ mi', 'áo sơ mi nam'];
+        } else {
+          product = 'Áo Thun / Áo Thể Thao Nam';
+          cat = 'Thời Trang Nam';
+          kws = ['áo thun', 'áo thể thao', 'áo nam', 'áo polo thể thao'];
+        }
       } else if (/dress|skirt|váy|đầm/i.test(targetText)) {
         product = 'Váy Đầm Nữ Thời Trang';
         cat = 'Thời Trang Nữ';
@@ -487,11 +632,14 @@ Answer concisely in 2-3 sentences.`,
         product = 'Giày Sneaker Thể Thao';
         cat = 'Giày Dép Nam';
         kws = ['giày thể thao', 'giày sneaker', 'giày nam'];
-      } else if (/backpack|balo|ba lô/i.test(targetText)) {
+      } else if (/\b(backpack|balo|ba lô)\b/i.test(targetText)) {
         product = 'Balo Thời Trang Nam Nữ';
         cat = 'Túi Ví Nữ';
         kws = ['balo', 'ba lô', 'balo học sinh'];
-      } else if (/cap|hat|baseball cap|beanie|nón|mũ/i.test(targetText)) {
+      } else if (
+        /\b(baseball cap|bucket hat|beanie|snapback|sun hat|fedora|cap|hat|nón|mũ)\b/i.test(targetText) &&
+        !/\b(syringe|needle|medical|medicine|bottle|pen|tube)\b/i.test(descLower)
+      ) {
         product = 'Nón Lưỡi Trai Trơn';
         cat = 'Phụ Kiện Nữ';
         kws = ['nón lưỡi trai', 'mũ lưỡi trai', 'nón', 'mũ'];
@@ -538,7 +686,7 @@ Answer concisely in 2-3 sentences.`,
 
     return {
       detectedProduct: finalProduct,
-      searchTerms: finalTerms.length > 0 ? finalTerms : ['áo blazer', 'thời trang nam'],
+      searchTerms: finalTerms,
       suggestedCategory: finalCategory,
       dominantColors: structured?.colors || [],
     };

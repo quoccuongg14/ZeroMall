@@ -63,6 +63,14 @@ interface TraceResult {
     currentHubCode?: string | null;
     currentHubName?: string | null;
   } | null;
+  activeReturn?: {
+    id: string;
+    returnNumber: string;
+    status: string;
+    resolution: string;
+    refundAmount: number;
+    returnTrackingNumber?: string | null;
+  } | null;
   isCrossSoc: boolean;
   stages: RouteStageSummary[];
 }
@@ -289,6 +297,45 @@ export const DemoRouteInspectorModal: React.FC = () => {
     }
   };
 
+  const handleFastForwardReturn = async (returnId: string) => {
+    const activePin = pin || getDemoHelperPin();
+    if (!activePin || !returnId || fastForwarding) return;
+    setFastForwarding(true);
+    setErrorMsg(null);
+    setFastForwardMsg(null);
+    try {
+      const res = await fetch(
+        `${API_BASE_URL}/delivery/route-accounts/fast-forward-return/${encodeURIComponent(returnId)}`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-demo-pin': activePin,
+          },
+          body: JSON.stringify({ completeRefund: true, restockAction: 'RESTOCK' }),
+        },
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || 'Không thể rút gọn hoàn đơn.');
+      }
+      setFastForwardMsg(
+        `Đã hoàn tất hoàn đơn ${data.returnTrackingNumber || data.returnNumber}: Bàn giao về Shop, hoàn ${Number(
+          data.refundAmount || 0,
+        ).toLocaleString('vi-VN')}đ cho Khách & thu hồi tiền Shop.`,
+      );
+      await Promise.all([
+        fetchTrace(activePin, data.orderId || trace?.order.id || returnId),
+        fetchOrders(activePin, searchTerm, data.orderId || trace?.order.id),
+      ]);
+      notifyDemoOrderUpdated(data.orderId || trace?.order.id || returnId);
+    } catch (e: any) {
+      setErrorMsg(e.message || 'Lỗi khi rút gọn hoàn đơn.');
+    } finally {
+      setFastForwarding(false);
+    }
+  };
+
   const openPortal = (portal: 'seller' | 'delivery') => {
     const url = portal === 'seller' ? getSellerPortalUrl() : getDeliveryPortalUrl();
     window.open(url, '_blank', 'noopener,noreferrer');
@@ -489,7 +536,8 @@ export const DemoRouteInspectorModal: React.FC = () => {
                     <div className="flex items-center gap-1.5 flex-wrap">
                       {trace.shipment &&
                         trace.shipment.status !== 'DELIVERED' &&
-                        trace.shipment.status !== 'CANCELLED' && (
+                        trace.shipment.status !== 'CANCELLED' &&
+                        !trace.activeReturn && (
                           <button
                             type="button"
                             disabled={fastForwarding}
@@ -499,6 +547,18 @@ export const DemoRouteInspectorModal: React.FC = () => {
                             {fastForwarding ? 'Đang tua nhanh...' : '⚡ Tua nhanh tới Đã giao (7 chặng)'}
                           </button>
                         )}
+                      {trace.activeReturn && trace.activeReturn.status !== 'COMPLETED' && (
+                        <button
+                          type="button"
+                          disabled={fastForwarding}
+                          onClick={() => handleFastForwardReturn(trace.activeReturn!.id)}
+                          className="px-2.5 py-1 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-[11px] font-bold cursor-pointer disabled:opacity-50 transition"
+                        >
+                          {fastForwarding
+                            ? 'Đang hoàn tất hoàn đơn...'
+                            : '⚡ Rút gọn hoàn đơn (Về Shop & Hoàn tiền)'}
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => fetchTrace(pin, trace.order.id)}

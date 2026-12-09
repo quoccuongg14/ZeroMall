@@ -190,6 +190,27 @@ export const returnService = {
     });
   },
 
+  async quickHandoverToSeller(
+    id: string,
+    payload: {
+      driverId?: string;
+      note?: string;
+      autoCompleteRefund?: boolean;
+      restockAction?: 'RESTOCK' | 'SCRAP';
+    } = {}
+  ): Promise<{
+    success: boolean;
+    status: string;
+    returnTrackingNumber: string;
+    refundAmount?: number;
+    message: string;
+  }> {
+    return apiRequest(`/delivery/returns/${id}/quick-handover`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  },
+
   async sellerConfirmReceive(
     id: string,
     payload: {

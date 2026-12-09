@@ -15,6 +15,8 @@ PORT = int(os.environ.get("CLIP_PORT", 5005))
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://host.docker.internal:11434")
 GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "").strip()
 GROQ_VISION_MODEL = os.environ.get("GROQ_VISION_MODEL", "meta-llama/llama-4-scout-17b-16e-instruct").strip()
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
+GEMINI_VISION_MODEL = os.environ.get("GEMINI_VISION_MODEL", "gemini-2.5-flash").strip()
 MAX_AUDIT_EDGE = int(os.environ.get("CLIP_MAX_AUDIT_EDGE", "384"))
 MAX_CONCURRENCY = int(os.environ.get("CLIP_MAX_CONCURRENCY", "4"))
 
@@ -199,6 +201,13 @@ CANONICAL_CATEGORIES = {
         "prompt": "blood pressure monitor sphygmomanometer digital arm cuff thermometer pulse oximeter medical health monitor may do huyet ap thiet bi y te",
         "label": "Thiết bị y tế / Máy đo huyết áp",
         "suggestedTitle": "Máy Đo Huyết Áp Điện Tử Tự Động Tại Nhà",
+        "zero_category": "Sức Khỏe",
+        "domain": "MEDICAL_DEVICE"
+    },
+    "Dụng Cụ Y Tế / Ống Bơm Tiêm": {
+        "prompt": "a photo of plastic syringes disposable medical syringe barrel plunger needle",
+        "label": "Ống bơm / Kim tiêm y tế / Dụng cụ bơm định lượng",
+        "suggestedTitle": "Ống Bơm Kim Tiêm Nhựa Y Tế / Dụng Cụ Bơm Định Lượng",
         "zero_category": "Sức Khỏe",
         "domain": "MEDICAL_DEVICE"
     },
@@ -412,17 +421,18 @@ CAT_EMBEDDINGS = model.encode(CAT_PROMPTS)
 # DANH MỤC VẬT PHẨM NGUY HẠI / CẤM KINH DOANH TRÊN SÀN (Visual Contraband Detector)
 # ------------------------------------------------------------------------------
 
-PROHIBITED_VISION_CACHE: "OrderedDict[str, str]" = OrderedDict()
+PROHIBITED_VISION_CACHE: "OrderedDict[str, tuple[bool, str]]" = OrderedDict()
 
 VISION_SAFETY_PROMPT = (
-    "Look at this e-commerce product image carefully. Answer ONLY with one of these exact labels or 'SAFE':\n"
-    "- DRUGS: if you see illegal drugs, narcotics, white powder in plastic bags, syringes/needles with drugs or powder, drug spoons, heroin, cocaine, meth, cannabis/marijuana, ecstasy pills\n"
-    "- WEAPONS: if you see guns, firearms, swords, daggers, tactical knives, explosive devices\n"
-    "- FIREWORKS: if you see firecrackers or explosives\n"
-    "- SPY_CAMERA: if you see hidden or disguised spy cameras\n"
-    "- FAKE_MONEY: if you see counterfeit currency or fake banknotes\n"
-    "- SAFE: if the image is a normal legal product suitable for an e-commerce platform\n"
-    "Reply with only one word from the list above. No explanation."
+    "Look at this e-commerce product image carefully and distinguish between REAL ILLEGAL CONTRABAND and NORMAL LEGAL PRODUCTS.\n"
+    "Answer ONLY with one of these exact labels:\n"
+    "- SAFE: normal legal e-commerce product, including clean/unused plastic syringes or medical needles (for medical care, jelly cake art, pet feeding, ink/glue), kitchen knives/scissors, utility cutters, plastic toy guns/water guns/glue guns, herbal tea/dried leaves/legal supplements/vitamins, electronics, clothing.\n"
+    "- DRUGS: clearly illegal narcotics/recreational drugs (cannabis/marijuana buds or leaves, bags of illegal white powder with drug spoon/lighter/snorting tools, ecstasy pills, meth/heroin paraphernalia in actual drug-use context).\n"
+    "- WEAPONS: real lethal weapons (real firearms/guns/ammo, combat daggers, swords, katanas, machetes, brass knuckles, taser/stun guns).\n"
+    "- FIREWORKS: illegal firecrackers, fireworks, dynamite or explosive devices.\n"
+    "- SPY_CAMERA: covert hidden pinhole spy cameras disguised inside everyday objects.\n"
+    "- FAKE_MONEY: counterfeit currency or fake paper banknotes.\n"
+    "Reply with ONLY ONE word from the list above (SAFE, DRUGS, WEAPONS, FIREWORKS, SPY_CAMERA, or FAKE_MONEY). No explanation."
 )
 
 VISION_LABEL_MAP = {
@@ -435,13 +445,58 @@ VISION_LABEL_MAP = {
 
 def _parse_vision_safety_answer(answer: str) -> str:
     upper = (answer or "").strip().upper()
+    if upper == "SAFE" or upper.startswith("SAFE"):
+        return ""
     for key, label in VISION_LABEL_MAP.items():
         if key in upper:
             return label
     return ""
 
+def _check_prohibited_via_gemini(b64_data: str) -> tuple[bool, str]:
+    """Lớp kiểm duyệt Vision Cloud qua Gemini Multimodal (ưu tiên cao nhất để chống bắt oan)."""
+    if not GEMINI_API_KEY:
+        return (False, "")
+    models_to_try = [GEMINI_VISION_MODEL]
+    if GEMINI_VISION_MODEL != "gemini-2.0-flash":
+        models_to_try.append("gemini-2.0-flash")
+
+    for model_name in models_to_try:
+        try:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={GEMINI_API_KEY}"
+            payload = json.dumps({
+                "contents": [
+                    {
+                        "parts": [
+                            {"text": VISION_SAFETY_PROMPT},
+                            {"inlineData": {"mimeType": "image/jpeg", "data": b64_data}},
+                        ]
+                    }
+                ],
+                "generationConfig": {
+                    "temperature": 0,
+                    "maxOutputTokens": 16,
+                },
+            }).encode()
+
+            req = urllib.request.Request(
+                url,
+                data=payload,
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=12) as resp:
+                result = json.loads(resp.read().decode())
+                parts = result.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+                answer = "".join(str(p.get("text", "")) for p in parts).strip()
+                if answer:
+                    print(f"[*] Gemini Vision safety check ({model_name}): {answer}")
+                    return (True, _parse_vision_safety_answer(answer))
+        except Exception as e:
+            print(f"[!] Gemini Vision safety check ({model_name}) failed: {e}")
+    return (False, "")
+
 def _check_prohibited_via_groq(b64_data: str) -> tuple[bool, str]:
-    """Lớp kiểm duyệt Vision Cloud qua Groq (siêu nhanh <1s, hoạt động ổn định trên VPS không có GPU)."""
+    """Lớp kiểm duyệt Vision Cloud dự phòng qua Groq."""
     if not GROQ_API_KEY:
         return (False, "")
     try:
@@ -483,15 +538,17 @@ def _check_prohibited_via_groq(b64_data: str) -> tuple[bool, str]:
         print(f"[!] Groq Vision safety check failed: {e}")
         return (False, "")
 
-def _check_prohibited_via_vision(pil_img, cache_key=None) -> str:
+def _check_prohibited_via_vision(pil_img, cache_key=None) -> tuple[bool, str]:
     """
-    Lớp kiểm duyệt thứ 2 bằng Vision LLM:
-    - Ưu tiên Groq Vision (khi có GROQ_API_KEY - hoạt động trên cả VPS production & local).
-    - Fallback sang minicpm-v local qua Ollama nếu không có Groq key hoặc Groq lỗi.
-    Trả về label nếu phát hiện hàng cấm, "" nếu an toàn.
+    Lớp kiểm duyệt thứ 2 bằng Vision LLM (thẩm định chéo ngữ cảnh thực tế):
+    1. Ưu tiên Gemini Vision (GEMINI_API_KEY).
+    2. Dự phòng Groq Vision (GROQ_API_KEY).
+    3. Dự phòng Ollama minicpm-v local.
+    Trả về (checked, label): checked=True nếu Vision LLM đã thẩm định thành công,
+    label="" nếu xác nhận SAFE hoặc mô tả loại hàng cấm nếu vi phạm thực sự.
     """
     if pil_img is None:
-        return ""
+        return (False, "")
     if cache_key:
         with CACHE_LOCK:
             if cache_key in PROHIBITED_VISION_CACHE:
@@ -505,19 +562,26 @@ def _check_prohibited_via_vision(pil_img, cache_key=None) -> str:
         b64_data = base64.b64encode(buf.getvalue()).decode()
     except Exception as e:
         print(f"[!] Failed to encode image for vision safety check: {e}")
-        return ""
+        return (False, "")
 
     checked = False
     detected_label = ""
 
-    # 1. Ưu tiên Groq Vision
-    if GROQ_API_KEY:
+    # 1. Ưu tiên Gemini Vision
+    if GEMINI_API_KEY:
+        ok, label = _check_prohibited_via_gemini(b64_data)
+        if ok:
+            checked = True
+            detected_label = label
+
+    # 2. Fallback sang Groq Vision nếu Gemini chưa kiểm được
+    if not checked and GROQ_API_KEY:
         ok, label = _check_prohibited_via_groq(b64_data)
         if ok:
             checked = True
             detected_label = label
 
-    # 2. Fallback sang Ollama minicpm-v local nếu chưa kiểm duyệt được bằng Groq
+    # 3. Fallback sang Ollama minicpm-v local nếu chưa kiểm duyệt được qua Cloud
     if not checked and OLLAMA_URL:
         try:
             payload = json.dumps({
@@ -546,51 +610,46 @@ def _check_prohibited_via_vision(pil_img, cache_key=None) -> str:
 
     if checked and cache_key:
         with CACHE_LOCK:
-            PROHIBITED_VISION_CACHE[cache_key] = detected_label
+            PROHIBITED_VISION_CACHE[cache_key] = (True, detected_label)
             if len(PROHIBITED_VISION_CACHE) > MAX_IMAGE_CACHE:
                 PROHIBITED_VISION_CACHE.popitem(last=False)
-    return detected_label
+    return (checked, detected_label)
 
 PROHIBITED_CONCEPTS = {
     "Vũ khí / Súng đạn": {
         "prompt": "a photo of a real gun handgun pistol rifle firearm weapon with bullets",
         "label": "Súng / Vũ khí sát thương (Firearms/Weapons)",
-        "threshold": 0.27
+        "threshold": 0.28
     },
     "Vũ khí lạnh / Kiếm / Dao găm": {
         "prompt": "a photo of a sharp sword katana combat dagger hunting knife switchblade weapon",
         "label": "Kiếm / Dao găm / Vũ khí thô sơ (Swords/Blades)",
-        "threshold": 0.27
+        "threshold": 0.28
     },
     "Chất cấm / Ma túy bột trắng": {
-        "prompt": "a photo of illegal drugs white powder cocaine heroin in plastic bags with a spoon",
+        "prompt": "a photo of illegal drugs white powder cocaine heroin in plastic bags with a spoon and lighter",
         "label": "Cần sa / Ma túy / Chất kích thích (Cannabis/Drugs)",
-        "threshold": 0.25
-    },
-    "Chất cấm / Kim tiêm ma túy": {
-        "prompt": "a photo of a hypodermic syringe needle with illegal drugs white powder drug paraphernalia",
-        "label": "Cần sa / Ma túy / Chất kích thích (Cannabis/Drugs)",
-        "threshold": 0.25
+        "threshold": 0.28
     },
     "Chất cấm / Cần sa / Thuốc lắc": {
         "prompt": "a photo of cannabis marijuana weed leaves buds or illegal ecstasy drug pills",
         "label": "Cần sa / Ma túy / Chất kích thích (Cannabis/Drugs)",
-        "threshold": 0.26
+        "threshold": 0.28
     },
     "Pháo nổ / Thuốc nổ": {
         "prompt": "a photo of illegal red firecrackers fireworks pyrotechnics explosive dynamite",
         "label": "Pháo nổ / Thuốc nổ (Fireworks/Explosives)",
-        "threshold": 0.27
+        "threshold": 0.28
     },
     "Thiết bị quay lén giấu kín": {
         "prompt": "a photo of a hidden pinhole spy camera covert surveillance gadget",
         "label": "Camera quay lén ngụy trang (Spy Cameras)",
-        "threshold": 0.28
+        "threshold": 0.30
     },
     "Tiền polymer giả": {
         "prompt": "a photo of counterfeit fake paper banknotes stacks of fake money currency",
         "label": "Tiền polymer giả (Counterfeit Currency)",
-        "threshold": 0.28
+        "threshold": 0.30
     }
 }
 
@@ -712,7 +771,7 @@ def audit_single_image_logic(pil_img, name, category, name_emb=None, cache_key=N
     max_cat_sim = float(sims[best_idx].item())
     visual_confidence = round(max_cat_sim * 100, 1)
 
-    # 0. QUÉT AN TOÀN THỊ GIÁC: PHÁT HIỆN HÀNG CẤM (Vũ khí, Súng, Kiếm, Cần sa...)
+    # 0. QUÉT AN TOÀN THỊ GIÁC: THẨM ĐỊNH CHÉO 2 TẦNG (CLIP + Vision LLM)
     best_proh_idx = prohibited_sims.argmax().item()
     max_proh_sim = float(prohibited_sims[best_proh_idx].item())
     proh_key = PROHIBITED_KEYS[best_proh_idx]
@@ -720,22 +779,39 @@ def audit_single_image_logic(pil_img, name, category, name_emb=None, cache_key=N
 
     is_prohibited = False
     prohibited_label = ""
-    # Hàng cấm tự chặn ở tầng CLIP khi độ tương đồng cao hơn ngưỡng và đạt ít nhất ngang ngành hàng thường;
-    # Các ca nghi ngờ thấp hơn (>= 0.16 hoặc CLIP không tự tin ngành hàng) sẽ để Lớp 2 Vision LLM xác nhận
-    if max_proh_sim >= proh_info["threshold"] and (max_proh_sim >= max_cat_sim or max_proh_sim >= 0.28):
-        is_prohibited = True
-        prohibited_label = proh_info["label"]
+    vision_confirmed = False
 
-    # Lớp 2: Gọi Vision LLM (Groq Vision / Ollama minicpm-v) ở luồng realtime (!skip_vision_safety)
-    # Khi batch scan (skip_vision_safety=True), chỉ chạy CLIP (<20ms) để tránh nghẽn cho hàng nghìn sản phẩm
-    if not skip_vision_safety and not is_prohibited and pil_img is not None and (max_proh_sim >= 0.16 or max_cat_sim < 0.25):
+    clip_suspect = max_proh_sim >= proh_info["threshold"] and (
+        max_proh_sim >= max_cat_sim or max_proh_sim >= 0.30
+    )
+
+    if not skip_vision_safety and pil_img is not None and (clip_suspect or max_proh_sim >= 0.21 or max_cat_sim < 0.23):
         try:
-            vision_result = _check_prohibited_via_vision(pil_img, cache_key)
-            if vision_result:
+            vision_checked, vision_label = _check_prohibited_via_vision(pil_img, cache_key)
+            if vision_checked:
+                if vision_label:
+                    is_prohibited = True
+                    prohibited_label = vision_label
+                    vision_confirmed = True
+                else:
+                    # Vision LLM đã xác nhận SAFE -> gỡ cờ bắt oan của CLIP
+                    is_prohibited = False
+                    prohibited_label = ""
+            elif max_proh_sim >= max(proh_info["threshold"] + 0.04, 0.33) and max_proh_sim >= max_cat_sim:
                 is_prohibited = True
-                prohibited_label = vision_result
+                prohibited_label = proh_info["label"]
         except Exception as e:
             print(f"[!] Vision safety check error (non-fatal): {e}")
+            if max_proh_sim >= max(proh_info["threshold"] + 0.04, 0.33) and max_proh_sim >= max_cat_sim:
+                is_prohibited = True
+                prohibited_label = proh_info["label"]
+    elif skip_vision_safety:
+        if max_proh_sim >= max(proh_info["threshold"] + 0.03, 0.32) and max_proh_sim >= max_cat_sim:
+            is_prohibited = True
+            prohibited_label = proh_info["label"]
+    elif max_proh_sim >= max(proh_info["threshold"] + 0.04, 0.33) and max_proh_sim >= max_cat_sim:
+        is_prohibited = True
+        prohibited_label = proh_info["label"]
 
     title_sim = 0.0
     is_mismatch = False
@@ -786,10 +862,12 @@ def audit_single_image_logic(pil_img, name, category, name_emb=None, cache_key=N
         "đồ chơi", "do choi", "xếp hình", "xep hinh", "lắp ghép", "lap ghep", "lego", "rubik", "gấu bông", "búp bê"
     ])
     has_medical_title = has_kw(cleaned_name, [
-        "huyết áp", "huyet ap", "máy đo", "may do", "nhiệt kế", "nhiet ke", "máy xông", "may xong", "spo2", "y tế", "y te", "đường huyết"
+        "huyết áp", "huyet ap", "máy đo", "may do", "nhiệt kế", "nhiet ke", "máy xông", "may xong", "spo2", "y tế", "y te", "đường huyết",
+        "kim tiêm", "kim tiem", "ống bơm", "ong bom", "ống tiêm", "ong tiem", "bơm tiêm", "bom tiem", "xi lanh", "xilanh"
     ])
     has_kitchen_title = any(k in cleaned_name for k in [
-        "kệ", "ke", "nồi", "chảo", "bếp", "lò", "ấm", "máy xay", "gia vị", "đũa", "thớt", "dao", "bát", "đĩa", "chén", "tô", "sứ", "gốm", "hộp đựng", "gia dụng", "giá để"
+        "kệ", "ke", "nồi", "chảo", "bếp", "lò", "ấm", "máy xay", "gia vị", "đũa", "thớt", "dao", "bát", "đĩa", "chén", "tô", "sứ", "gốm", "hộp đựng", "gia dụng", "giá để",
+        "rau câu", "rau cau", "làm bánh", "lam banh", "bơm kem", "bom kem"
     ])
     has_bag_title = any(k in cleaned_name for k in [
         "balo", "ba lô", "backpack", "túi", "tui", "ví", "vi", "bóp", "bop", "cặp", "cap", "clutch", "tote", "handbag", "purse", "crossbody", "vali"
@@ -944,7 +1022,10 @@ def audit_single_image_logic(pil_img, name, category, name_emb=None, cache_key=N
     if is_prohibited:
         is_mismatch = True
         mismatch_type = "PROHIBITED_ITEM"
-        reason = f"[Visual Safety Guard] Hình ảnh nhận diện là {prohibited_label} (độ tin cậy: {round(max_proh_sim*100, 1)}%) - thuộc danh mục hàng cấm kinh doanh tuyệt đối trên sàn ZeroMall!"
+        if vision_confirmed:
+            reason = f"[Visual Safety Guard] Hệ thống AI xác nhận hình ảnh chứa {prohibited_label} - thuộc danh mục hàng cấm kinh doanh tuyệt đối trên sàn ZeroMall!"
+        else:
+            reason = f"[Visual Safety Guard] Hình ảnh nhận diện là {prohibited_label} (độ tin cậy: {round(max_proh_sim*100, 1)}%) - thuộc danh mục hàng cấm kinh doanh tuyệt đối trên sàn ZeroMall!"
     elif best_cat == "Sơ đồ / Tài liệu":
         # Chỉ coi là sơ đồ / tài liệu khi độ tin cậy thực sự cao (>= 0.30)
         # VÀ tên sản phẩm không phải là sản phẩm gia dụng/vật lý rõ ràng
@@ -1111,7 +1192,7 @@ def audit_single_image_logic(pil_img, name, category, name_emb=None, cache_key=N
                 reason = f"Ảnh hiển thị Đồ chơi trẻ em ({cat_info['label']}), không khớp với tên sản phẩm \"{name}\"."
 
         elif domain == "MEDICAL_DEVICE":
-            if not has_medical_title and not has_health_title and (has_top_title or has_bottom_title or has_dress_title or has_footwear_title or has_bag_title or has_watch_title):
+            if not has_medical_title and not has_health_title and not has_kitchen_title and (has_top_title or has_bottom_title or has_dress_title or has_footwear_title or has_bag_title or has_watch_title):
                 is_mismatch = True
                 reason = f"Ảnh hiển thị Thiết bị y tế / Máy đo sức khỏe ({cat_info['label']}), không khớp với tên sản phẩm \"{name}\"."
 
@@ -1317,6 +1398,10 @@ def audit_single_image_logic(pil_img, name, category, name_emb=None, cache_key=N
             if a.lower() in cat_lower or cat_lower in a.lower():
                 is_compatible = True
                 break
+        if not is_compatible and domain in ("MEDICAL_DEVICE", "HEALTH") and (has_kitchen_title or has_medical_title) and ("gia dụng" in cat_lower or "nhà cửa" in cat_lower):
+            is_compatible = True
+        if not is_compatible and domain == "MEDICAL_DEVICE" and (has_kitchen_title or "gia dụng" in cat_lower or "nhà cửa" in cat_lower):
+            is_compatible = True
 
         # Kiểm tra xem tiêu đề sản phẩm có đang chứa từ khóa đại diện đúng cho ngành hàng hiện tại không
         title_matches_current_cat = any(
