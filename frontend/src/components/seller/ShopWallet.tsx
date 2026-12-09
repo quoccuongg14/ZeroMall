@@ -226,20 +226,14 @@ export const ShopWallet: React.FC<ShopWalletProps> = ({ user, onNavigateToBankAc
                   </div>
                   <div>
                     <p className="text-[10px] font-bold uppercase tracking-wider text-amber-700">Đang tạm giữ (Đóng băng)</p>
-                    <p className="text-[9px] text-amber-600 mt-0.5">Sẽ tự động giải ngân sau 7 ngày nếu khách không khiếu nại,<br/>hoặc ngay khi khách đánh giá sản phẩm.</p>
+                    <p className="text-[10px] text-amber-600 mt-0.5">Tự động giải ngân sau 7 ngày hoặc khi khách xác nhận.</p>
                   </div>
                 </div>
                 <div className="text-right shrink-0">
                   <p className="font-black text-xl text-amber-700">
                     {formatMoney(wallet.netOnHoldBalance ?? wallet.onHoldBalance)}
                   </p>
-                  {wallet.estimatedOnHoldCommission && wallet.estimatedOnHoldCommission > 0 ? (
-                    <p className="text-[10px] text-amber-700/80 font-medium mt-0.5">
-                      Thực nhận dự kiến (Escrow gốc: {formatMoney(wallet.onHoldBalance)} − Phí sàn {formatMoney(wallet.estimatedOnHoldCommission)})
-                    </p>
-                  ) : (
-                    <p className="text-[9px] text-amber-500 font-semibold mt-0.5">Chưa thể rút</p>
-                  )}
+                  <p className="text-[9px] text-amber-500 font-semibold mt-0.5">Chưa thể rút</p>
                 </div>
               </div>
             )}
