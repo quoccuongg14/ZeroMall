@@ -164,7 +164,7 @@ export const AddProductBasicTab: React.FC<AddProductBasicTabProps> = ({
 
       const result = await auditProductCategory(
         {
-          name: productName.trim() || category || 'Sản phẩm mới',
+          name: productName.trim(),
           category: category || '',
           image: coverImg,
           description: '',
@@ -333,7 +333,7 @@ export const AddProductBasicTab: React.FC<AddProductBasicTabProps> = ({
                 ⚠️ Sàn ZeroMall nghiêm cấm tuyệt đối buôn bán vũ khí, súng đạn, đao kiếm và chất cấm. Bạn không thể đăng sản phẩm này cho đến khi gỡ bỏ hình ảnh vi phạm!
               </div>
             </div>
-          ) : (
+          ) : (productName.trim().length >= 3 || Boolean(category.trim())) ? (
             <div className="bg-rose-50 border border-rose-300 rounded-xl p-3.5 text-xs text-rose-900 mt-2.5 space-y-2 shadow-2xs animate-fadeIn">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-1.5 font-bold text-rose-800">
@@ -354,7 +354,7 @@ export const AddProductBasicTab: React.FC<AddProductBasicTabProps> = ({
                 {categoryAudit.imageFeedback || categoryAudit.recommendation || `Ảnh nhận diện là "${categoryAudit.detectedVisual}", không khớp với ngành hoặc tên sản phẩm đã chọn.`}
               </p>
             </div>
-          )
+          ) : null
         )}
       </div>
 
@@ -477,7 +477,8 @@ export const AddProductBasicTab: React.FC<AddProductBasicTabProps> = ({
           const isViolatedByAi = aiModerationResult?.isViolated;
           const isSafeByAi = aiModerationResult && !aiModerationResult.isViolated;
           const prohibitedMatch = !isSafeByAi ? findProhibitedKeyword(productName) : null;
-          const isImageMismatch = categoryAudit?.issueType === 'IMAGE_MISMATCH';
+          const isImageMismatch =
+            productName.trim().length >= 3 && categoryAudit?.issueType === 'IMAGE_MISMATCH';
           const hasError = isViolatedByAi || prohibitedMatch || errors.name || isImageMismatch;
 
           return (
