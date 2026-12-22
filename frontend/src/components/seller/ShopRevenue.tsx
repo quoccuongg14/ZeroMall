@@ -279,7 +279,7 @@ export const ShopRevenue: React.FC<ShopRevenueProps> = ({ user, token, shopDetai
             <span>📈</span> Tổng Quan Doanh Thu Shop (Chuẩn TMĐT)
           </h2>
           <p className="text-xs text-slate-400 font-medium mt-0.5">
-            Quản lý doanh số bán hàng, chiết khấu sàn, tiền tạm giữ 3 ngày và giải ngân thực tế về Ví Shop.
+            Quản lý doanh số bán hàng, chiết khấu sàn, tiền tạm giữ 7 ngày và giải ngân thực tế về Ví Shop.
           </p>
         </div>
 

@@ -188,7 +188,7 @@ export const ShopWallet: React.FC<ShopWalletProps> = ({ user, onNavigateToBankAc
   }
 
   const formatMoney = (amount: number) => {
-    return amount.toLocaleString('vi-VN') + 'đ'
+    return Math.round(amount || 0).toLocaleString('vi-VN') + 'đ'
   }
 
   return (

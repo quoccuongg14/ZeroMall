@@ -1024,9 +1024,11 @@ export class OrderService implements OnModuleInit {
     }
 
     if (
-      (dto.status === 'DELIVERED' || dto.status === 'COMPLETED') &&
-      exists.status !== dto.status
+      (dto.status === 'DELIVERED' && exists.status !== 'DELIVERED') ||
+      dto.status === 'COMPLETED'
     ) {
+      const paymentServiceUrl =
+        process.env.PAYMENT_SERVICE_URL || 'http://payment-service:3005';
       try {
         // Nhóm các item theo shopId và tính tiền Escrow chuẩn: Subtotal - ShopVoucherDiscount
         const shopItemsMap: Record<string, typeof exists.items> = {};
@@ -1049,7 +1051,7 @@ export class OrderService implements OnModuleInit {
             shopSubtotal - shopDiscountPerShop,
           );
 
-          await fetch('http://payment-service:3005/payments/escrow', {
+          const escrowRes = await fetch(`${paymentServiceUrl}/payments/escrow`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -1059,9 +1061,16 @@ export class OrderService implements OnModuleInit {
               commissionRate: (exists as any).commissionRate ?? 5,
             }),
           });
-          console.log(
-            `[Order] Escrow created for shop ${shopId} order ${exists.id}: ${shopEscrowAmount}đ (subtotal ${shopSubtotal}đ - shopDiscount ${shopDiscountPerShop}đ)`,
-          );
+          if (!escrowRes.ok) {
+            const errBody = await escrowRes.text().catch(() => '');
+            console.error(
+              `[Order] Failed to create escrow for shop ${shopId} order ${exists.id}: HTTP ${escrowRes.status} ${errBody}`,
+            );
+          } else {
+            console.log(
+              `[Order] Escrow created/verified for shop ${shopId} order ${exists.id}: ${shopEscrowAmount}đ (subtotal ${shopSubtotal}đ - shopDiscount ${shopDiscountPerShop}đ)`,
+            );
+          }
         }
 
         // Nếu chuyển sang COMPLETED (khách bấm Đã Nhận Hàng hoặc Đánh Giá SP), giải ngân ngay lập tức vào Ví Shop + ZMX Logistics + Sàn!
@@ -1090,23 +1099,42 @@ export class OrderService implements OnModuleInit {
             console.warn(`[Order] Could not resolve Freeship Xtra fee for order ${exists.id}:`, fsErr);
           }
 
-          await fetch(
-            `http://payment-service:3005/payments/escrow/${exists.id}/release`,
-            {
+          const releasePayload = JSON.stringify({
+            shippingFee: exists.shippingFee || 0,
+            platformDiscountAmount: exists.platformDiscountAmount || 0,
+            platformShippingDiscount: exists.platformShippingDiscount || 0,
+            isFreeshipXtraVoucher: Boolean(exists.isFreeshipXtraVoucher),
+            freeshipFee,
+          });
+          const releaseUrl = `${paymentServiceUrl}/payments/escrow/${exists.id}/release`;
+          let releaseRes = await fetch(releaseUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: releasePayload,
+          });
+          if (!releaseRes.ok) {
+            const errBody = await releaseRes.text().catch(() => '');
+            console.error(
+              `[Order] Failed to release escrow (attempt 1) for COMPLETED order ${exists.id}: HTTP ${releaseRes.status} ${errBody}. Retrying...`,
+            );
+            await new Promise((resolve) => setTimeout(resolve, 500));
+            releaseRes = await fetch(releaseUrl, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                shippingFee: exists.shippingFee || 0,
-                platformDiscountAmount: exists.platformDiscountAmount || 0,
-                platformShippingDiscount: exists.platformShippingDiscount || 0,
-                isFreeshipXtraVoucher: Boolean(exists.isFreeshipXtraVoucher),
-                freeshipFee,
-              }),
-            },
-          );
-          console.log(
-            `[Order] Escrow released immediately for COMPLETED order ${exists.id} (ship=${exists.shippingFee}, platformDiscount=${exists.platformDiscountAmount}, shipDiscount=${exists.platformShippingDiscount}, isFSX=${exists.isFreeshipXtraVoucher}, freeshipFee=${freeshipFee})`,
-          );
+              body: releasePayload,
+            });
+          }
+
+          if (releaseRes.ok) {
+            console.log(
+              `[Order] Escrow released immediately for COMPLETED order ${exists.id} (ship=${exists.shippingFee}, platformDiscount=${exists.platformDiscountAmount}, shipDiscount=${exists.platformShippingDiscount}, isFSX=${exists.isFreeshipXtraVoucher}, freeshipFee=${freeshipFee})`,
+            );
+          } else {
+            const retryErrBody = await releaseRes.text().catch(() => '');
+            console.error(
+              `[Order] Failed to release escrow (attempt 2) for COMPLETED order ${exists.id}: HTTP ${releaseRes.status} ${retryErrBody}. EscrowScanner will auto-reconcile.`,
+            );
+          }
         }
       } catch (err) {
         console.error('[Order] Error managing escrow for order:', err);

@@ -5,6 +5,8 @@ import { randomUUID } from 'crypto';
 
 @Injectable()
 export class PaymentService implements OnModuleInit {
+  private isScanningEscrows = false;
+
   constructor(private readonly prisma: PrismaService) {}
 
   onModuleInit() {
@@ -12,66 +14,111 @@ export class PaymentService implements OnModuleInit {
   }
 
   private startEscrowScanner() {
-    // Quét mỗi 10 giây trong môi trường test/demo
-    setInterval(async () => {
+    const runScan = async () => {
+      if (this.isScanningEscrows) return;
+      this.isScanningEscrows = true;
       try {
         await this.scanAndReleaseEscrows();
       } catch (err) {
         console.error('[EscrowScanner] Error scanning escrows:', err);
+      } finally {
+        this.isScanningEscrows = false;
       }
-    }, 10000);
+    };
+
+    // Chạy ngay sau khi khởi động 3 giây để tự đối soát & cứu hộ các đơn bị kẹt trước đó
+    setTimeout(() => {
+      void runScan();
+    }, 3000);
+
+    // Quét định kỳ mỗi 15 giây (có cờ khóa chống chạy chồng chéo)
+    setInterval(() => {
+      void runScan();
+    }, 15000);
   }
 
   async scanAndReleaseEscrows() {
     const now = new Date();
-    const escrowsToRelease = await this.prisma.escrowTransaction.findMany({
+    const activeEscrows = await this.prisma.escrowTransaction.findMany({
       where: {
-        status: 'HELD',
-        releaseAt: {
-          lte: now
-        }
-      }
+        status: { in: ['HELD', 'DISPUTE_FROZEN'] },
+      },
+      orderBy: { createdAt: 'asc' },
+      take: 100,
     });
 
-    if (escrowsToRelease.length > 0) {
-      console.log(`[EscrowScanner] Found ${escrowsToRelease.length} escrows ready for release. Processing...`);
-      for (const escrow of escrowsToRelease) {
-        try {
-          try {
-            const ordRes = await fetch(`${this.getOrderServiceUrl()}/orders/${escrow.orderId}`);
-            if (ordRes.ok) {
-              const ordData: any = await ordRes.json();
-              const ordStatus = String(ordData?.status || '').toUpperCase();
-              if (['CANCELLED', 'REFUNDED', 'RETURNED', 'RETURNING'].includes(ordStatus)) {
-                await this.cancelEscrow(escrow.orderId);
-                console.log(`[EscrowScanner] Cancelled escrow for ${ordStatus} order ${escrow.orderId}`);
-                continue;
-              }
-              if (ordStatus.startsWith('RETURN_') || ordStatus.startsWith('REFUND_')) {
-                await this.freezeEscrow(escrow.orderId);
-                console.log(`[EscrowScanner] Froze escrow for active return order ${escrow.orderId} (${ordStatus})`);
-                continue;
-              }
-            }
-          } catch (ordCheckErr) {
-            console.warn(`[EscrowScanner] Could not verify order status for ${escrow.orderId}:`, ordCheckErr);
-          }
+    if (activeEscrows.length === 0) return;
 
-          await this.releaseEscrow(escrow.orderId);
-          // Tự động chuyển đơn sang COMPLETED bên order-service sau khi hết hạn 7 ngày tạm giữ Escrow
+    for (const escrow of activeEscrows) {
+      try {
+        let ordData: any = null;
+        try {
+          const ordRes = await fetch(`${this.getOrderServiceUrl()}/orders/${escrow.orderId}`);
+          if (!ordRes.ok) {
+            console.warn(
+              `[EscrowScanner] Order ${escrow.orderId} lookup returned HTTP ${ordRes.status}. Skip this tick.`,
+            );
+            continue;
+          }
+          ordData = await ordRes.json();
+        } catch (ordCheckErr) {
+          console.warn(`[EscrowScanner] Could not verify order status for ${escrow.orderId}:`, ordCheckErr);
+          continue;
+        }
+
+        const ordStatus = String(ordData?.status || '').toUpperCase();
+
+        if (['CANCELLED', 'REFUNDED', 'RETURNED', 'RETURNING'].includes(ordStatus)) {
+          await this.cancelEscrow(escrow.orderId);
+          console.log(`[EscrowScanner] Cancelled escrow for ${ordStatus} order ${escrow.orderId}`);
+          continue;
+        }
+
+        if (
+          ordStatus.startsWith('RETURN_') ||
+          ordStatus.startsWith('REFUND_') ||
+          ordStatus === 'DELIVERED_TO_SELLER'
+        ) {
+          if (escrow.status === 'HELD') {
+            await this.freezeEscrow(escrow.orderId);
+            console.log(`[EscrowScanner] Froze escrow for active return order ${escrow.orderId} (${ordStatus})`);
+          }
+          continue;
+        }
+
+        const releaseMeta = {
+          shippingFee: Number(ordData?.shippingFee || 0),
+          platformDiscountAmount: Number(ordData?.platformDiscountAmount || 0),
+          platformShippingDiscount: Number(ordData?.platformShippingDiscount || 0),
+          isFreeshipXtraVoucher: Boolean(ordData?.isFreeshipXtraVoucher),
+        };
+
+        // Tự cứu hộ: nếu đơn đã COMPLETED nhưng Escrow vẫn kẹt HELD/DISPUTE_FROZEN -> giải ngân ngay lập tức!
+        if (ordStatus === 'COMPLETED') {
+          if (escrow.status === 'DISPUTE_FROZEN') {
+            await this.unfreezeEscrow(escrow.orderId);
+          }
+          await this.releaseEscrow(escrow.orderId, releaseMeta);
+          console.log(`[EscrowScanner] Self-healed & released stuck escrow for COMPLETED order ${escrow.orderId}`);
+          continue;
+        }
+
+        // Tự động giải ngân khi đơn hết hạn tạm giữ 7 ngày
+        if (escrow.status === 'HELD' && escrow.releaseAt <= now) {
+          await this.releaseEscrow(escrow.orderId, releaseMeta);
           try {
             await fetch(`${this.getOrderServiceUrl()}/orders/${escrow.orderId}/status`, {
               method: 'PATCH',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ status: 'COMPLETED' })
+              body: JSON.stringify({ status: 'COMPLETED' }),
             });
             console.log(`[EscrowScanner] Order ${escrow.orderId} status auto-updated to COMPLETED`);
           } catch (e) {
             console.error(`[EscrowScanner] Failed to sync order ${escrow.orderId} status:`, e);
           }
-        } catch (err) {
-          console.error(`[EscrowScanner] Failed to release escrow for order ${escrow.orderId}:`, err);
         }
+      } catch (err) {
+        console.error(`[EscrowScanner] Failed to process escrow for order ${escrow.orderId}:`, err);
       }
     }
   }
@@ -104,9 +151,10 @@ export class PaymentService implements OnModuleInit {
 
       if (heldEscrows.length > 0) {
         const netSum = heldEscrows.reduce((sum, esc) => {
-          const amt = Number(esc.amount || 0);
+          const amt = Math.round(Number(esc.amount || 0));
           const rate = Number(esc.commissionRate || 0);
-          return sum + Math.max(0, amt * (1 - rate / 100));
+          const comm = Math.round(amt * (rate / 100));
+          return sum + Math.max(0, amt - comm);
         }, 0);
         netOnHoldBalance = Math.round(netSum);
         estimatedOnHoldCommission = Math.max(0, Math.round((wallet.onHoldBalance || 0) - netOnHoldBalance));
@@ -1416,13 +1464,13 @@ export class PaymentService implements OnModuleInit {
       return { success: true, skipped: true };
     }
 
-    const commission = escrow.amount * (escrow.commissionRate / 100);
-    const grossAfterCommission = Math.max(0, escrow.amount - commission);
-    const freeshipFee = Math.min(grossAfterCommission, Math.max(0, Number(resolvedFreeshipFee || 0)));
-    const netRevenue = grossAfterCommission - freeshipFee;
-    const shippingFee = Math.max(0, Number(resolvedShippingFee || 0));
-    const platformSubsidy = Math.max(0, Number(resolvedPlatformDiscount || 0));
-    const shippingSubsidy = Math.max(0, Number(resolvedShippingDiscount || 0));
+    const commission = Math.round(escrow.amount * (escrow.commissionRate / 100));
+    const grossAfterCommission = Math.max(0, Math.round(escrow.amount) - commission);
+    const freeshipFee = Math.min(grossAfterCommission, Math.max(0, Math.round(Number(resolvedFreeshipFee || 0))));
+    const netRevenue = Math.max(0, grossAfterCommission - freeshipFee);
+    const shippingFee = Math.max(0, Math.round(Number(resolvedShippingFee || 0)));
+    const platformSubsidy = Math.max(0, Math.round(Number(resolvedPlatformDiscount || 0)));
+    const shippingSubsidy = Math.max(0, Math.round(Number(resolvedShippingDiscount || 0)));
     const isFreeshipXtraVoucher = Boolean(resolvedIsFreeshipXtraVoucher);
 
     // Nếu là Freeship Xtra: ZMX Express chịu phần giảm ship (đã bù bằng phí Freeship Xtra từ shop).
@@ -1432,11 +1480,15 @@ export class PaymentService implements OnModuleInit {
     const zmxFreeshipXtraSubsidy = isFreeshipXtraVoucher ? shippingSubsidy : 0;
 
     return await this.prisma.$transaction(async (tx) => {
-      // 1. Cập nhật trạng thái escrow
-      await tx.escrowTransaction.update({
-        where: { id: escrow.id },
-        data: { status: 'RELEASED' }
+      // 1. Cập nhật trạng thái escrow nguyên tử (idempotent chống giải ngân trùng)
+      const claimed = await tx.escrowTransaction.updateMany({
+        where: { id: escrow.id, status: 'HELD' },
+        data: { status: 'RELEASED' },
       });
+      if (claimed.count === 0) {
+        console.log(`[Escrow] Order ${orderId} escrow was already released concurrently. Skip.`);
+        return { success: true, skipped: true };
+      }
 
       // 2. Trừ onHoldBalance và cộng balance của Shop
       let shopWallet = await tx.wallet.findUnique({ where: { buyerId: escrow.shopId } });
@@ -1542,17 +1594,28 @@ export class PaymentService implements OnModuleInit {
             data: { buyerId: 'PLATFORM_SUBSIDY', balance: 0, onHoldBalance: 0 },
           });
         }
-        // Ưu tiên trừ từ ngân sách đang cấp cho các mã (onHoldBalance) trước, phần vượt mới trừ vào balance khả dụng
+        // Ưu tiên trừ từ ngân sách đang cấp cho các mã (onHoldBalance) trước, phần vượt trừ vào balance khả dụng
+        // Giới hạn không để âm (tránh lỗi CHECK balance >= 0 làm rollback tiền giải ngân của Shop)
         const currentHold = Math.max(0, Number(subsidyWallet.onHoldBalance || 0));
+        const currentBal = Math.max(0, Number(subsidyWallet.balance || 0));
         const deductFromHold = Math.min(currentHold, totalPlatformFundSpent);
-        const deductFromBalance = totalPlatformFundSpent - deductFromHold;
-        await tx.wallet.update({
-          where: { id: subsidyWallet.id },
-          data: {
-            ...(deductFromHold > 0 ? { onHoldBalance: { decrement: deductFromHold } } : {}),
-            ...(deductFromBalance > 0 ? { balance: { decrement: deductFromBalance } } : {}),
-          },
-        });
+        const remainingNeeded = totalPlatformFundSpent - deductFromHold;
+        const deductFromBalance = Math.min(currentBal, remainingNeeded);
+        const uncoveredShortfall = remainingNeeded - deductFromBalance;
+        if (uncoveredShortfall > 0) {
+          console.warn(
+            `[Escrow] PLATFORM_SUBSIDY shortfall ${uncoveredShortfall}đ on order #${orderId} (needed=${totalPlatformFundSpent}đ, hold=${currentHold}đ, bal=${currentBal}đ). Shop payout proceeds; please top up PLATFORM_SUBSIDY.`,
+          );
+        }
+        if (deductFromHold > 0 || deductFromBalance > 0) {
+          await tx.$executeRaw`
+            UPDATE payment."Wallet"
+            SET "onHoldBalance" = GREATEST(0, "onHoldBalance" - ${deductFromHold}),
+                balance = GREATEST(0, balance - ${deductFromBalance}),
+                "updatedAt" = NOW()
+            WHERE id = ${subsidyWallet.id}
+          `;
+        }
         if (platformSubsidy > 0) {
           await tx.walletTransaction.create({
             data: {
@@ -1597,17 +1660,21 @@ export class PaymentService implements OnModuleInit {
       console.log(`[Escrow] No escrow found for order ${orderId}. Nothing to cancel.`);
       return { success: true, skipped: true };
     }
-    if (escrow.status !== 'HELD') {
+    if (escrow.status !== 'HELD' && escrow.status !== 'DISPUTE_FROZEN') {
       console.log(`[Escrow] Order ${orderId} escrow already ${escrow.status}. Skip cancel.`);
       return { success: true, skipped: true };
     }
 
     return await this.prisma.$transaction(async (tx) => {
-      // Cập nhật escrow sang CANCELLED
-      await tx.escrowTransaction.update({
-        where: { id: escrow.id },
-        data: { status: 'CANCELLED' }
+      // Cập nhật escrow sang CANCELLED nguyên tử
+      const claimed = await tx.escrowTransaction.updateMany({
+        where: { id: escrow.id, status: { in: ['HELD', 'DISPUTE_FROZEN'] } },
+        data: { status: 'CANCELLED' },
       });
+      if (claimed.count === 0) {
+        console.log(`[Escrow] Order ${orderId} escrow was already processed concurrently. Skip cancel.`);
+        return { success: true, skipped: true };
+      }
 
       // Trừ onHoldBalance của Shop (tiền sẽ được hoàn cho người mua riêng)
       const shopWallet = await tx.wallet.findUnique({ where: { buyerId: escrow.shopId } });
