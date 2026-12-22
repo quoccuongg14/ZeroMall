@@ -41,6 +41,7 @@ services:
     volumes:
       - /:/rootfs:ro
       - /var/run:/var/run:rw
+      - /run/containerd:/run/containerd:rw
       - /sys:/sys:ro
       - /sys/fs/cgroup:/sys/fs/cgroup:ro
       - /var/lib/docker:/var/lib/docker:ro
